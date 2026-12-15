@@ -55,7 +55,7 @@ export const glyph = {
 }
 export function icon(name: keyof typeof glyph, size = 21) {
   const paths: IconNode = glyph[name]
-  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths
     .map(
       ([k, attrs]) =>
         '<' +
@@ -68,17 +68,18 @@ export function icon(name: keyof typeof glyph, size = 21) {
     )
     .join('')}</svg>`
 }
+// Drawn like the favicon: flat golden shapes with a few round-capped brown strokes, no outlines.
 const drawings = {
-  Bread: `<path fill="#e7943d" d="M4 26C2 16 11 9 22 9s20 7 18 17q-1 8-18 8T4 26Z"/><path fill="#ffc873" stroke="none" d="M5 24C5 16 13 10 22 10q15 1 17 13-16 9-34 1"/><path d="M12 13q4-1 6 6m1-9q5 0 7 7m1-7q4 1 6 6" fill="none"/><path stroke="#fff1c6" d="m10 20 2-2m11 6 2-1m5-1 1-1"/>`,
-  Muffin: `<path fill="#e58a45" d="M8 20h28l-4 16q-9 4-20 0Z"/><path d="m14 24 2 10m5-9 .5 10m7-10-1 9" stroke="#944c29"/><path fill="#f9b955" d="M6 15q-1-6 6-6 6-8 14-3 8-1 10 7 7 4 1 10-5 3-9 0-6 5-11 0-14 5-11-8Z"/><path stroke="#985623" stroke-width="3.5" d="m13 15 1-1m9-4 1 1m5 6 1-1"/>`,
-  Knead: `<g transform="rotate(-36 22 22)"><rect fill="#ad6134" x="2" y="19" width="40" height="6" rx="3"/><rect x="9" y="12" width="26" height="20" rx="4" fill="#edaa57"/><path d="M12 28h20" stroke="#c57932" stroke-width="3"/><path d="M14 16h16" stroke="#ffe2a0" stroke-width="3"/></g><path d="M7 8v6m-3-3h6m25 18v9m-4-4h8" stroke="#b86b27" fill="none"/>`,
-  Rise: `<path d="M6 23q-1-12 9-11 7-7 14 0 10 0 9 11" fill="#ffdc97"/><path d="M4 21q1 17 18 17t18-17Z" fill="#a4ba8c"/><rect x="3" y="19" width="38" height="5" rx="2.5" fill="#d6dfaa"/><path d="M11 28q2 4 7 5" stroke="#fdf2ce" fill="none"/><path d="M17 6 15 3m7 2V2m6 4 2-3"/>`,
-  Season: `<g transform="rotate(32 23 19)"><rect x="14" y="6" width="19" height="6" rx="2" fill="#ce7040"/><path fill="#fff2cb" d="M15 12h17l3 5v17q0 3-3 3H15q-3 0-3-3V17Z"/><path fill="#d99555" d="M12 20h23v12H12Z"/><path d="m21 29 5-6m-6 0 7 6"/></g><path d="M8 8v6m-3-3h6m-7 9h1m7-2h1"/>`,
-  Bake: `<rect x="4" y="5" width="36" height="34" rx="6" fill="#f8d197"/><rect x="9" y="17" width="26" height="17" rx="3" fill="#7b4a32"/><circle cx="12" cy="11" r="2" fill="#e08747"/><circle cx="20" cy="11" r="2" fill="#e08747"/><path d="M28 11h6"/><path fill="#ffb147" d="M12 29q2-13 19 0Z" stroke="#ffca6a"/>`,
-  Finish: `<path d="M2 30q20 12 40 0l-5 7q-14 7-30 0Z" fill="#b6c4a0"/><path fill="#f4a441" d="M5 29q1-15 17-15t17 15q-17 7-34 0Z"/><path d="M12 17q4 0 4 5m4-8q4 0 4 6m4-5q4 1 4 5M16 10q-4-2 0-6m7 5q-3-3 0-7m7 8q-3-2 0-6" fill="none"/>`,
-  Cinnamon: `<g transform="rotate(-32 22 22)"><rect fill="#d6884a" x="5" y="10" width="34" height="11" rx="5"/><rect fill="#d57842" x="4" y="22" width="36" height="11" rx="5"/><path d="M10 14h23M9 26h23" stroke="#f1b174"/><ellipse cx="35" cy="16" rx="4" ry="5" fill="#a4552e"/><ellipse cx="35" cy="28" rx="4" ry="5" fill="#a4552e"/></g>`,
-  Butter: `<path fill="#f8ebc9" d="m2 27 12-8 28 5-12 12Z"/><path d="M7 26V15l10-6 19 4v11l-9 7Z" fill="#ffcf4b"/><path d="m7 15 20 4 9-6m-9 6v11" fill="none"/>`,
+  Bread: `<ellipse cx="22" cy="26" rx="18" ry="12.5" fill="#e3a44c" stroke="none"/><path d="M12.4 22q2.8-5.5 5.6 0m2.7-1.3q2.8-5.5 5.6 0m2.7 1.3q2.8-5.5 5.6 0"/>`,
+  Muffin: `<path d="M10 22h24l-3 13q-9 3.5-18 0Z" fill="#f3cf8b" stroke="none"/><path d="M7 21q-1-7 6-8 2-6 9-6t9 6q7 1 6 8-1 3-4 3H11q-3 0-4-3Z" fill="#e3a44c" stroke="none"/><path d="m17 28 1 5m4-5v5.500m5-5.5-1 5"/>`,
+  Knead: `<g transform="rotate(-35 22 22)"><rect x="9" y="14.5" width="26" height="15" rx="7.5" fill="#e3a44c" stroke="none"/><path d="M2.5 22H9m26 0h6.5"/></g>`,
+  Rise: `<path d="M9 22q0-11 13-11t13 11Z" fill="#f3cf8b" stroke="none"/><path d="M5 22h34q-1 15-17 15T5 22Z" fill="#e3a44c" stroke="none"/><path d="M5 22h34M22 7.500V3m-3 2.5 3-3 3 3"/>`,
+  Season: `<path d="M15 18q0-9 7-9t7 9Z" fill="#f3cf8b" stroke="none"/><path d="M14 18h16l2 17q0 3-3 3H15q-3 0-3-3Z" fill="#e3a44c" stroke="none"/><path d="M14 18h16m-11-4.500h.01M22 12h.01m2.990 1.500h.01"/>`,
+  Bake: `<rect x="6" y="7" width="32" height="31" rx="7" fill="#e3a44c" stroke="none"/><rect x="11" y="18" width="22" height="14.5" rx="4" fill="#fff3d6" stroke="none"/><path d="M12.5 12.500h.01m5.490 0h.01m7.990 0h6M16 28q6-7 12 0"/>`,
+  Finish: `<ellipse cx="22" cy="31.5" rx="19" ry="6.5" fill="#f3cf8b" stroke="none"/><path d="M8 29q0-13 14-13t14 13q-14 5-28 0Z" fill="#e3a44c" stroke="none"/><path d="M15 24q2.5-5 5 0m4 0q2.5-5 5 0M17 11q-2-3 0-6m10 6q-2-3 0-6"/>`,
+  Cinnamon: `<g transform="rotate(-30 22 22)"><rect x="5" y="11.5" width="34" height="9.5" rx="4.75" fill="#e3a44c" stroke="none"/><rect x="5" y="23.5" width="34" height="9.5" rx="4.75" fill="#e3a44c" stroke="none"/><path d="M11 16.25h13m9 0h.01M11 28.25h13m9 0h.01"/></g>`,
+  Butter: `<path d="m6 20 10-7 22 4v12l-10 7-22-4Z" fill="#f3cf8b" stroke="none"/><path d="m6 20 22 4v12L6 32Z" fill="#e3a44c" stroke="none"/><path d="m7 20.2 21 3.8 9-6.300M28 24v11"/>`,
 }
 export function art(name: keyof typeof drawings) {
-  return `<svg class="art" aria-hidden="true" viewBox="0 0 44 44" stroke="#6a391f" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
+  return `<svg class="art" aria-hidden="true" viewBox="0 0 44 44" fill="none" stroke="#8a4a1b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
 }
