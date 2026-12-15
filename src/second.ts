@@ -56,6 +56,7 @@ export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
     const lift = reduce.matches ? 1 : 1.035 + 0.027 * Math.sin(t * 0.00125)
     material.uniforms.rise.value = lift
     ball.visible = true
+    ball.quaternion.copy(camera.quaternion)
     ball.position
       .set(((282 - 836) * k * 2) / w, ((470.5 - 247) * k * 2) / h, -0.57)
       .unproject(camera)

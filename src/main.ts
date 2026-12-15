@@ -9,6 +9,7 @@ import { mount, el, button, stages, guidance, toast, modal } from './view'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle } from './proof'
 import { effects } from './feel'
+import { orbit } from './orbit'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 if (
@@ -29,6 +30,7 @@ const renderer = new T.WebGLRenderer({
   preserveDrawingBuffer: true,
 })
 let dirty = true
+const look = orbit()
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.01, 100)
 
@@ -67,8 +69,7 @@ function resize() {
   camera.right = -camera.left
   camera.top = (h / s) * 0.574
   camera.bottom = camera.top - h / s
-  camera.position.set(0, 5.15, 8.57)
-  camera.lookAt(0, 0, 0)
+  look.place(camera)
   camera.updateProjectionMatrix()
 }
 resize()
@@ -91,29 +92,51 @@ function pointerTool(e: PointerEvent): Tool {
   if (stage === 2) return flavor
   return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : 'press'
 }
+// Pointers dragging on the empty counter turn the view instead of the dough.
+const looking = new Map<number, { x: number; y: number }>()
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
-  if (stage === 1 || stage === 3) return
+  if (stage === 3) return
   canvas.setPointerCapture(e.pointerId)
-  begin(
-    e.pointerId,
-    pointerTool(e),
-    e.clientX / innerWidth,
-    e.clientY / innerHeight,
-  )
+  const x = e.clientX / innerWidth,
+    y = e.clientY / innerHeight
+  if (stage === 1 || (e.button !== 2 && !clay.cast(x, y))) {
+    looking.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    return
+  }
+  begin(e.pointerId, pointerTool(e), x, y)
 }
 canvas.onpointermove = (e) => {
-  if (clay.strokes.has(e.pointerId)) {
+  const from = looking.get(e.pointerId)
+  if (from) {
+    look.drag(e.clientX - from.x, e.clientY - from.y)
+    from.x = e.clientX
+    from.y = e.clientY
+  } else if (clay.strokes.has(e.pointerId)) {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
 }
-canvas.onlostpointercapture = (e) => clay.end(e.pointerId)
+canvas.onlostpointercapture = (e) => {
+  looking.delete(e.pointerId)
+  clay.end(e.pointerId)
+}
+// Double-click the empty counter to return to the usual view.
+canvas.ondblclick = (e) => {
+  if (stage !== 3 && !clay.cast(e.clientX / innerWidth, e.clientY / innerHeight))
+    look.reset()
+}
+function aim() {
+  look.place(camera)
+  for (const dot of cursors) dot.children[0].quaternion.copy(camera.quaternion)
+  dirty = true
+}
 let prev = 0
 function animate(t: number) {
   const dt = Math.min(0.05, (t - prev) * 0.001)
   prev = t
   update(t, dt)
+  if (look.step(dt)) aim()
   const changed = clay.step(dt) || dirty
   const breathing = breathe(t, stage, changed)
   if (!changed && !breathing) return
@@ -379,6 +402,9 @@ function go(next: number) {
   started = performance.now()
   progress = 0
   history.length = 0
+  looking.clear()
+  // The oven is a painted scene drawn for the usual view.
+  if (stage === 3) look.reset()
   el('toast').hidden = true
   bowl.visible = stage === 1
   updateKitchen()
@@ -403,6 +429,7 @@ function go(next: number) {
 }
 function startOver(m = muffin) {
   touched = false
+  look.reset()
   stage = 0
   reset(m)
   go(0)
@@ -442,7 +469,7 @@ button('help').onclick = () =>
   modal(
     'How to play',
     `
-<p>Pick bread or a muffin. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
+<p>Pick bread or a muffin. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it. Drag the empty counter to look around it from another angle, and double-click the counter to return to the usual view.</p>
 <p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
 <p>Let it rise, add a topping by dragging or pinching, then bake. Select an earlier step to go back. You can save a photo at the end.</p>`,
