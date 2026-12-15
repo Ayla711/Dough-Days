@@ -7,7 +7,7 @@ import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
 import { mount, el, button, stages, guidance, toast, modal } from './view'
 import { icon } from './art'
-import { proofBowl } from './proof'
+import { proofBowl, fitInBowl, settle } from './proof'
 import { effects } from './feel'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
@@ -221,6 +221,20 @@ function onHands(h: Map<number, Hand>) {
 }
 
 const { bowl, fabric } = proofBowl(scene)
+const riseFrom: [number, number] = [0.81, 0.72],
+  riseTo: [number, number] = [1.06, 1.11]
+let riseFit = 1
+const centre = new T.Vector3(),
+  up = new T.Vector3(0, 1, 0)
+// Scale the rising dough and seat it in the bowl so no part pokes through.
+function rise(p: number) {
+  const s = riseFit * (riseFrom[0] + (riseTo[0] - riseFrom[0]) * p),
+    sy = riseFit * (riseFrom[1] + (riseTo[1] - riseFrom[1]) * p)
+  loaf.scale.set(s, sy, s)
+  const { cx, cz, lift } = settle(clay.rest, s, sy)
+  centre.set(-cx * s, 0, -cz * s).applyAxisAngle(up, loaf.rotation.y)
+  loaf.position.set(centre.x, lift, centre.z)
+}
 mount()
 
 const fx = effects()
@@ -371,12 +385,13 @@ function go(next: number) {
   dough.material.uniforms.bake.value = stage === 4 ? 1 : 0
   dough.material.uniforms.fire.value = 0
   loaf.scale.setScalar(stage === 4 ? 1.14 : stage === 2 ? 1.07 : 1)
-  loaf.position.y = 0
+  loaf.position.set(0, 0, 0)
   for (const s of shadows)
     s.scale.setScalar(stage === 1 ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x)
   if (stage === 1) {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)
-    loaf.position.y = 0.14
+    riseFit = fitInBowl(clay.rest, riseFrom, riseTo)
+    rise(0)
   }
   if (stage === 2) {
     selectFlavor(false)
@@ -459,6 +474,8 @@ button('save').onclick = () => {
 }
 function update(t: number, dt: number) {
   fx.draw(t, dt, stage)
+  // Keep a fully risen dough centred in the bowl if it gets turned.
+  if (stage === 1 && progress === 1) rise(1)
   if ((stage === 1 || stage === 3) && progress < 1) {
     dirty = true
     progress = Math.min(
@@ -472,7 +489,7 @@ function update(t: number, dt: number) {
       fabric.position.set(2 * lift, 2.8 * lift, -3 * lift)
       fabric.rotation.z = 0.48 * lift
       fabric.scale.y = 1 + 0.3 * p
-      loaf.scale.set(0.81 + 0.25 * p, 0.72 + 0.39 * p, 0.81 + 0.25 * p)
+      rise(p)
     } else {
       loaf.scale.setScalar(1.07 + 0.07 * p)
       dough.material.uniforms.bake.value = p
