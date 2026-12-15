@@ -245,34 +245,56 @@ nav,
   margin-left: auto;
 }
 #rows {
+  display: grid;
+  gap: 2px;
   border-top: 1px solid #e6d6be;
-  padding: 10px 0 14px;
+  padding: 8px 0 14px;
   font-size: 14px;
 }
 #rows div {
   display: flex;
   align-items: center;
-  min-height: 38px;
+  gap: 11px;
+  padding: 5px 0;
 }
-#rows span {
-  margin-right: auto;
-  font-weight: 750;
-}
-kbd {
+#rows i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: #f8edd9;
+  box-shadow: inset 0 0 0 1px #ecdcc2;
   font:
-    800 12px Nunito,
+    normal 21px/1 'Apple Color Emoji',
+    'Segoe UI Emoji',
+    'Noto Color Emoji',
+    sans-serif;
+}
+#rows i.key {
+  font:
+    800 10.5px/1.1 Nunito,
     sans-serif;
   color: #70452a;
-  padding: 3px 7px;
-  box-shadow: 0 1px 0 #dac2a6;
-  border: 1px solid #e9d8bd;
-  border-radius: 7px;
-  background: #f8edd9;
+  text-align: center;
+  padding: 0 3px;
 }
-em {
-  font: 700 12px Nunito;
-  color: #9e7855;
-  margin: 0 4px;
+#rows i.pair {
+  font-size: 15px;
+  letter-spacing: -2px;
+}
+#rows p {
+  margin: 0;
+  line-height: 1.2;
+}
+#rows b {
+  display: block;
+  font-weight: 750;
+}
+#rows small {
+  font-size: 12.5px;
+  color: #8a6446;
 }
 #controls.closed {
   width: auto;

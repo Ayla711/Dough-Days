@@ -47,41 +47,42 @@ export function guidance(stage: number, live: boolean) {
     (live ? 'Hand gestures' : 'Controls') +
     icon(collapsed ? 'ChevronDown' : 'ChevronUp', 17)
   button('toggle').setAttribute('aria-expanded', String(!collapsed))
-  let tips: string[][] = live
+  el('controls').hidden = stage === 1 || stage === 3
+  // Each row is an icon tile (a hand pose, or the mouse/key move), its name and what it does
+  const mac = navigator.platform.startsWith('Mac')
+  let moves: [string, string, string][] = live
     ? [
-        ['Point', 'Poke'],
-        ['Pinch', 'Pull'],
-        ['Fist', 'Knead'],
-        ['Palm forward', 'Flatten'],
-        ['Turn palms', 'Rotate'],
+        ['☝️', 'Point', 'Poke'],
+        ['🤏', 'Pinch', 'Pull'],
+        ['✊', 'Fist', 'Knead'],
+        ['🖐️', 'Palm forward', 'Flatten'],
+        ['🤏🤏', 'Two pinches', 'Pull apart to stretch'],
+        ['🖐️🖐️', 'Turn palms', 'Rotate'],
       ]
     : [
-        ['Press', 'Drag'],
-        ['Pull', 'Alt', 'Drag'],
-        ['Smooth', 'Shift', 'Drag'],
-        ['Rotate', 'Right drag'],
+        ['Drag', 'Drag', 'Press'],
+        [mac ? '⌥ Drag' : 'Alt Drag', mac ? 'Option + drag' : 'Alt + drag', 'Pull'],
+        ['⇧ Drag', 'Shift + drag', 'Smooth'],
+        ['Right drag', 'Right-drag', 'Rotate'],
       ]
   if (stage === 2)
-    tips = live
+    moves = live
       ? [
-          ['Pinch', 'Sprinkle'],
-          ['Point', 'Spread'],
-          ['Turn palms', 'Rotate'],
+          ['🤏', 'Pinch', 'Sprinkle'],
+          ['☝️', 'Point', 'Spread'],
+          ['🖐️🖐️', 'Turn palms', 'Rotate'],
         ]
       : [
-          ['Apply', 'Drag'],
-          ['Rotate', 'Right drag'],
+          ['Drag', 'Drag', 'Apply'],
+          ['Right drag', 'Right-drag', 'Rotate'],
         ]
   if (stage === 4)
-    tips = live ? [['Turn palms', 'Rotate']] : [['Rotate', 'Drag']]
-  el('controls').hidden = stage === 1 || stage === 3
-  if (navigator.platform.startsWith('Mac') && stage === 0 && !live)
-    tips[1][1] = 'Option'
-  el('rows').innerHTML = tips
-    .map(
-      ([verb, ...keys]) =>
-        `<div><span>${verb}</span>${keys.map((k) => '<kbd>' + k + '</kbd>').join('<em>+</em>')}</div>`,
-    )
+    moves = live ? [['🖐️🖐️', 'Turn palms', 'Rotate']] : [['Drag', 'Drag', 'Rotate']]
+  el('rows').innerHTML = moves
+    .map(([tile, name, effect]) => {
+      const kind = !/\p{Extended_Pictographic}/u.test(tile) ? 'key' : tile.length > 3 ? 'pair' : ''
+      return `<div><i class="${kind}" aria-hidden="true">${tile}</i><p><b>${name}</b><small>${effect}</small></p></div>`
+    })
     .join('')
 }
 let messageTimer = 0
