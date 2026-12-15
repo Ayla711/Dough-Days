@@ -70,6 +70,13 @@ export function buildLoaf() {
         base=mix(base,dark,smoothstep(.75,1.24,toast));
         float seed=n(P*vec3(64.,71.,66.)+17.);
         base=mix(base,speck,specks*smoothstep(.79,.86,seed));
+        // Raw dough: uneven mixing shows as soft lighter and deeper patches,
+        // and bench flour clings in a thin haze on the upward faces.
+        float raw01=1.-smoothstep(0.,.35,bake);
+        float marble=n(P*vec3(3.3,5.1,3.7)+41.)*.6+n(P*9.+7.)*.4;
+        base*=1.+raw01*(marble-.5)*.09;
+        float haze=smoothstep(.42,.78,n(P*4.3+23.)*.55+n(P*15.+3.)*.45);
+        base=mix(base,vec3(1.09,1.04,.95),raw01*haze*(.04+.1*max(0.,normal.y)));
         base=mix(base,vec3(1.1,.76,.28),coat.y*.55*(1.-bake));
         float speck=smoothstep(.43,.7,grain*.68+crumbs*.32);
         float dust=smoothstep(.06,.75,coat.x);
@@ -77,9 +84,10 @@ export function buildLoaf() {
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
         c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
-        c-=smoothstep(.745,.94,pores)*.095;
+        c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*.3+.08*bake)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
+        c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
         gl_FragColor=vec4(c,1.);
