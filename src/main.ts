@@ -1,7 +1,7 @@
 import './style.css'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
-import { secondDough } from './second'
+import { kitchen } from './kitchen'
 import { sculpt, type Tool } from './sculpt'
 import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
@@ -58,6 +58,7 @@ const shadows = [
   shadow(4.1, 3.8, 0.12, 0.09, 0.49),
   shadow(3.85, 3.61, 0, 0.02, 0.95),
 ]
+const home = kitchen(scene, renderer)
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -71,10 +72,21 @@ function resize() {
   camera.bottom = camera.top - h / s
   look.place(camera)
   camera.updateProjectionMatrix()
+  home.invalidate()
 }
 resize()
 window.addEventListener('resize', resize)
-const breathe = secondDough(scene, camera)
+// The dough in the back bowl slowly breathes; only its corner of the screen
+// is redrawn for that.
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+let lastBreath = -1000
+function breathe(t: number, force: boolean) {
+  if (stage === 3) return false
+  if (!force && (t - lastBreath < 100 || still.matches)) return false
+  lastBreath = t
+  home.breathe(t, still.matches)
+  return true
+}
 
 const clay = sculpt(dough, camera)
 let muffin = false,
@@ -128,6 +140,7 @@ canvas.ondblclick = (e) => {
 }
 function aim() {
   look.place(camera)
+  home.invalidate()
   for (const dot of cursors) dot.children[0].quaternion.copy(camera.quaternion)
   dirty = true
 }
@@ -138,19 +151,17 @@ function animate(t: number) {
   update(t, dt)
   if (look.step(dt)) aim()
   const changed = clay.step(dt) || dirty
-  const breathing = breathe(t, stage, changed)
+  const breathing = breathe(t, changed)
   if (!changed && !breathing) return
   if (!changed) {
-    const k = Math.max(innerWidth / 1672, innerHeight / 941)
-    renderer.setScissor(
-      innerWidth / 2 - 722 * k,
-      innerHeight / 2 + 211 * k,
-      339 * k,
-      157 * k,
-    )
+    const [x, y, w, h] = home.capRect(camera, innerWidth, innerHeight)
+    if (w <= 0 || h <= 0 || x > innerWidth || y > innerHeight || x + w < 0 || y + h < 0)
+      return
+    renderer.setScissor(x, y, w, h)
     renderer.setScissorTest(true)
   }
   dirty = false
+  home.backdrop(camera)
   renderer.render(scene, camera)
   renderer.setScissorTest(false)
 }
@@ -407,6 +418,8 @@ function go(next: number) {
   if (stage === 3) look.reset()
   el('toast').hidden = true
   bowl.visible = stage === 1
+  // The oven step is a painted close-up; the 3D kitchen steps aside for it.
+  home.show(stage !== 3)
   updateKitchen()
   dough.material.uniforms.bake.value = stage === 4 ? 1 : 0
   dough.material.uniforms.fire.value = 0
@@ -483,12 +496,15 @@ button('save').onclick = () => {
   const ctx = out.getContext('2d')!,
     w = out.width,
     h = out.height
-  const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
-  const rw = k * room.naturalWidth,
-    rh = k * room.naturalHeight
-  ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  if (stage === 3) {
+    const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
+    const rw = k * room.naturalWidth,
+      rh = k * room.naturalHeight
+    ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  }
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
+  home.backdrop(camera)
   renderer.render(scene, camera)
   ctx.drawImage(canvas, 0, 0)
   ctx.drawImage(fx.sheet, 0, 0, w, h)
@@ -564,13 +580,7 @@ window.addEventListener('keydown', (e) => {
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 function updateKitchen() {
-  const url =
-    stage === 3
-      ? 'oven'
-      : innerWidth <= 680 && innerHeight > 540
-        ? 'portrait'
-        : 'kitchen'
-  if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
+  room.hidden = stage !== 3
 }
 function compact() {
   updateKitchen()

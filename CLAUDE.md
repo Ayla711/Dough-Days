@@ -38,7 +38,7 @@ Pushes to `main` build and deploy to GitHub Pages via `.github/workflows/deploy.
 - `track.ts` (`cameraInput`) owns the webcam stream, mirrors and filters landmarks, assigns stable hand ids, and draws the overlay. Inference runs in `tracker.worker.ts` (module worker, one frame in flight). Model and WASM are loaded from same-origin `public/hand_landmarker.task` and `public/wasm/`.
 - `gesture.ts` turns filtered landmarks into debounced poses (point, pinch with hysteresis, fist, open palm) and maps them to tools; `turn` handles two-palm rotation across the angle wrap.
 - `proof.ts` builds the rise bowl and cloth, and has `bowlSurface`/`settle`/`fitInBowl`, which `main.ts`'s `rise(p)` uses to scale, centre and seat the dough inside the bowl so it doesn't clip through.
-- `second.ts` is a second, decorative proofing dough cap shown during the rise.
+- `kitchen.ts` builds the 3D kitchen around the dough (counter shader with wood grain and flour, walls, window, props, oven, sun with a baked shadow map) and the breathing dough in the back bowl. `paint.ts` draws its canvas textures. The Bake stage hides it and shows the painted `public/oven.webp` instead.
 - `view.ts` is the HTML control layer (`mount`, stage list, guidance text, toast, modal). `art.ts` holds Lucide icons and inline drawings. `feel.ts` is flour particles, steam and opt-in synthesized sound.
 
 Stages are indices into `stages` in `view.ts`: 0 Knead, 1 Rise, 2 Season, 3 Bake, 4 Finish. Stages 1 and 3 are timed animations (about 6.5 s and 8.5 s) with no input. In `main.ts`, `go(next)` changes stage; moving forward from 0 or 2 stores a snapshot, and returning to an earlier step restores the matching snapshot, discarding later changes. Undo is a separate per-stroke snapshot stack taken in `begin`.
