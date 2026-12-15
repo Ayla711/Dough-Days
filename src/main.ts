@@ -5,7 +5,27 @@ import { secondDough } from './second'
 import { sculpt, type Tool } from './sculpt'
 import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
-import { mount, el, button, stages, guidance, toast, modal } from './view'
+import {
+  mount,
+  el,
+  button,
+  drawSteps,
+  markSteps,
+  guidance,
+  toast,
+  modal,
+} from './view'
+import {
+  flow,
+  timed,
+  canGoBack,
+  snapshotFor,
+  newRecipe,
+  recipeName,
+  type Step,
+  type Flavour,
+} from './flow'
+import { flavours } from './flavour'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle } from './proof'
 import { effects } from './feel'
@@ -77,23 +97,27 @@ const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
 let muffin = false,
-  stage = 0,
-  flavor: Tool = 'cinnamon'
+  steps = flow(),
+  at = 0,
+  stage: Step = steps[0],
+  flavor: Tool = 'cinnamon',
+  recipe = newRecipe()
 function reset(m = false) {
   muffin = m
+  recipe = { ...newRecipe(m ? 'muffin' : 'bread'), flavour: recipe.flavour }
   shape(m)
   clay.restore()
   loaf.rotation.y = 0
   for (const plane of shadows) plane.scale.setScalar(m ? 0.68 : 1)
 }
 function pointerTool(e: PointerEvent): Tool {
-  if (e.button === 2 || stage === 4) return 'rotate'
-  if (stage === 2) return flavor
+  if (e.button === 2 || stage === 'photo') return 'rotate'
+  if (stage === 'score') return flavor
   return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : 'press'
 }
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
-  if (stage === 1 || stage === 3) return
+  if (timed(stage)) return
   canvas.setPointerCapture(e.pointerId)
   begin(
     e.pointerId,
@@ -188,7 +212,7 @@ function onHands(h: Map<number, Hand>) {
     return action
   })
   const [a, b] = actions
-  if (a?.pose === 'open' && b?.pose === 'open' && stage !== 1 && stage !== 3) {
+  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage)) {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
@@ -202,9 +226,9 @@ function onHands(h: Map<number, Hand>) {
     const { x, y } = action,
       id = -1 - i
     const tool =
-      stage === 0
+      stage === 'knead'
         ? action.tool
-        : stage === 2 && ['pinch', 'point', 'fist'].includes(action.pose)
+        : stage === 'score' && ['pinch', 'point', 'fist'].includes(action.pose)
           ? flavor
           : undefined
     if (clay.strokes.get(id)?.tool !== tool) clay.end(id)
@@ -246,8 +270,30 @@ let started = 0,
   camState = 'off',
   touched = false
 type Snapshot = { xyz: Float32Array; coat: Float32Array; rot: number }
-const snapshots: Snapshot[] = [],
+const snapshots: Partial<Record<Step, Snapshot>> = {},
   history: Snapshot[] = []
+// Which toppings ended up on the dough, read from what is painted on it.
+function toppingsUsed() {
+  const coat = dough.seasoning.array
+  let cinnamon = 0,
+    butter = 0
+  for (let i = 0; i < coat.length; i += 2) {
+    cinnamon += coat[i]
+    butter += coat[i + 1]
+  }
+  const used: ('cinnamon' | 'butter')[] = []
+  if (cinnamon > 1) used.push('cinnamon')
+  if (butter > 1) used.push('butter')
+  return used
+}
+function selectDough(f: Flavour) {
+  recipe.flavour = f
+  dough.tint(flavours[f])
+  el('flavourName').textContent = flavours[f].name
+  for (const name of Object.keys(flavours))
+    button('f-' + name).setAttribute('aria-pressed', String(name === f))
+  dirty = true
+}
 function snapshot() {
   return {
     xyz: clay.rest.slice(),
@@ -266,7 +312,8 @@ function begin(id: number, tool: Tool, x: number, y: number) {
   const save = tool !== 'rotate' && clay.cast(x, y) ? snapshot() : null
   if (!clay.begin(id, tool, x, y)) return
   if (save) {
-    if (stage === 0 || tool === 'cinnamon') fx.dust(x, y, stage === 2)
+    if (stage === 'knead' || tool === 'cinnamon')
+      fx.dust(x, y, stage === 'score')
     dirty = true
     history.push(save)
     if (history.length > 24) history.shift()
@@ -336,79 +383,85 @@ function selectFlavor(butter: boolean) {
 }
 function view() {
   dirty = true
-  el('pick').hidden = stage !== 0
-  el('season').hidden = stage !== 2
-  el('hint').hidden = touched || stage !== 0
+  el('pick').hidden = el('flavours').hidden = stage !== 'knead'
+  el('season').hidden = stage !== 'score'
+  el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
   for (const name of ['Bread', 'Muffin'])
     button(name).setAttribute(
       'aria-pressed',
       String((name === 'Muffin') === muffin),
     )
-  el('progress').hidden = stage !== 1 && stage !== 3
-  button('undo').hidden = stage !== 0 && stage !== 2
+  el('progress').hidden = !timed(stage)
+  button('undo').hidden = stage !== 'knead' && stage !== 'score'
   button('undo').disabled = !history.length
-  button('save').hidden = stage !== 4
-  stages.forEach((s, i) => {
-    const b = button('s' + i)
-    b.disabled = i > stage
-    b.setAttribute('aria-current', i === stage ? 'step' : 'false')
-    b.classList.toggle('done', i < stage)
-    b.title = i < stage ? 'Return to ' + s : s
-  })
-  const waiting = (stage === 1 || stage === 3) && progress < 1
+  button('save').hidden = stage !== 'photo'
+  markSteps(at)
+  button('back').hidden = !canGoBack(steps, at)
+  const waiting = timed(stage) && progress < 1
   button('next').disabled = waiting
+  const last = at === steps.length - 1
   button('next').innerHTML =
-    ['Let it rise', 'Season', 'Bake', 'Take out', 'Bake again'][stage] +
-    icon(stage === 4 ? 'RotateCcw' : 'ArrowRight', 21)
-  document.body.dataset.stage = String(stage)
+    (last ? 'Bake again' : nextLabel[steps[at + 1]]) +
+    icon(last ? 'RotateCcw' : 'ArrowRight', 21)
+  document.body.dataset.stage = stage
   guidance(stage, camState === 'on')
 }
+// What the Next button says when it leads to each step.
+const nextLabel: Partial<Record<Step, string>> = {
+  rise: 'Let it rise',
+  score: 'Season',
+  bake: 'Bake',
+  photo: 'Take out',
+}
 function go(next: number) {
-  if (next === stage && next !== 0) return
+  if (next === at && next !== 0) return
   clay.strokes.clear()
-  if (next < stage) {
-    if (next === 0) restore(snapshots[0])
-    if (next === 1) restore(snapshots[0])
-    if (next === 2) restore(snapshots[2])
-    if (next === 3) restore(snapshots[2])
+  if (next < at) {
+    const from = snapshotFor(steps, next)
+    const saved = from && snapshots[from]
+    if (saved) restore(saved)
   }
-  if (next > stage && (stage === 0 || stage === 2))
-    snapshots[stage] = snapshot()
-  stage = next
+  if (next > at && !timed(stage)) snapshots[stage] = snapshot()
+  if (next > at && stage === 'score') recipe.toppings = toppingsUsed()
+  at = next
+  stage = steps[at]
   started = performance.now()
   progress = 0
   history.length = 0
   el('toast').hidden = true
-  bowl.visible = stage === 1
+  bowl.visible = stage === 'rise'
   updateKitchen()
-  dough.material.uniforms.bake.value = stage === 4 ? 1 : 0
+  dough.material.uniforms.bake.value = stage === 'photo' ? 1 : 0
   dough.material.uniforms.fire.value = 0
-  loaf.scale.setScalar(stage === 4 ? 1.14 : stage === 2 ? 1.07 : 1)
+  loaf.scale.setScalar(stage === 'photo' ? 1.14 : stage === 'score' ? 1.07 : 1)
   loaf.position.set(0, 0, 0)
   for (const s of shadows)
-    s.scale.setScalar(stage === 1 ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x)
-  if (stage === 1) {
+    s.scale.setScalar(
+      stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
+    )
+  if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)
     riseFit = fitInBowl(clay.rest, riseFrom, riseTo)
     rise(0)
   }
-  if (stage === 2) {
+  if (stage === 'score') {
     selectFlavor(false)
     toast('Drag to sprinkle cinnamon or spread butter.')
   }
-  if (stage === 4) toast('Fresh from the oven! Drag to turn your bake.')
+  if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)
 }
 function startOver(m = muffin) {
   touched = false
-  stage = 0
+  at = 0
+  stage = steps[0]
   reset(m)
   go(0)
 }
 function confirmReset(m = muffin) {
-  if (stage === 0 && !touched) return startOver(m)
+  if (stage === 'knead' && !touched) return startOver(m)
   modal(
     'Start fresh?',
     '<p>This will replace the dough on your counter.</p>',
@@ -425,13 +478,13 @@ button('Muffin').onclick = () => {
 }
 button('Cinnamon').onclick = () => selectFlavor(false)
 button('Butter').onclick = () => selectFlavor(true)
-button('next').onclick = () => (stage === 4 ? startOver() : go(stage + 1))
-stages.forEach(
-  (s, i) =>
-    (button('s' + i).onclick = () => {
-      if (i < stage) go(i)
-    }),
-)
+button('next').onclick = () =>
+  at === steps.length - 1 ? startOver() : go(at + 1)
+button('back').onclick = () => {
+  if (canGoBack(steps, at)) go(at - 1)
+}
+for (const f of Object.keys(flavours) as Flavour[])
+  button('f-' + f).onclick = () => selectDough(f)
 button('toggle').onclick = () => {
   el('controls').classList.toggle('closed')
   guidance(stage, camState === 'on')
@@ -442,10 +495,10 @@ button('help').onclick = () =>
   modal(
     'How to play',
     `
-<p>Pick bread or a muffin. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
+<p>Pick bread or a muffin, and a dough flavour. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
 <p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
-<p>Let it rise, add a topping by dragging or pinching, then bake. Select an earlier step to go back. You can save a photo at the end.</p>`,
+<p>Let it rise, add a topping by dragging or pinching, then bake. The arrow beside the main button goes back one step, until the bake is done. You can save a photo at the end.</p>`,
     'Got it',
     () => {},
   )
@@ -468,22 +521,23 @@ button('save').onclick = () => {
   cursors.forEach((c, i) => (c.visible = visible[i]))
   dirty = true
   const a = document.createElement('a')
-  a.download = 'dough-days-' + (muffin ? 'muffin' : 'bread') + '.png'
+  a.download =
+    'dough-days-' + recipeName(recipe).toLowerCase().replace(/ /g, '-') + '.png'
   a.href = out.toDataURL()
   a.click()
 }
 function update(t: number, dt: number) {
   fx.draw(t, dt, stage)
   // Keep a fully risen dough centred in the bowl if it gets turned.
-  if (stage === 1 && progress === 1) rise(1)
-  if ((stage === 1 || stage === 3) && progress < 1) {
+  if (stage === 'rise' && progress === 1) rise(1)
+  if (timed(stage) && progress < 1) {
     dirty = true
     progress = Math.min(
       1,
-      Math.max(0, (t - started) / (stage === 1 ? 6500 : 8500)),
+      Math.max(0, (t - started) / (stage === 'rise' ? 6500 : 8500)),
     )
     const p = progress * progress * (3 - 2 * progress)
-    if (stage === 1) {
+    if (stage === 'rise') {
       const lift = Math.min(1, Math.max(0, (p - 0.5) * 2))
       fabric.visible = lift < 1
       fabric.position.set(2 * lift, 2.8 * lift, -3 * lift)
@@ -498,19 +552,21 @@ function update(t: number, dt: number) {
     }
     el('progress').querySelector('span')!.textContent =
       progress < 1
-        ? stage === 1
+        ? stage === 'rise'
           ? 'Letting it rise…'
           : 'Baking…'
-        : stage === 1
+        : stage === 'rise'
           ? 'Ready to season!'
           : 'Golden and ready!'
     el('progress').querySelector('i')!.style.width = progress * 100 + '%'
     if (progress === 1) {
       view()
-      if (stage === 3) fx.ding()
+      if (stage === 'bake') fx.ding()
     }
   }
 }
+drawSteps(steps)
+selectDough(recipe.flavour)
 startOver(false)
 let lastDust = 0
 canvas.addEventListener('pointermove', (e) => {
@@ -522,7 +578,7 @@ canvas.addEventListener('pointermove', (e) => {
     stroke.tool === 'butter'
   )
     return
-  fx.dust(e.clientX / innerWidth, e.clientY / innerHeight, stage === 2)
+  fx.dust(e.clientX / innerWidth, e.clientY / innerHeight, stage === 'score')
   lastDust = e.timeStamp
 })
 window.addEventListener('keydown', (e) => {
@@ -538,7 +594,7 @@ window.addEventListener('keydown', (e) => {
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 function updateKitchen() {
   const url =
-    stage === 3
+    stage === 'bake'
       ? 'oven'
       : innerWidth <= 680 && innerHeight > 540
         ? 'portrait'
