@@ -27,8 +27,9 @@ import {
 } from './flow'
 import { flavours } from './flavour'
 import { icon } from './art'
-import { proofBowl, fitInBowl, settle } from './proof'
+import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
+import { plate, plateSize, well } from './plate'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 if (
@@ -76,6 +77,12 @@ const shadows = [
   shadow(4.1, 3.8, 0.12, 0.09, 0.49),
   shadow(3.85, 3.61, 0, 0.02, 0.95),
 ]
+// The finished bake is served on a plate; its own soft shadow lies on the
+// plate's well rather than the table.
+const dish = plate(scene)
+const onDish = shadow(3.85, 3.61, 0.06, 0.05, 0.72)
+onDish.position.y = well + 0.002
+onDish.visible = false
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -244,7 +251,7 @@ function onHands(h: Map<number, Hand>) {
   })
 }
 
-const { bowl, fabric } = proofBowl(scene)
+const { bowl, fabric, drape } = proofBowl(scene)
 const riseFrom: [number, number] = [0.81, 0.72],
   riseTo: [number, number] = [1.06, 1.11]
 let riseFit = 1
@@ -258,6 +265,27 @@ function rise(p: number) {
   const { cx, cz, lift } = settle(clay.rest, s, sy)
   centre.set(-cx * s, 0, -cz * s).applyAxisAngle(up, loaf.rotation.y)
   loaf.position.set(centre.x, lift, centre.z)
+}
+// Rest the cloth on the dough's actual top so the rising dough lifts it
+// instead of poking through. Both the shown and the target dough shapes are
+// used, since the mesh may still be easing toward its smoothed shape.
+const under = new Float32Array(dough.pos.array.length * 2),
+  toCloth = new T.Matrix4(),
+  p3 = new T.Vector3()
+function cover() {
+  bowl.updateMatrixWorld(true)
+  loaf.updateMatrixWorld(true)
+  toCloth.copy(fabric.matrixWorld).invert().multiply(loaf.matrixWorld)
+  const shown = dough.pos.array,
+    half = shown.length
+  for (let i = 0; i < half; i += 3) {
+    p3.fromArray(shown, i).applyMatrix4(toCloth).toArray(under, i)
+    p3.fromArray(clay.rest, i).applyMatrix4(toCloth).toArray(under, half + i)
+  }
+  const pos = fabric.geometry.getAttribute('position') as T.BufferAttribute
+  tent(drape, under, pos.array as Float32Array)
+  pos.needsUpdate = true
+  fabric.geometry.computeVertexNormals()
 }
 mount()
 
@@ -440,6 +468,15 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
+  dish.visible = onDish.visible = stage === 'photo'
+  if (stage === 'photo') {
+    const r = plateSize(clay.rest, loaf.scale.x)
+    dish.scale.set(r, 1, r)
+    loaf.position.y = well
+    onDish.scale.setScalar((muffin ? 0.68 : 1) * loaf.scale.x * 0.92)
+    // The plate casts the table shadow now, so size it to the plate.
+    for (const s of shadows) s.scale.setScalar(r / 1.72)
+  }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)
     riseFit = fitInBowl(clay.rest, riseFrom, riseTo)
@@ -544,6 +581,7 @@ function update(t: number, dt: number) {
       fabric.rotation.z = 0.48 * lift
       fabric.scale.y = 1 + 0.3 * p
       rise(p)
+      if (fabric.visible) cover()
     } else {
       loaf.scale.setScalar(1.07 + 0.07 * p)
       dough.material.uniforms.bake.value = p

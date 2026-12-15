@@ -75,7 +75,7 @@ export function proofBowl(scene: T.Scene) {
   bowl.add(fabric)
   bowl.visible = false
   scene.add(bowl)
-  return { bowl, fabric }
+  return { bowl, fabric, drape: pos.array.slice() as Float32Array }
 }
 
 // Inner surface of the bowl as (radius, height) pairs, matching the lathe
@@ -154,4 +154,80 @@ export function fitInBowl(
     else hi = mid
   }
   return lo
+}
+/**
+ * Lift a cloth so it drapes over the dough instead of passing through it.
+ * `base` holds the cloth's resting vertices and `dough` the dough's vertices,
+ * both in the cloth's local space. Every cloth vertex in `out` is raised to
+ * at least the base height and to a tent stretched over the dough: the
+ * dough's top plus `margin`, falling away by `slope` per unit of distance,
+ * so the cloth sags smoothly between high points rather than spiking.
+ */
+export function tent(
+  base: ArrayLike<number>,
+  dough: ArrayLike<number>,
+  out: Float32Array,
+  margin = 0.07,
+  slope = 0.8,
+) {
+  const n = 112,
+    half = 2.8,
+    cell = (2 * half) / n
+  const top = new Float32Array(n * n).fill(-Infinity)
+  for (let i = 0; i < dough.length; i += 3) {
+    const gx = Math.floor((dough[i] + half) / cell),
+      gz = Math.floor((dough[i + 2] + half) / cell)
+    if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue
+    const k = gz * n + gx
+    if (dough[i + 1] > top[k]) top[k] = dough[i + 1]
+  }
+  // Two chamfer passes turn the height field into a cone envelope: each
+  // cell is at least its neighbour's height minus slope times the distance.
+  const d1 = slope * cell,
+    d2 = d1 * Math.SQRT2
+  const pass = (k: number, j: number, d: number) => {
+    if (top[j] - d > top[k]) top[k] = top[j] - d
+  }
+  for (let z = 0; z < n; z++)
+    for (let x = 0; x < n; x++) {
+      const k = z * n + x
+      if (x > 0) pass(k, k - 1, d1)
+      if (z > 0) {
+        pass(k, k - n, d1)
+        if (x > 0) pass(k, k - n - 1, d2)
+        if (x < n - 1) pass(k, k - n + 1, d2)
+      }
+    }
+  for (let z = n - 1; z >= 0; z--)
+    for (let x = n - 1; x >= 0; x--) {
+      const k = z * n + x
+      if (x < n - 1) pass(k, k + 1, d1)
+      if (z < n - 1) {
+        pass(k, k + n, d1)
+        if (x < n - 1) pass(k, k + n + 1, d2)
+        if (x > 0) pass(k, k + n - 1, d2)
+      }
+    }
+  // Bilinear lookup; cells no dough reaches stay at -Infinity, so treat
+  // them as far below the cloth.
+  const at = (x: number, z: number) => {
+    const fx = Math.min(n - 1.001, Math.max(0, (x + half) / cell - 0.5)),
+      fz = Math.min(n - 1.001, Math.max(0, (z + half) / cell - 0.5))
+    const gx = Math.floor(fx),
+      gz = Math.floor(fz),
+      u = fx - gx,
+      v = fz - gz,
+      k = gz * n + gx
+    const h = (j: number) => Math.max(top[j], -100)
+    return (
+      (h(k) * (1 - u) + h(k + 1) * u) * (1 - v) +
+      (h(k + n) * (1 - u) + h(k + n + 1) * u) * v
+    )
+  }
+  for (let i = 0; i < base.length; i += 3) {
+    out[i] = base[i]
+    out[i + 2] = base[i + 2]
+    out[i + 1] = Math.max(base[i + 1], at(base[i], base[i + 2]) + margin)
+  }
+  return out
 }
