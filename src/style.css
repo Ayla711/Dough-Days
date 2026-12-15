@@ -245,30 +245,19 @@ nav,
   margin-left: auto;
 }
 #rows {
+  display: grid;
+  gap: 2px;
   border-top: 1px solid #e6d6be;
-  padding: 10px 0 14px;
+  padding: 8px 0 14px;
   font-size: 14px;
 }
 #rows div {
   display: flex;
   align-items: center;
-  min-height: 38px;
-}
-#rows span {
-  margin-right: auto;
-  font-weight: 750;
-}
-#rows.gestures {
-  display: grid;
-  gap: 2px;
-  padding-top: 8px;
-}
-#rows.gestures div {
   gap: 11px;
-  min-height: 0;
   padding: 5px 0;
 }
-#rows.gestures i {
+#rows i {
   flex: none;
   display: grid;
   place-items: center;
@@ -283,37 +272,29 @@ nav,
     'Noto Color Emoji',
     sans-serif;
 }
-#rows.gestures i.pair {
+#rows i.key {
+  font:
+    800 10.5px/1.1 Nunito,
+    sans-serif;
+  color: #70452a;
+  text-align: center;
+  padding: 0 3px;
+}
+#rows i.pair {
   font-size: 15px;
   letter-spacing: -2px;
 }
-#rows.gestures p {
+#rows p {
   margin: 0;
   line-height: 1.2;
 }
-#rows.gestures b {
+#rows b {
   display: block;
   font-weight: 750;
 }
-#rows.gestures small {
+#rows small {
   font-size: 12.5px;
   color: #8a6446;
-}
-kbd {
-  font:
-    800 12px Nunito,
-    sans-serif;
-  color: #70452a;
-  padding: 3px 7px;
-  box-shadow: 0 1px 0 #dac2a6;
-  border: 1px solid #e9d8bd;
-  border-radius: 7px;
-  background: #f8edd9;
-}
-em {
-  font: 700 12px Nunito;
-  color: #9e7855;
-  margin: 0 4px;
 }
 #controls.closed {
   width: auto;
