@@ -595,7 +595,7 @@ h1 {
   mix-blend-mode: screen;
   animation: glimmer 1.74s infinite alternate;
 }
-body[data-stage='3'] #glow {
+body[data-stage='bake'] #glow {
   background:
     radial-gradient(ellipse 70% 52% at 10% 14%, #ff872d9c, transparent),
     linear-gradient(
@@ -631,7 +631,7 @@ body[data-stage='3'] #glow {
     0 0 9px #ffedd0,
     0 0 16px #ffecd8;
 }
-body[data-stage='3'] #cameraArea small {
+body[data-stage='bake'] #cameraArea small {
   color: #fff1ce;
   text-shadow: 0 1px 4px #351100;
 }
@@ -780,7 +780,7 @@ body[data-stage='3'] #cameraArea small {
   #phone {
     top: calc(50% + 30vw);
   }
-  body:not([data-stage='0']) #phone {
+  body:not([data-stage='knead']) #phone {
     display: none;
   }
 }
