@@ -1,8 +1,9 @@
 import * as T from 'three'
 export function proofBowl(scene: T.Scene) {
   const bowl = new T.Group()
-  // Lit by the kitchen's sun and sky (kitchen.ts).
-  scene.add(bowl)
+  const light = new T.DirectionalLight(0xffedd3, 2.2)
+  light.position.set(-4, 6, 2)
+  scene.add(new T.HemisphereLight(0xfff7e2, 0xd79664, 1.62), light, bowl)
   const path = [
     [0, 0],
     [1.3, 0],

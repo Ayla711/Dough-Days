@@ -586,9 +586,16 @@ h1 {
   height: 100%;
   pointer-events: none;
 }
-body[data-stage='3'] #glow {
+#glow {
+  background: radial-gradient(
+    ellipse 16% 19% at 97% 14%,
+    #ff9522b0,
+    transparent
+  );
   mix-blend-mode: screen;
   animation: glimmer 1.74s infinite alternate;
+}
+body[data-stage='3'] #glow {
   background:
     radial-gradient(ellipse 70% 52% at 10% 14%, #ff872d9c, transparent),
     linear-gradient(
@@ -953,11 +960,4 @@ body[data-stage='3'] #cameraArea small {
     width: 31px;
     height: 31px;
   }
-}
-/* Soft window haze over the 3D kitchen, like light catching in the air. */
-body:not([data-stage='3']) #glow {
-  background:
-    radial-gradient(ellipse 48% 42% at 14% -4%, #fff2cf70, transparent 72%),
-    radial-gradient(ellipse 90% 70% at 50% 120%, #5a2a0a24, transparent 70%);
-  mix-blend-mode: normal;
 }

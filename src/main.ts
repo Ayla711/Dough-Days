@@ -1,7 +1,7 @@
 import './style.css'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
-import { kitchen } from './kitchen'
+import { secondDough } from './second'
 import { sculpt, type Tool } from './sculpt'
 import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
@@ -9,7 +9,6 @@ import { mount, el, button, stages, guidance, toast, modal } from './view'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle } from './proof'
 import { effects } from './feel'
-import { orbit } from './orbit'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 if (
@@ -30,7 +29,6 @@ const renderer = new T.WebGLRenderer({
   preserveDrawingBuffer: true,
 })
 let dirty = true
-const look = orbit()
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.01, 100)
 
@@ -58,7 +56,6 @@ const shadows = [
   shadow(4.1, 3.8, 0.12, 0.09, 0.49),
   shadow(3.85, 3.61, 0, 0.02, 0.95),
 ]
-const home = kitchen(scene, renderer)
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -70,23 +67,13 @@ function resize() {
   camera.right = -camera.left
   camera.top = (h / s) * 0.574
   camera.bottom = camera.top - h / s
-  look.place(camera)
+  camera.position.set(0, 5.15, 8.57)
+  camera.lookAt(0, 0, 0)
   camera.updateProjectionMatrix()
-  home.invalidate()
 }
 resize()
 window.addEventListener('resize', resize)
-// The dough in the back bowl slowly breathes; only its corner of the screen
-// is redrawn for that.
-const still = matchMedia('(prefers-reduced-motion: reduce)')
-let lastBreath = -1000
-function breathe(t: number, force: boolean) {
-  if (stage === 3) return false
-  if (!force && (t - lastBreath < 100 || still.matches)) return false
-  lastBreath = t
-  home.breathe(t, still.matches)
-  return true
-}
+const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
 let muffin = false,
@@ -104,64 +91,43 @@ function pointerTool(e: PointerEvent): Tool {
   if (stage === 2) return flavor
   return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : 'press'
 }
-// Pointers dragging on the empty counter turn the view instead of the dough.
-const looking = new Map<number, { x: number; y: number }>()
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
-  if (stage === 3) return
+  if (stage === 1 || stage === 3) return
   canvas.setPointerCapture(e.pointerId)
-  const x = e.clientX / innerWidth,
-    y = e.clientY / innerHeight
-  if (stage === 1 || (e.button !== 2 && !clay.cast(x, y))) {
-    looking.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    return
-  }
-  begin(e.pointerId, pointerTool(e), x, y)
+  begin(
+    e.pointerId,
+    pointerTool(e),
+    e.clientX / innerWidth,
+    e.clientY / innerHeight,
+  )
 }
 canvas.onpointermove = (e) => {
-  const from = looking.get(e.pointerId)
-  if (from) {
-    look.drag(e.clientX - from.x, e.clientY - from.y)
-    from.x = e.clientX
-    from.y = e.clientY
-  } else if (clay.strokes.has(e.pointerId)) {
+  if (clay.strokes.has(e.pointerId)) {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
 }
-canvas.onlostpointercapture = (e) => {
-  looking.delete(e.pointerId)
-  clay.end(e.pointerId)
-}
-// Double-click the empty counter to return to the usual view.
-canvas.ondblclick = (e) => {
-  if (stage !== 3 && !clay.cast(e.clientX / innerWidth, e.clientY / innerHeight))
-    look.reset()
-}
-function aim() {
-  look.place(camera)
-  home.invalidate()
-  for (const dot of cursors) dot.children[0].quaternion.copy(camera.quaternion)
-  dirty = true
-}
+canvas.onlostpointercapture = (e) => clay.end(e.pointerId)
 let prev = 0
 function animate(t: number) {
   const dt = Math.min(0.05, (t - prev) * 0.001)
   prev = t
   update(t, dt)
-  if (look.step(dt)) aim()
   const changed = clay.step(dt) || dirty
-  const breathing = breathe(t, changed)
+  const breathing = breathe(t, stage, changed)
   if (!changed && !breathing) return
   if (!changed) {
-    const [x, y, w, h] = home.capRect(camera, innerWidth, innerHeight)
-    if (w <= 0 || h <= 0 || x > innerWidth || y > innerHeight || x + w < 0 || y + h < 0)
-      return
-    renderer.setScissor(x, y, w, h)
+    const k = Math.max(innerWidth / 1672, innerHeight / 941)
+    renderer.setScissor(
+      innerWidth / 2 - 722 * k,
+      innerHeight / 2 + 211 * k,
+      339 * k,
+      157 * k,
+    )
     renderer.setScissorTest(true)
   }
   dirty = false
-  home.backdrop(camera)
   renderer.render(scene, camera)
   renderer.setScissorTest(false)
 }
@@ -413,13 +379,8 @@ function go(next: number) {
   started = performance.now()
   progress = 0
   history.length = 0
-  looking.clear()
-  // The oven is a painted scene drawn for the usual view.
-  if (stage === 3) look.reset()
   el('toast').hidden = true
   bowl.visible = stage === 1
-  // The oven step is a painted close-up; the 3D kitchen steps aside for it.
-  home.show(stage !== 3)
   updateKitchen()
   dough.material.uniforms.bake.value = stage === 4 ? 1 : 0
   dough.material.uniforms.fire.value = 0
@@ -442,7 +403,6 @@ function go(next: number) {
 }
 function startOver(m = muffin) {
   touched = false
-  look.reset()
   stage = 0
   reset(m)
   go(0)
@@ -482,7 +442,7 @@ button('help').onclick = () =>
   modal(
     'How to play',
     `
-<p>Pick bread or a muffin. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it. Drag the empty counter to look around it from another angle, and double-click the counter to return to the usual view.</p>
+<p>Pick bread or a muffin. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
 <p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
 <p>Let it rise, add a topping by dragging or pinching, then bake. Select an earlier step to go back. You can save a photo at the end.</p>`,
@@ -496,15 +456,12 @@ button('save').onclick = () => {
   const ctx = out.getContext('2d')!,
     w = out.width,
     h = out.height
-  if (stage === 3) {
-    const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
-    const rw = k * room.naturalWidth,
-      rh = k * room.naturalHeight
-    ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
-  }
+  const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
+  const rw = k * room.naturalWidth,
+    rh = k * room.naturalHeight
+  ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
-  home.backdrop(camera)
   renderer.render(scene, camera)
   ctx.drawImage(canvas, 0, 0)
   ctx.drawImage(fx.sheet, 0, 0, w, h)
@@ -580,7 +537,13 @@ window.addEventListener('keydown', (e) => {
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 function updateKitchen() {
-  room.hidden = stage !== 3
+  const url =
+    stage === 3
+      ? 'oven'
+      : innerWidth <= 680 && innerHeight > 540
+        ? 'portrait'
+        : 'kitchen'
+  if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
 }
 function compact() {
   updateKitchen()
