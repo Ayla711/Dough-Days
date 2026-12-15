@@ -1,0 +1,107 @@
+import * as T from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
+const noise = new ImprovedNoise()
+export const floor = 0.015
+export function buildLoaf() {
+  const raw = new T.IcosahedronGeometry(1, 37)
+  raw.deleteAttribute('uv')
+  raw.deleteAttribute('normal')
+  const geo = mergeVertices(raw)
+  const pos = geo.getAttribute('position') as T.BufferAttribute
+  const unit = pos.array.slice() as Float32Array
+  const seasoning = new T.BufferAttribute(new Float32Array(pos.count * 2), 2)
+  geo.setAttribute('seasoning', seasoning)
+  const material = new T.ShaderMaterial({
+    uniforms: { bake: { value: 0 }, fire: { value: 0 } },
+    vertexShader: `
+    attribute vec2 seasoning;
+    varying vec2 coat;
+    varying vec3 N,P;
+    void main(){
+      N=normalize(mat3(modelMatrix)*normal);
+      P=position;
+      coat=seasoning;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+    fragmentShader: `
+      uniform float bake,fire;
+      varying vec3 N,P;
+      varying vec2 coat;
+      float hash(vec3 p){
+        p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+      }
+      float n(vec3 p){
+        vec3 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);
+        vec2 a=vec2(0.,1.);
+        return mix(mix(mix(hash(i),hash(i+a.yxx),f.x),mix(hash(i+a.xyx),hash(i+a.yyx),f.x),f.y),
+          mix(mix(hash(i+a.xxy),hash(i+a.yxy),f.x),mix(hash(i+a.xyy),hash(i+a.yyy),f.x),f.y),f.z);
+      }
+      void main(){
+        float grain=n(P*115.);
+        float crumbs=n(P*58.);
+        float pores=n(P*24.);
+        float coarse=n(P*6.);
+        float pattern=n(P*2.7)*.5+coarse*.3+pores*.2;
+        float textureH=(crumbs-.5)*.001+(pores-.5)*.002+max(0.,pores-.65)*-.010+(coarse-.5)*.012;
+        vec3 normal=normalize(N);
+        vec3 u=dFdx(P),v=dFdy(P);
+        vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
+        normal=normalize(normal-vec3(grad.x,grad.y*.86,-grad.y*.5));
+        vec3 sun=normalize(vec3(-.88,.93,-.48));
+        float key=dot(normal,sun);
+        float hemi=normal.y*.5+.5;
+        float side=dot(normal,normalize(vec3(-1.,.42,.38)));
+        float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
+        float ao=smoothstep(-.045,.58,P.y);
+        float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
+        vec3 base=mix(vec3(1.076,.9,.706),vec3(1.01,.61,.21),smoothstep(.03,.82,toast));
+        base=mix(base,vec3(.66,.241,.059),smoothstep(.75,1.24,toast));
+        base=mix(base,vec3(1.1,.76,.28),coat.y*.55*(1.-bake));
+        float speck=smoothstep(.43,.7,grain*.68+crumbs*.32);
+        float dust=smoothstep(.06,.75,coat.x);
+        base=mix(base,vec3(.345,.117,.029),dust*(.25+.72*speck));
+        vec3 c=base*vec3(lit,lit*.99,lit*.96);
+        c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
+        c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
+        c-=smoothstep(.745,.94,pores)*.095;
+        c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
+        c+=vec3(.9,.69,.42)*(.04+coat.y*.3+.08*bake)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
+        c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
+        c+=fire*vec3(.13,.022,-.064);
+        gl_FragColor=vec4(c,1.);
+      }`,
+  })
+  const loaf = new T.Mesh(geo, material)
+  function shape(muffin = false) {
+    for (let i = 0; i < pos.count; i++) {
+      const x = unit[3 * i],
+        y = unit[3 * i + 1],
+        z = unit[3 * i + 2]
+      let radius = 1
+      for (const [f, a] of [
+        [1.7, 0.045],
+        [4, 0.013],
+        [9, 0.005],
+        [18, 0.002],
+      ])
+        radius += noise.noise(x * f + 8, y * f, z * f) * a
+      const w = muffin
+        ? 1.22 * (1 + 0.15 * Math.tanh((y + 0.18) * 6))
+        : 1.62 * (1 - y * 0.092)
+      const h = muffin ? 0.86 + 1.15 * y * radius : 0.59 + 1.04 * y * radius
+      pos.setXYZ(
+        i,
+        x * w * radius,
+        Math.max(floor, h),
+        z * w * radius * (muffin ? 1 : 0.93),
+      )
+      seasoning.setXY(i, 0, 0)
+    }
+    pos.needsUpdate = seasoning.needsUpdate = true
+    geo.computeVertexNormals()
+    geo.computeBoundingSphere()
+  }
+  shape()
+  return { loaf, shape, pos, seasoning, geo, material }
+}

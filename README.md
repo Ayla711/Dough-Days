@@ -1,0 +1,63 @@
+# Dough Days
+
+An English-language 3D baking studio for the browser. Make bread or a muffin, cover it for a short rise, paint on cinnamon and butter, watch the crust brown, then save a photo. Camera use and sound are optional.
+
+## Run locally
+
+Use Node.js 22.13+ or 24 LTS with npm. From the extracted source directory run the following commands.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL Vite prints. Use a recent desktop browser with WebGL 2 enabled. For camera access use localhost or HTTPS. Opening index.html directly from disk will not load modules, the WebAssembly runtime, or the hand model correctly.
+
+## Play
+
+Choose a starting shape. The curved arrow reverses the last sculpt or topping stroke, and the circular arrow starts fresh. Use the sound button for kneading sounds, oven crackles and the timer bell. Use the question mark for the quick guide.
+
+| Action | Mouse or trackpad | Camera |
+| --- | --- | --- |
+| Press | Click or drag | Point with the index finger |
+| Pull | Hold Option on Mac or Alt on Windows and drag | Pinch the surface with thumb and index finger, then move |
+| Smooth | Hold Shift and drag | Gently rub with a closed fist to knead and smooth |
+| Flatten | Press across the dough | Spread all fingers and move the palm toward the camera |
+| Stretch | Pull opposite sides in turn | Pinch at two points and move the hands apart |
+| Turn | Right-drag, or drag normally after baking | Rotate the line between two open palms |
+| Season | Choose cinnamon or butter and drag | Select the topping, then pinch or point over the surface |
+
+Enable the camera and allow video when prompted. Move your hands into the light until their outlines appear. The view is mirrored. Use the colored cursor to find the surface, then point to try a dent. Use the preview chevron to hide the preview. Select Camera on to stop capture. You can use the mouse even with the camera on. Phones support touch dragging for the main flow. Use a computer for hand tracking and modifier keys.
+
+The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier steps are clickable. Returning to one restores that step and discards subsequent changes. Save photo downloads a PNG of the scene with no controls or camera preview. Shapes live only in the current tab.
+
+## Privacy and fallback
+
+The app requests video only after you choose Enable camera. It never requests microphone access. The worker receives image frames in memory. The app sends no images or landmarks to a server. Model assets and fonts are served from the same site. A denied request, missing camera, worker failure or model timeout returns you to mouse input. If the preview host restricts camera access, use the site in a standalone HTTPS tab or run locally.
+
+## Build and deploy
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+The build type-checks the source and creates a static dist directory. For the ready-built archive, extract it and serve its contents directly. For example, run the following command from the directory containing the built index.html.
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1
+```
+
+Open http://localhost:4173/. For deployment, publish the contents of dist to an HTTPS static host. Keep all asset paths intact, including wasm, assets, licenses and hand_landmarker.task. Serve .js files as JavaScript and .wasm files as application/wasm. When using a subdirectory, keep its trailing slash. No API keys or backend are required.
+
+## Implementation and validation
+
+- Vite, TypeScript and Three.js render the editable 14,442-vertex surface, shadow layers, rising bowl and cloth. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen and oven use generated background art. The adjustable view turns the bake against the fixed backdrop.
+- The sculpting code applies smooth local displacement and a compensating rim, bounded pulling, neighbor averaging, a floor constraint and a damped spring. This is an approximation. Extreme repeated folds can compress the mesh. Use Undo or Shift-drag to smooth them out.
+- MediaPipe Hand Landmarker runs on a module worker with one frame in flight. Up to two sets of 21 points use motion-adaptive filtering and debounced poses. Pinching uses separate entry and release thresholds. Both hands follow the surface without requiring a depth camera.
+- The test suite checks pose transitions, rotation across the angle boundary, paired pulling, the pressure rim and floor constraints. Browser testing used Chromium and simulated camera sources. Live hand feel, sustained 60 Hz rendering and 30 Hz tracking, and Safari on Mac hardware still need physical-device verification.
+
+## Assets and references
+
+The project includes the MediaPipe [hand landmark model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task) and the module WebAssembly files from the locked tasks-vision release. When upgrading, refresh the two vision_wasm_module_internal files in public/wasm from the installed package. The official [Hand Landmarker guide](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) and [Three.js documentation](https://threejs.org/docs/pages/WebGLRenderer.html) cover the APIs. Third-party notices for MediaPipe, Three.js, Lucide, Fraunces, Nunito and Caveat are in public/licenses. See PLAN.md for the implementation sequence.

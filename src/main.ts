@@ -1,0 +1,542 @@
+import './style.css'
+import * as T from 'three'
+import { buildLoaf } from './loaf'
+import { secondDough } from './second'
+import { sculpt, type Tool } from './sculpt'
+import { cameraInput, type Hand } from './track'
+import { Gesture, turn } from './gesture'
+import { mount, el, button, stages, guidance, toast, modal } from './view'
+import { icon } from './art'
+import { proofBowl } from './proof'
+import { effects } from './feel'
+
+const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
+if (
+  !canvas.getContext('webgl2', {
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer: true,
+  })
+) {
+  document.getElementById('ui')!.innerHTML =
+    '<dialog class="paper" open style="top:30%"><h1>Dough Days needs WebGL 2</h1>Turn on hardware acceleration or try a current version of Chrome or Safari, then reload.</dialog>'
+  throw new Error('WebGL 2 unavailable')
+}
+const renderer = new T.WebGLRenderer({
+  canvas,
+  antialias: true,
+  alpha: true,
+  preserveDrawingBuffer: true,
+})
+let dirty = true
+const scene = new T.Scene(),
+  camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.01, 100)
+
+const dough = buildLoaf()
+const { loaf, shape } = dough
+scene.add(loaf)
+function shadow(w: number, d: number, x: number, z: number, opacity: number) {
+  const plane = new T.Mesh(
+    new T.PlaneGeometry(w, d),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,${opacity.toFixed(3)}*(1.-smoothstep(.43,1.,length(p))));}`,
+    }),
+  )
+  plane.rotation.x = -Math.PI / 2
+  plane.position.set(x, 0, z)
+  scene.add(plane)
+  return plane
+}
+const shadows = [
+  shadow(5.3, 4.6, 0.49, 0.28, 0.4),
+  shadow(4.1, 3.8, 0.12, 0.09, 0.49),
+  shadow(3.85, 3.61, 0, 0.02, 0.95),
+]
+function resize() {
+  dirty = true
+  const w = innerWidth,
+    h = innerHeight
+  const s = Math.min(w * (w <= 680 ? 0.18 : w <= 830 ? 0.14 : 0.109), h * 0.177)
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
+  renderer.setSize(w, h, false)
+  camera.left = -w / s / 2
+  camera.right = -camera.left
+  camera.top = (h / s) * 0.574
+  camera.bottom = camera.top - h / s
+  camera.position.set(0, 5.15, 8.57)
+  camera.lookAt(0, 0, 0)
+  camera.updateProjectionMatrix()
+}
+resize()
+window.addEventListener('resize', resize)
+const breathe = secondDough(scene, camera)
+
+const clay = sculpt(dough, camera)
+let muffin = false,
+  stage = 0,
+  flavor: Tool = 'cinnamon'
+function reset(m = false) {
+  muffin = m
+  shape(m)
+  clay.restore()
+  loaf.rotation.y = 0
+  for (const plane of shadows) plane.scale.setScalar(m ? 0.68 : 1)
+}
+function pointerTool(e: PointerEvent): Tool {
+  if (e.button === 2 || stage === 4) return 'rotate'
+  if (stage === 2) return flavor
+  return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : 'press'
+}
+canvas.oncontextmenu = (e) => e.preventDefault()
+canvas.onpointerdown = (e) => {
+  if (stage === 1 || stage === 3) return
+  canvas.setPointerCapture(e.pointerId)
+  begin(
+    e.pointerId,
+    pointerTool(e),
+    e.clientX / innerWidth,
+    e.clientY / innerHeight,
+  )
+}
+canvas.onpointermove = (e) => {
+  if (clay.strokes.has(e.pointerId)) {
+    dirty = true
+    clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
+  }
+}
+canvas.onlostpointercapture = (e) => clay.end(e.pointerId)
+let prev = 0
+function animate(t: number) {
+  const dt = Math.min(0.05, (t - prev) * 0.001)
+  prev = t
+  update(t, dt)
+  const changed = clay.step(dt) || dirty
+  const breathing = breathe(t, stage, changed)
+  if (!changed && !breathing) return
+  if (!changed) {
+    const k = Math.max(innerWidth / 1672, innerHeight / 941)
+    renderer.setScissor(
+      innerWidth / 2 - 722 * k,
+      innerHeight / 2 + 211 * k,
+      339 * k,
+      157 * k,
+    )
+    renderer.setScissorTest(true)
+  }
+  dirty = false
+  renderer.render(scene, camera)
+  renderer.setScissorTest(false)
+}
+renderer.setAnimationLoop(animate)
+
+const cursors = [0, 1].map(() => {
+  const dot = new T.Mesh(
+    new T.SphereGeometry(0.077, 22, 12),
+    new T.MeshBasicMaterial({
+      color: 0xff9746,
+      transparent: true,
+      opacity: 0.87,
+      depthTest: false,
+    }),
+  )
+  dot.renderOrder = 10
+  dot.visible = false
+  scene.add(dot)
+  const ring = new T.Mesh(
+    new T.TorusGeometry(0.112, 0.011, 8, 36),
+    new T.MeshBasicMaterial({
+      color: 0xfff7d8,
+      depthTest: false,
+      transparent: true,
+    }),
+  )
+  ring.quaternion.copy(camera.quaternion)
+  dot.add(ring)
+  return dot
+})
+function cursor(id: number, x: number, y: number) {
+  const hit = clay.cast(x, y)
+  const dot = cursors[id]
+  dot.visible = true
+  dot.position.copy(
+    hit?.point ?? new T.Vector3(2 * x - 1, 1 - 2 * y, 0).unproject(camera),
+  )
+}
+
+const recognizers = [new Gesture(), new Gesture()]
+let angle: number | undefined
+function onHands(h: Map<number, Hand>) {
+  dirty = true
+  const info = h.size ? 'Point or pinch' : 'Raise your hand'
+  if (el('camInfo').textContent !== info) el('camInfo').textContent = info
+  if (el('modal').hasAttribute('open')) h = new Map()
+  const actions = recognizers.map((recognizer, id) => {
+    const hand = h.get(id)
+    cursors[id].visible = false
+    if (!hand) {
+      recognizers[id] = new Gesture()
+      clay.end(-1 - id)
+      return
+    }
+    const action = recognizer.read(hand)
+    cursor(id, action.x, action.y)
+    cursors[id].material.color.setHex(action.tool ? 0xed6328 : 0xffb348)
+    return action
+  })
+  const [a, b] = actions
+  if (a?.pose === 'open' && b?.pose === 'open' && stage !== 1 && stage !== 3) {
+    clay.end(-1)
+    clay.end(-2)
+    const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
+    if (angle !== undefined) loaf.rotation.y += turn(angle, next) * 1.8
+    angle = next
+    return
+  }
+  angle = undefined
+  actions.forEach((action, i) => {
+    if (!action) return
+    const { x, y } = action,
+      id = -1 - i
+    const tool =
+      stage === 0
+        ? action.tool
+        : stage === 2 && ['pinch', 'point', 'fist'].includes(action.pose)
+          ? flavor
+          : undefined
+    if (clay.strokes.get(id)?.tool !== tool) clay.end(id)
+    if (!tool) return
+    if (!clay.strokes.has(id)) begin(id, tool, x, y)
+    else {
+      const s = clay.strokes.get(id)!
+      if (tool === 'poke' && Math.hypot(s.screen.x - x, s.screen.y - y) < 0.012)
+        return
+      if (tool === 'flatten' && s.depth > 0.24) return
+      clay.move(id, x, y)
+    }
+  })
+}
+
+const { bowl, fabric } = proofBowl(scene)
+mount()
+
+const fx = effects()
+const room = el('room') as HTMLImageElement
+const oven = new Image()
+oven.src = './oven.webp'
+let started = 0,
+  progress = 0,
+  camState = 'off',
+  touched = false
+type Snapshot = { xyz: Float32Array; coat: Float32Array; rot: number }
+const snapshots: Snapshot[] = [],
+  history: Snapshot[] = []
+function snapshot() {
+  return {
+    xyz: clay.rest.slice(),
+    coat: dough.seasoning.array.slice() as Float32Array,
+    rot: loaf.rotation.y,
+  }
+}
+function restore(s: Snapshot) {
+  clay.restore(s.xyz)
+  dough.seasoning.array.set(s.coat)
+  dough.seasoning.needsUpdate = true
+  loaf.rotation.y = s.rot
+  dirty = true
+}
+function begin(id: number, tool: Tool, x: number, y: number) {
+  const save = tool !== 'rotate' && clay.cast(x, y) ? snapshot() : null
+  if (!clay.begin(id, tool, x, y)) return
+  if (save) {
+    if (stage === 0 || tool === 'cinnamon') fx.dust(x, y, stage === 2)
+    dirty = true
+    history.push(save)
+    if (history.length > 24) history.shift()
+    touched = true
+    el('hint').hidden = true
+    button('undo').disabled = false
+  }
+}
+function undo() {
+  const s = history.pop()
+  if (s) {
+    restore(s)
+    button('undo').disabled = !history.length
+  }
+}
+function setCam(s: string, reason?: string) {
+  camState = s
+  const busy = s === 'asking' || s === 'loading',
+    live = s === 'on'
+  el('preview').hidden = !live
+  el('showCam').hidden = true
+  button('cam').innerHTML =
+    icon(live ? 'Video' : busy ? 'LoaderCircle' : 'VideoOff', 20) +
+    (live
+      ? 'Camera on'
+      : busy
+        ? s === 'asking'
+          ? 'Cancel camera'
+          : 'Loading hands…'
+        : 'Enable camera')
+  button('cam').title = live
+    ? 'Turn camera off'
+    : busy
+      ? 'Cancel camera startup'
+      : 'Use your hands'
+  button('cam').classList.toggle('live', live)
+  guidance(stage, live)
+  if (reason) toast(reason, 5500)
+  el('hint').querySelector('span')!.textContent = live
+    ? 'Point to press'
+    : 'Drag to knead'
+  if (live) toast('Raise your hand, then point at the dough to press it.', 5200)
+}
+const webcam = cameraInput(
+  document.querySelector('video')!,
+  el('overlay') as HTMLCanvasElement,
+  setCam,
+  onHands,
+)
+setCam('off')
+button('cam').onclick = () => {
+  if (camState !== 'off') webcam.stop()
+  else webcam.start()
+}
+button('hideCam').onclick = () => {
+  el('preview').hidden = true
+  el('showCam').hidden = false
+}
+button('showCam').onclick = () => {
+  el('showCam').hidden = true
+  el('preview').hidden = false
+}
+function selectFlavor(butter: boolean) {
+  flavor = butter ? 'butter' : 'cinnamon'
+  button('Butter').setAttribute('aria-pressed', String(butter))
+  button('Cinnamon').setAttribute('aria-pressed', String(!butter))
+}
+function view() {
+  dirty = true
+  el('pick').hidden = stage !== 0
+  el('season').hidden = stage !== 2
+  el('hint').hidden = touched || stage !== 0
+  el('hint').classList.toggle('high', muffin)
+  for (const name of ['Bread', 'Muffin'])
+    button(name).setAttribute(
+      'aria-pressed',
+      String((name === 'Muffin') === muffin),
+    )
+  el('progress').hidden = stage !== 1 && stage !== 3
+  button('undo').hidden = stage !== 0 && stage !== 2
+  button('undo').disabled = !history.length
+  button('save').hidden = stage !== 4
+  stages.forEach((s, i) => {
+    const b = button('s' + i)
+    b.disabled = i > stage
+    b.setAttribute('aria-current', i === stage ? 'step' : 'false')
+    b.classList.toggle('done', i < stage)
+    b.title = i < stage ? 'Return to ' + s : s
+  })
+  const waiting = (stage === 1 || stage === 3) && progress < 1
+  button('next').disabled = waiting
+  button('next').innerHTML =
+    ['Let it rise', 'Season', 'Bake', 'Take out', 'Bake again'][stage] +
+    icon(stage === 4 ? 'RotateCcw' : 'ArrowRight', 21)
+  document.body.dataset.stage = String(stage)
+  guidance(stage, camState === 'on')
+}
+function go(next: number) {
+  if (next === stage && next !== 0) return
+  clay.strokes.clear()
+  if (next < stage) {
+    if (next === 0) restore(snapshots[0])
+    if (next === 1) restore(snapshots[0])
+    if (next === 2) restore(snapshots[2])
+    if (next === 3) restore(snapshots[2])
+  }
+  if (next > stage && (stage === 0 || stage === 2))
+    snapshots[stage] = snapshot()
+  stage = next
+  started = performance.now()
+  progress = 0
+  history.length = 0
+  el('toast').hidden = true
+  bowl.visible = stage === 1
+  updateKitchen()
+  dough.material.uniforms.bake.value = stage === 4 ? 1 : 0
+  dough.material.uniforms.fire.value = 0
+  loaf.scale.setScalar(stage === 4 ? 1.14 : stage === 2 ? 1.07 : 1)
+  loaf.position.y = 0
+  for (const s of shadows)
+    s.scale.setScalar(stage === 1 ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x)
+  if (stage === 1) {
+    for (let i = 0; i < 24; i++) clay.smooth(0.49)
+    loaf.position.y = 0.14
+  }
+  if (stage === 2) {
+    selectFlavor(false)
+    toast('Drag to sprinkle cinnamon or spread butter.')
+  }
+  if (stage === 4) toast('Fresh from the oven! Drag to turn your bake.')
+  view()
+  update(started, 0)
+}
+function startOver(m = muffin) {
+  touched = false
+  stage = 0
+  reset(m)
+  go(0)
+}
+function confirmReset(m = muffin) {
+  if (stage === 0 && !touched) return startOver(m)
+  modal(
+    'Start fresh?',
+    '<p>This will replace the dough on your counter.</p>',
+    'Start over',
+    () => startOver(m),
+    'Keep baking',
+  )
+}
+button('Bread').onclick = () => {
+  if (muffin) confirmReset(false)
+}
+button('Muffin').onclick = () => {
+  if (!muffin) confirmReset(true)
+}
+button('Cinnamon').onclick = () => selectFlavor(false)
+button('Butter').onclick = () => selectFlavor(true)
+button('next').onclick = () => (stage === 4 ? startOver() : go(stage + 1))
+stages.forEach(
+  (s, i) =>
+    (button('s' + i).onclick = () => {
+      if (i < stage) go(i)
+    }),
+)
+button('toggle').onclick = () => {
+  el('controls').classList.toggle('closed')
+  guidance(stage, camState === 'on')
+}
+button('undo').onclick = undo
+button('reset').onclick = () => confirmReset()
+button('help').onclick = () =>
+  modal(
+    'How to play',
+    `
+<p>Pick bread or a muffin. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
+<p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
+<p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
+<p>Let it rise, add a topping by dragging or pinching, then bake. Select an earlier step to go back. You can save a photo at the end.</p>`,
+    'Got it',
+    () => {},
+  )
+button('save').onclick = () => {
+  const out = document.createElement('canvas')
+  out.width = canvas.width
+  out.height = canvas.height
+  const ctx = out.getContext('2d')!,
+    w = out.width,
+    h = out.height
+  const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
+  const rw = k * room.naturalWidth,
+    rh = k * room.naturalHeight
+  ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  const visible = cursors.map((c) => c.visible)
+  cursors.forEach((c) => (c.visible = false))
+  renderer.render(scene, camera)
+  ctx.drawImage(canvas, 0, 0)
+  ctx.drawImage(fx.sheet, 0, 0, w, h)
+  cursors.forEach((c, i) => (c.visible = visible[i]))
+  dirty = true
+  const a = document.createElement('a')
+  a.download = 'dough-days-' + (muffin ? 'muffin' : 'bread') + '.png'
+  a.href = out.toDataURL()
+  a.click()
+}
+function update(t: number, dt: number) {
+  fx.draw(t, dt, stage)
+  if ((stage === 1 || stage === 3) && progress < 1) {
+    dirty = true
+    progress = Math.min(
+      1,
+      Math.max(0, (t - started) / (stage === 1 ? 6500 : 8500)),
+    )
+    const p = progress * progress * (3 - 2 * progress)
+    if (stage === 1) {
+      const lift = Math.min(1, Math.max(0, (p - 0.5) * 2))
+      fabric.visible = lift < 1
+      fabric.position.set(2 * lift, 2.8 * lift, -3 * lift)
+      fabric.rotation.z = 0.48 * lift
+      fabric.scale.y = 1 + 0.3 * p
+      loaf.scale.set(0.81 + 0.25 * p, 0.72 + 0.39 * p, 0.81 + 0.25 * p)
+    } else {
+      loaf.scale.setScalar(1.07 + 0.07 * p)
+      dough.material.uniforms.bake.value = p
+      dough.material.uniforms.fire.value =
+        0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
+    }
+    el('progress').querySelector('span')!.textContent =
+      progress < 1
+        ? stage === 1
+          ? 'Letting it rise…'
+          : 'Baking…'
+        : stage === 1
+          ? 'Ready to season!'
+          : 'Golden and ready!'
+    el('progress').querySelector('i')!.style.width = progress * 100 + '%'
+    if (progress === 1) {
+      view()
+      if (stage === 3) fx.ding()
+    }
+  }
+}
+startOver(false)
+let lastDust = 0
+canvas.addEventListener('pointermove', (e) => {
+  const stroke = clay.strokes.get(e.pointerId)
+  if (
+    !stroke ||
+    e.timeStamp - lastDust < 65 ||
+    stroke.tool === 'rotate' ||
+    stroke.tool === 'butter'
+  )
+    return
+  fx.dust(e.clientX / innerWidth, e.clientY / innerHeight, stage === 2)
+  lastDust = e.timeStamp
+})
+window.addEventListener('keydown', (e) => {
+  if (
+    (e.metaKey || e.ctrlKey) &&
+    e.key.toLowerCase() === 'z' &&
+    !el('modal').hasAttribute('open')
+  ) {
+    e.preventDefault()
+    undo()
+  }
+})
+const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
+function updateKitchen() {
+  const url =
+    stage === 3
+      ? 'oven'
+      : innerWidth <= 680 && innerHeight > 540
+        ? 'portrait'
+        : 'kitchen'
+  if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
+}
+function compact() {
+  updateKitchen()
+  if ((innerWidth <= 680 || innerHeight <= 540) && camState !== 'off')
+    webcam.stop()
+
+  el('controls').classList.toggle('closed', narrow.matches)
+  el('phone').hidden = !narrow.matches || innerWidth > 680
+  guidance(stage, camState === 'on')
+}
+compact()
+narrow.addEventListener('change', compact)
+matchMedia('(max-width:680px)').addEventListener('change', compact)

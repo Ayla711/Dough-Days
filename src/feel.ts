@@ -1,0 +1,156 @@
+import { button, el, toast } from './view'
+import { icon } from './art'
+export function effects() {
+  let audio: AudioContext | undefined,
+    sound = false
+  let lastTap = 0,
+    lastCrackle = 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const sheet = document.createElement('canvas'),
+    ctx = sheet.getContext('2d')!
+  sheet.id = 'fx'
+  el('studio').append(sheet)
+  let dirty = false
+  const motes: {
+    x: number
+    y: number
+    vx: number
+    vy: number
+    r: number
+    time: number
+    cinnamon: boolean
+  }[] = []
+  function resize() {
+    sheet.width = innerWidth
+    sheet.height = innerHeight
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  function note(freq: number, duration: number, volume: number, noise = false) {
+    if (!audio || !sound) return
+    const time = audio.currentTime
+    const gain = audio.createGain()
+    gain.gain.setValueAtTime(0.0001, time)
+    gain.gain.exponentialRampToValueAtTime(volume, time + 0.009)
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration)
+    gain.connect(audio.destination)
+    if (noise) {
+      const source = audio.createBufferSource(),
+        filter = audio.createBiquadFilter()
+      const buffer = audio.createBuffer(
+        1,
+        Math.ceil(audio.sampleRate * duration),
+        audio.sampleRate,
+      )
+      const channel = buffer.getChannelData(0)
+      for (let i = 0; i < channel.length; i++)
+        channel[i] = Math.random() * 2 - 1
+      source.buffer = buffer
+      filter.type = 'lowpass'
+      filter.frequency.value = freq
+      source.connect(filter)
+      filter.connect(gain)
+      source.start()
+    } else {
+      const osc = audio.createOscillator()
+      osc.frequency.value = freq
+      if (freq < 250)
+        osc.frequency.exponentialRampToValueAtTime(54, time + 0.13)
+      osc.connect(gain)
+      osc.start()
+      osc.stop(time + duration)
+    }
+  }
+  function ding() {
+    note(880, 1, 0.065)
+    note(1320, 1.4, 0.026)
+  }
+  button('audio').onclick = async () => {
+    try {
+      audio ??= new AudioContext()
+      sound = !sound
+      if (sound) {
+        await audio.resume()
+        note(660, 0.33, 0.04)
+      } else await audio.suspend()
+      const b = button('audio')
+      b.title = sound ? 'Turn sound off' : 'Turn sound on'
+      b.setAttribute('aria-label', b.title)
+      b.innerHTML = icon(sound ? 'Volume2' : 'VolumeX', 22)
+    } catch {
+      toast('Sound unavailable in this browser.')
+    }
+  }
+  function dust(x: number, y: number, cinnamon: boolean) {
+    const t = performance.now()
+    if (t - lastTap > 180) {
+      if (!cinnamon) note(140, 0.19, 0.088)
+      note(cinnamon ? 2400 : 610, 0.31, 0.11, true)
+      lastTap = t
+    }
+    if (reduced.matches || motes.length > 180) return
+    for (let j = 0; j < 11; j++) {
+      const dx = Math.random() - 0.5
+      motes.push({
+        x: x * sheet.width + dx * 58,
+        y: y * sheet.height + (cinnamon ? -70 : 0),
+        vx: dx * 180,
+        vy: cinnamon ? 60 : -35 - Math.random() * 90,
+        r: 0.7 + Math.random() * 1.9,
+        time: 0,
+        cinnamon,
+      })
+    }
+  }
+  function draw(t: number, dt: number, stage: number) {
+    if (sound && stage === 3 && t > lastCrackle) {
+      note(1300 + Math.random() * 2400, 0.08, 0.045, true)
+      lastCrackle = t + 80 + Math.random() * 380
+    }
+    if (!dirty && !motes.length && stage !== 4) return
+    ctx.clearRect(0, 0, sheet.width, sheet.height)
+    dirty = false
+    for (let i = motes.length - 1; i >= 0; i--) {
+      const q = motes[i]
+      q.time += dt
+      if (q.time > 0.54) {
+        motes.splice(i, 1)
+        continue
+      }
+      q.vy += 270 * dt
+      q.x += q.vx * dt
+      q.y += q.vy * dt
+      ctx.globalAlpha = (1 - q.time / 0.54) * 0.93
+      ctx.fillStyle = q.cinnamon ? '#793709' : '#fffbee'
+      ctx.beginPath()
+      ctx.arc(q.x, q.y, q.r, 0, 2 * Math.PI)
+      ctx.fill()
+      dirty = true
+    }
+    ctx.globalAlpha = 1
+    if (stage !== 4 || reduced.matches) return
+    const size = Math.min(sheet.width * 0.11, sheet.height * 0.177)
+    for (let i = 0; i < 5; i++) {
+      const age = (t * 0.00037 + i * 0.39) % 1
+      const x =
+        sheet.width / 2 +
+        ((i - 2) * 0.33 + Math.sin(t * 0.002 + i * 4) * 0.08) * size
+      const y = sheet.height * 0.574 - size * (1.45 + age * 1.28)
+      const r = size * (0.095 + age * 0.24)
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(1, 2.05)
+      const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
+      fade.addColorStop(
+        0,
+        'rgba(255,255,245,' + Math.sin(age * Math.PI) * 0.48 + ')',
+      )
+      fade.addColorStop(1, 'rgba(255,255,245,0)')
+      ctx.fillStyle = fade
+      ctx.fillRect(-r, -r, 2 * r, 2 * r)
+      ctx.restore()
+      dirty = true
+    }
+  }
+  return { draw, dust, ding, sheet }
+}
