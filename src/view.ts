@@ -47,35 +47,45 @@ export function guidance(stage: number, live: boolean) {
     (live ? 'Hand gestures' : 'Controls') +
     icon(collapsed ? 'ChevronDown' : 'ChevronUp', 17)
   button('toggle').setAttribute('aria-expanded', String(!collapsed))
-  let tips: string[][] = live
-    ? [
-        ['Point', 'Poke'],
-        ['Pinch', 'Pull'],
-        ['Fist', 'Knead'],
-        ['Palm forward', 'Flatten'],
-        ['Turn palms', 'Rotate'],
-      ]
-    : [
-        ['Press', 'Drag'],
-        ['Pull', 'Alt', 'Drag'],
-        ['Smooth', 'Shift', 'Drag'],
-        ['Rotate', 'Right drag'],
-      ]
-  if (stage === 2)
-    tips = live
-      ? [
-          ['Pinch', 'Sprinkle'],
-          ['Point', 'Spread'],
-          ['Turn palms', 'Rotate'],
-        ]
-      : [
-          ['Apply', 'Drag'],
-          ['Rotate', 'Right drag'],
-        ]
-  if (stage === 4)
-    tips = live ? [['Turn palms', 'Rotate']] : [['Rotate', 'Drag']]
   el('controls').hidden = stage === 1 || stage === 3
-  if (navigator.platform.startsWith('Mac') && stage === 0 && !live)
+  el('rows').classList.toggle('gestures', live)
+  if (live) {
+    // Hand mode: each gesture is shown as an icon tile with what it does
+    let moves: [string, string, string][] = [
+      ['☝️', 'Point', 'Poke'],
+      ['🤏', 'Pinch', 'Pull'],
+      ['✊', 'Fist', 'Knead'],
+      ['🖐️', 'Palm forward', 'Flatten'],
+      ['🖐️🖐️', 'Turn palms', 'Rotate'],
+    ]
+    if (stage === 2)
+      moves = [
+        ['🤏', 'Pinch', 'Sprinkle'],
+        ['☝️', 'Point', 'Spread'],
+        ['🖐️🖐️', 'Turn palms', 'Rotate'],
+      ]
+    if (stage === 4) moves = [['🖐️🖐️', 'Turn palms', 'Rotate']]
+    el('rows').innerHTML = moves
+      .map(
+        ([glyph, pose, effect]) =>
+          `<div><i class="${glyph.length > 3 ? 'pair' : ''}" aria-hidden="true">${glyph}</i><p><b>${pose}</b><small>${effect}</small></p></div>`,
+      )
+      .join('')
+    return
+  }
+  let tips: string[][] = [
+    ['Press', 'Drag'],
+    ['Pull', 'Alt', 'Drag'],
+    ['Smooth', 'Shift', 'Drag'],
+    ['Rotate', 'Right drag'],
+  ]
+  if (stage === 2)
+    tips = [
+      ['Apply', 'Drag'],
+      ['Rotate', 'Right drag'],
+    ]
+  if (stage === 4) tips = [['Rotate', 'Drag']]
+  if (navigator.platform.startsWith('Mac') && stage === 0)
     tips[1][1] = 'Option'
   el('rows').innerHTML = tips
     .map(

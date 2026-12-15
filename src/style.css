@@ -258,6 +258,47 @@ nav,
   margin-right: auto;
   font-weight: 750;
 }
+#rows.gestures {
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
+}
+#rows.gestures div {
+  gap: 11px;
+  min-height: 0;
+  padding: 5px 0;
+}
+#rows.gestures i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: #f8edd9;
+  box-shadow: inset 0 0 0 1px #ecdcc2;
+  font:
+    normal 21px/1 'Apple Color Emoji',
+    'Segoe UI Emoji',
+    'Noto Color Emoji',
+    sans-serif;
+}
+#rows.gestures i.pair {
+  font-size: 15px;
+  letter-spacing: -2px;
+}
+#rows.gestures p {
+  margin: 0;
+  line-height: 1.2;
+}
+#rows.gestures b {
+  display: block;
+  font-weight: 750;
+}
+#rows.gestures small {
+  font-size: 12.5px;
+  color: #8a6446;
+}
 kbd {
   font:
     800 12px Nunito,
