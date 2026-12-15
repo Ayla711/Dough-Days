@@ -11,7 +11,7 @@ function choices(a: 'Bread' | 'Cinnamon', b: 'Muffin' | 'Butter') {
 export function mount() {
   el('ui').innerHTML = `
   <header>
-    <div class="brand paper"><img src="./loaf.svg" alt="">Dough Days</div>
+    <div class="brand paper"><img src="./icon.svg" alt="">Dough Days</div>
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div>
     <div id="season" class="paper switch" hidden>${choices('Cinnamon', 'Butter')}</div>
     <div class="tools">${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
