@@ -41,7 +41,7 @@ Pushes to `main` build and deploy to GitHub Pages via `.github/workflows/deploy.
 - `second.ts` is a second, decorative proofing dough cap shown during the rise.
 - `view.ts` is the HTML control layer (`mount`, stage list, guidance text, toast, modal). `art.ts` holds Lucide icons and inline drawings. `feel.ts` is flour particles, steam and opt-in synthesized sound.
 
-Stages are indices into `stages` in `view.ts`: 0 Knead, 1 Rise, 2 Season, 3 Bake, 4 Finish. Stages 1 and 3 are timed animations (about 6.5 s and 8.5 s) with no input. In `main.ts`, `go(next)` changes stage; moving forward from 0 or 2 stores a snapshot, and returning to an earlier step restores the matching snapshot, discarding later changes. Undo is a separate per-stroke snapshot stack taken in `begin`.
+Steps are ids from `flow.ts` (`Step`): the 2.0 spec's eleven steps are listed in `fullFlow`, `quickFlow` is the short bake, and `built` names the ones that exist so far (knead, rise, score, bake, photo, shown as Knead, Rise, Season, Bake, Finish). `flow()` gives the playable list; `main.ts` keeps `at` (index) and `stage` (the step id). Rise and bake are timed animations (about 6.5 s and 8.5 s) with no input. `go(next)` changes step; moving forward from a hands-on step stores a snapshot, and Back (one step only, never from a baked loaf to before the bake, see `canGoBack`) restores the snapshot `snapshotFor` picks. Undo is a separate per-stroke snapshot stack taken in `begin`. `flow.ts` also holds the `Recipe` record (flavour, shape, toppings) and `recipeName`; `flavour.ts` has the six dough colour sets that `loaf.ts`'s `tint` puts into the shader.
 
 ## Tests
 

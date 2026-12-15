@@ -1,6 +1,14 @@
 import { art, icon, type glyph } from './art'
+import { label, timed, type Step, type Flavour } from './flow'
+import { flavours } from './flavour'
 type Glyph = keyof typeof glyph
-export const stages = ['Knead', 'Rise', 'Season', 'Bake', 'Finish'] as const
+const drawing = {
+  knead: 'Knead',
+  rise: 'Rise',
+  score: 'Season',
+  bake: 'Bake',
+  photo: 'Finish',
+} as const
 export const el = (id: string) => document.getElementById(id)!
 export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
@@ -8,11 +16,20 @@ const round = (id: string, name: Glyph, label: string) =>
 function choices(a: 'Bread' | 'Cinnamon', b: 'Muffin' | 'Butter') {
   return [a, b].map((n) => `<button id="${n}">${art(n)}${n}</button>`).join('')
 }
+function flavourPicker() {
+  return (Object.keys(flavours) as Flavour[])
+    .map(
+      (f) =>
+        `<button id="f-${f}" aria-label="${flavours[f].name} dough" title="${flavours[f].name}"><i style="background:${flavours[f].swatch}"></i></button>`,
+    )
+    .join('')
+}
 export function mount() {
   el('ui').innerHTML = `
   <header>
     <div class="brand paper"><img src="./icon.svg" alt="">Dough Days</div>
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div>
+    <div id="flavours" class="paper" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Cinnamon', 'Butter')}</div>
     <div class="tools">${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
   </header>
@@ -33,21 +50,38 @@ export function mount() {
       <div class="cameraRow"><button class="paper" id="cam"></button><button id="showCam" class="round paper" aria-label="Show camera preview" hidden>${icon('ChevronUp', 18)}</button></div>
       <small>${icon('LockKeyhole', 13)} Video stays on your device</small>
     </section>
-    <nav class="paper" aria-label="Baking steps">
-     ${stages.map((s, i) => `${i ? '<i></i>' : ''}<button id="s${i}"><span>${art(s)}</span>${s}</button>`).join('')}
-    </nav>
-    <div class="actions"><button class="paper" id="save" hidden>${icon('Download', 18)}Save photo</button><button id="next"></button></div>
+    <nav id="steps" class="paper" aria-label="Baking steps"></nav>
+    <div class="actions"><button class="paper" id="save" hidden>${icon('Download', 18)}Save photo</button><div class="go"><button id="back" class="round paper" aria-label="Back one step" title="Back one step">${icon('ArrowLeft', 22)}</button><button id="next"></button></div></div>
   </footer>
   <dialog id="modal" class="paper"><button id="close" aria-label="Close">${icon('X')}</button><div id="message"></div><div id="options"></div></dialog>`
 }
-export function guidance(stage: number, live: boolean) {
+// The step bar shows every step of the chosen flow; steps are not buttons,
+// since Back only moves one step at a time.
+export function drawSteps(steps: readonly Step[]) {
+  el('steps').innerHTML = steps
+    .map(
+      (s, i) =>
+        `${i ? '<i></i>' : ''}<div id="s${i}" class="step"><span>${s in drawing ? art(drawing[s as keyof typeof drawing]) : ''}</span>${label[s]}</div>`,
+    )
+    .join('')
+}
+export function markSteps(at: number) {
+  el('steps')
+    .querySelectorAll('.step')
+    .forEach((b, i) => {
+      b.setAttribute('aria-current', i === at ? 'step' : 'false')
+      b.classList.toggle('done', i < at)
+      b.classList.toggle('ahead', i > at)
+    })
+}
+export function guidance(stage: Step, live: boolean) {
   const collapsed = el('controls').classList.contains('closed')
   button('toggle').innerHTML =
     icon(live ? 'Hand' : 'Mouse', 20) +
     (live ? 'Hand gestures' : 'Controls') +
     icon(collapsed ? 'ChevronDown' : 'ChevronUp', 17)
   button('toggle').setAttribute('aria-expanded', String(!collapsed))
-  el('controls').hidden = stage === 1 || stage === 3
+  el('controls').hidden = timed(stage)
   // Each row is an icon tile (a hand pose, or the mouse/key move), its name and what it does
   const mac = navigator.platform.startsWith('Mac')
   let moves: [string, string, string][] = live
@@ -65,7 +99,7 @@ export function guidance(stage: number, live: boolean) {
         ['⇧ Drag', 'Shift + drag', 'Smooth'],
         ['Right drag', 'Right-drag', 'Rotate'],
       ]
-  if (stage === 2)
+  if (stage === 'score')
     moves = live
       ? [
           ['🤏', 'Pinch', 'Sprinkle'],
@@ -76,7 +110,7 @@ export function guidance(stage: number, live: boolean) {
           ['Drag', 'Drag', 'Apply'],
           ['Right drag', 'Right-drag', 'Rotate'],
         ]
-  if (stage === 4)
+  if (stage === 'photo')
     moves = live ? [['🖐️🖐️', 'Turn palms', 'Rotate']] : [['Drag', 'Drag', 'Rotate']]
   el('rows').innerHTML = moves
     .map(([tile, name, effect]) => {

@@ -1,3 +1,4 @@
+import type { Step } from './flow'
 import { button, el, toast } from './view'
 import { icon } from './art'
 export function effects() {
@@ -102,12 +103,12 @@ export function effects() {
       })
     }
   }
-  function draw(t: number, dt: number, stage: number) {
-    if (sound && stage === 3 && t > lastCrackle) {
+  function draw(t: number, dt: number, stage: Step) {
+    if (sound && stage === 'bake' && t > lastCrackle) {
       note(1300 + Math.random() * 2400, 0.08, 0.045, true)
       lastCrackle = t + 80 + Math.random() * 380
     }
-    if (!dirty && !motes.length && stage !== 4) return
+    if (!dirty && !motes.length && stage !== 'photo') return
     ctx.clearRect(0, 0, sheet.width, sheet.height)
     dirty = false
     for (let i = motes.length - 1; i >= 0; i--) {
@@ -128,7 +129,7 @@ export function effects() {
       dirty = true
     }
     ctx.globalAlpha = 1
-    if (stage !== 4 || reduced.matches) return
+    if (stage !== 'photo' || reduced.matches) return
     const size = Math.min(sheet.width * 0.11, sheet.height * 0.177)
     for (let i = 0; i < 5; i++) {
       const age = (t * 0.00037 + i * 0.39) % 1

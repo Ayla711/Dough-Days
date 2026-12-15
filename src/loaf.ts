@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
+import type { Colours } from './flavour.ts'
 const noise = new ImprovedNoise()
 export const floor = 0.015
 export function buildLoaf() {
@@ -13,7 +14,16 @@ export function buildLoaf() {
   const seasoning = new T.BufferAttribute(new Float32Array(pos.count * 2), 2)
   geo.setAttribute('seasoning', seasoning)
   const material = new T.ShaderMaterial({
-    uniforms: { bake: { value: 0 }, fire: { value: 0 } },
+    uniforms: {
+      bake: { value: 0 },
+      fire: { value: 0 },
+      // Dough colours, set from flavour.ts by tint()
+      raw: { value: new T.Vector3(1.076, 0.9, 0.706) },
+      crust: { value: new T.Vector3(1.01, 0.61, 0.21) },
+      dark: { value: new T.Vector3(0.66, 0.241, 0.059) },
+      speck: { value: new T.Vector3() },
+      specks: { value: 0 },
+    },
     vertexShader: `
     attribute vec2 seasoning;
     varying vec2 coat;
@@ -25,7 +35,8 @@ export function buildLoaf() {
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
     fragmentShader: `
-      uniform float bake,fire;
+      uniform float bake,fire,specks;
+      uniform vec3 raw,crust,dark,speck;
       varying vec3 N,P;
       varying vec2 coat;
       float hash(vec3 p){
@@ -55,8 +66,17 @@ export function buildLoaf() {
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
         float ao=smoothstep(-.045,.58,P.y);
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
-        vec3 base=mix(vec3(1.076,.9,.706),vec3(1.01,.61,.21),smoothstep(.03,.82,toast));
-        base=mix(base,vec3(.66,.241,.059),smoothstep(.75,1.24,toast));
+        vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
+        base=mix(base,dark,smoothstep(.75,1.24,toast));
+        float seed=n(P*vec3(64.,71.,66.)+17.);
+        base=mix(base,speck,specks*smoothstep(.79,.86,seed));
+        // Raw dough: uneven mixing shows as soft lighter and deeper patches,
+        // and bench flour clings in a thin haze on the upward faces.
+        float raw01=1.-smoothstep(0.,.35,bake);
+        float marble=n(P*vec3(3.3,5.1,3.7)+41.)*.6+n(P*9.+7.)*.4;
+        base*=1.+raw01*(marble-.5)*.09;
+        float haze=smoothstep(.42,.78,n(P*4.3+23.)*.55+n(P*15.+3.)*.45);
+        base=mix(base,vec3(1.09,1.04,.95),raw01*haze*(.04+.1*max(0.,normal.y)));
         base=mix(base,vec3(1.1,.76,.28),coat.y*.55*(1.-bake));
         float speck=smoothstep(.43,.7,grain*.68+crumbs*.32);
         float dust=smoothstep(.06,.75,coat.x);
@@ -64,15 +84,24 @@ export function buildLoaf() {
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
         c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
-        c-=smoothstep(.745,.94,pores)*.095;
+        c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*.3+.08*bake)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
+        c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
         gl_FragColor=vec4(c,1.);
       }`,
   })
   const loaf = new T.Mesh(geo, material)
+  function tint(c: Colours) {
+    const u = material.uniforms
+    u.raw.value.fromArray(c.raw)
+    u.crust.value.fromArray(c.crust)
+    u.dark.value.fromArray(c.dark)
+    u.speck.value.fromArray(c.speck)
+    u.specks.value = c.specks
+  }
   function shape(muffin = false) {
     for (let i = 0; i < pos.count; i++) {
       const x = unit[3 * i],
@@ -103,5 +132,5 @@ export function buildLoaf() {
     geo.computeBoundingSphere()
   }
   shape()
-  return { loaf, shape, pos, seasoning, geo, material }
+  return { loaf, shape, tint, pos, seasoning, geo, material }
 }
