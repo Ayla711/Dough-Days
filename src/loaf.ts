@@ -215,7 +215,12 @@ export function buildLoaf() {
         float ao=smoothstep(-.045,mix(.58,mix(.34,.58,capped),seated),P.y-max(under,0.));
         // The crown, nearest the heat, toasts deepest; the colour pales
         // gently down the sides.
-        float crown=smoothstep(.05,.95,normalize(N).y);
+        // How far up the bake a point is, 0 at the foot to 1 on top, judged
+        // from which way it faces: on a loaf wider than tall the surface
+        // turns upward quickly, so the facing is unwound into a height
+        // that climbs evenly, and the colour changes all the way up.
+        float up=clamp(normalize(N).y,0.,1.);
+        float crown=up/sqrt(2.4*(1.-up*up)+up*up);
         float toast=bake*(.69+.29*(pattern-.5)+.33*crown+.07*grain);
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.
