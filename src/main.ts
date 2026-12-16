@@ -1442,6 +1442,21 @@ const picker = kitchenPicker(updateKitchen, pause)
 const weather = windowWeather()
 const fx = effects()
 const room = el('room') as HTMLImageElement
+/** Which painting is behind the dough: the oven, or the kitchen of the
+ *  month, as a wide or a tall picture. */
+const backdrop = () => background(picker.month(), portraitRoom.matches, stage === 'bake')
+const paintingFile = (url: string) => (url === 'december' ? 'december.png' : url + '.webp')
+// Each painting, loaded once and kept, for saved pictures: #room itself
+// may be between two of them.
+const paintings: Record<string, HTMLImageElement> = {}
+function painted(url: string) {
+  if (!paintings[url]) {
+    paintings[url] = new Image()
+    paintings[url].src = './' + paintingFile(url)
+  }
+  return paintings[url]
+}
+painted(backdrop())
 // The table where the painted rolling pin lay, shown while the pin is in use.
 const bare = el('bare') as HTMLImageElement
 // Preview of the 2.0 props: add ?props to the address to put the rolling pin
@@ -1868,6 +1883,9 @@ function view() {
   button('cut').innerHTML =
     icon(halved ? 'Undo2' : 'Slice', 18) +
     (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it')
+  // On a low, wide screen these buttons show only their icons.
+  button('slices').title = 'Lay it out'
+  button('cut').title = halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it'
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
   el('mode').hidden = stage !== 'knead'
@@ -2198,11 +2216,18 @@ function snap() {
   const ctx = out.getContext('2d')!,
     w = out.width,
     h = out.height
-  const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
-  const rw = k * room.naturalWidth,
-    rh = k * room.naturalHeight
+  // Never a see-through picture: as a JPEG it would come out black.
+  ctx.fillStyle = '#c99a63'
+  ctx.fillRect(0, 0, w, h)
+  // Coming from the oven, #room is still loading the kitchen: draw the
+  // painting kept ready instead.
+  const back = painted(backdrop()),
+    wall = back.complete && back.naturalWidth ? back : room
+  const k = Math.max(w / (wall.naturalWidth || 1), h / (wall.naturalHeight || 1))
+  const rw = k * wall.naturalWidth,
+    rh = k * wall.naturalHeight
   const left = (w - rw) * roomPosition()
-  ctx.drawImage(room, left, (h - rh) / 2, rw, rh)
+  if (wall.naturalWidth) ctx.drawImage(wall, left, (h - rh) / 2, rw, rh)
   if (!bare.hidden) ctx.drawImage(bare, (w - rw) / 2, (h - rh) / 2, rw, rh)
   if (!weather.layer.hidden) ctx.drawImage(weather.layer, left, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
@@ -2223,11 +2248,12 @@ const jpeg = (c: HTMLCanvasElement) =>
     c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', 0.9),
   )
 async function keep() {
-  // On leaving the oven the kitchen image may still be decoding.
-  if (!room.complete) {
-    try { await room.decode() } catch { return }
-    if (stage !== 'photo') return
-  }
+  // The picture waits for the kitchen painting, or the bake would be kept
+  // on an empty, black background.
+  await painted(backdrop())
+    .decode()
+    .catch(() => {})
+  if (stage !== 'photo') return
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
     small = document.createElement('canvas')
@@ -2415,8 +2441,8 @@ function roomPosition() {
   return picker.month() === 12 && portraitRoom.matches && stage !== 'bake' ? 0.6 : 0.5
 }
 function updateKitchen() {
-  const url = background(picker.month(), portraitRoom.matches, stage === 'bake')
-  const file = url === 'december' ? 'december.png' : url + '.webp'
+  const url = backdrop()
+  const file = paintingFile(url)
   if (!room.src.endsWith('/' + file)) room.src = './' + file
   room.style.objectPosition = weather.layer.style.objectPosition = roomPosition() * 100 + '% 50%'
   weather.show(url, picker.sky())

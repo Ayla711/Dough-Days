@@ -29,7 +29,7 @@ export function shelf(on: {
       <div class="side">
         <input id="title" maxlength="40" aria-label="Name of this bake" spellcheck="false">
         <small id="date"></small>
-        <dl id="card"></dl>
+        <dl id="recipe"></dl>
         <button id="again">Bake this again${icon('ArrowRight', 19)}</button>
         <div class="row"><button id="get">${icon('Download', 17)}Download</button><button id="bin">${icon('Trash2', 17)}Delete</button></div>
         <div id="sure" class="row" hidden><span>Delete this bake for good?</span><button id="keep">Keep</button><button id="gone">Delete</button></div>
@@ -79,10 +79,10 @@ export function shelf(on: {
     $('wall').hidden = true
     $('one').hidden = false
     $('sure').hidden = true
-    $<HTMLImageElement>('big').src = link(b.photo)
+    $<HTMLImageElement>('big').src = link(b.photo ?? b.thumb)
     $<HTMLInputElement>('title').value = b.name
     $('date').textContent = when(b.at)
-    $('card').replaceChildren(
+    $('recipe').replaceChildren(
       ...card(b.recipe).flatMap(([k, v]) => {
         const dt = document.createElement('dt'),
           dd = document.createElement('dd')

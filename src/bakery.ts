@@ -2,6 +2,7 @@
 // Nothing is uploaded. The first half is plain rules that tests can load;
 // the second half is the IndexedDB store.
 import { flavourName, toppingName, type Recipe } from './flow.ts'
+import { sprinkles, spreads, type Filler } from './fill.ts'
 
 export type Bake = {
   id: number
@@ -15,17 +16,35 @@ export type Bake = {
 /** The shelf holds this many bakes; after that the player has to make room. */
 export const limit = 100
 
-/** The recipe card: what a bake was made of, as label and value rows. */
+/** The recipe card: what a bake was made of, as label and value rows. Bakes
+ *  kept by earlier versions of the game lack the newer parts of a recipe. */
 export function card(r: Recipe): [string, string][] {
-  const cuts = r.cuts || 0
-  return [
-    ['Dough', flavourName[r.flavour] || 'Plain'],
-    ['Shape', r.shape === 'muffin' ? 'Muffin' : 'Loaf'],
-    ['Dusting', r.toppings.map(toppingName).join(', ') || 'None'],
+  const cuts = r?.cuts || 0,
+    fillings = r?.fillings ?? [],
+    rows: [string, string][] = [
+      ['Dough', flavourName[r?.flavour] || 'Plain'],
+      [
+        'Shape',
+        r?.shape === 'muffin'
+          ? 'Muffin'
+          : r?.loaf === 'oval'
+            ? 'Oval loaf'
+            : r?.loaf === 'round'
+              ? 'Round loaf'
+              : 'Loaf',
+      ],
+    ]
+  if (fillings.length) rows.push(['Filling', fillings.map(fillerName).join(', ')])
+  rows.push(
+    ['Dusting', (r?.toppings ?? []).map(toppingName).join(', ') || 'None'],
     ['Scoring', cuts ? `${cuts} ${cuts === 1 ? 'cut' : 'cuts'}` : 'None'],
-    ['Bake', r.quick ? 'Quick bake' : 'Full bake'],
-  ]
+    ['Bake', r?.quick === false ? 'Full bake' : 'Quick bake'],
+  )
+  return rows
 }
+// A filling this version doesn't know is shown by its own word.
+const fillerName = (f: Filler) =>
+  ({ ...sprinkles, ...spreads } as Record<string, { name: string } | undefined>)[f]?.name ?? String(f)
 
 /** A typed name tidied up, or the bake's old name if nothing usable is left. */
 export function tidyName(typed: string, old: string) {

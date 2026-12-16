@@ -21,6 +21,24 @@ test('recipe card lists dough, shape, dusting, scoring and bake', () => {
   ])
 })
 
+test('recipe card names the loaf and its fillings', () => {
+  const r = { ...newRecipe(), flavour: 'matcha', fillings: ['jam', 'walnuts'], loaf: 'oval', quick: false }
+  assert.deepEqual(card(r).slice(1, 3), [
+    ['Shape', 'Oval loaf'],
+    ['Filling', 'Rose jam, Walnuts'],
+  ])
+})
+
+test('recipe card copes with bakes kept by older versions', () => {
+  // no toppings, cuts or bake; a topping this version has no name for; no recipe at all
+  assert.deepEqual(card({ flavour: 'plain', shape: 'bread' }), card(newRecipe()))
+  assert.deepEqual(card({ ...newRecipe(), toppings: ['cinnamon', 'sprinkles'] })[2], [
+    'Dusting',
+    'Cinnamon, sprinkles',
+  ])
+  assert.deepEqual(card(undefined), card(newRecipe()))
+})
+
 test('a new name is trimmed, single-spaced and capped at 40 characters', () => {
   assert.equal(tidyName('  Sunday   loaf ', 'Old'), 'Sunday loaf')
   assert.equal(tidyName('x'.repeat(60), 'Old').length, 40)
