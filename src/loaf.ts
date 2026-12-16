@@ -196,7 +196,9 @@ export function buildLoaf() {
         float hemi=normal.y*.5+.5;
         float side=dot(normal,normalize(vec3(-1.,.42,.38)));
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
-        float ao=smoothstep(-.045,.58,P.y);
+        // Darker toward whatever the dough stands on: the counter, or the
+        // plate it is seated in.
+        float ao=smoothstep(-.045,.58,P.y-max(under,0.));
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.

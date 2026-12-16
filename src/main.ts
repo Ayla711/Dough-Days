@@ -115,10 +115,16 @@ const dish = plate(scene, () => (dirty = true))
 // bake at the Finish step: a thin dark line where it touches, shade under
 // its overhang, and a soft, light shadow falling toward the front and
 // right, away from the window, like the kitchen's own.
-const touch = shadow(2, 2, 0, 0, 0.8, 0.82)
-const onDish = shadow(2, 2, 0, 0, 0.5, 0.62)
-const cast = shadow(2, 2, 0, 0, 0.34, 0.35)
-for (const s of [touch, onDish, cast]) s.visible = false
+const touch = shadow(2, 2, 0, 0, 0.95, 0.86)
+const onDish = shadow(2, 2, 0, 0, 0.55, 0.62)
+const cast = shadow(2, 2, 0, 0, 0.36, 0.35)
+// The plate's own shadows on the table, drawn under it: dark and close
+// under its rim, and a soft one falling the same way as the bake's.
+const underDish = shadow(2, 2, 0, 0, 0.9, 0.86)
+const dishCast = shadow(2, 2, 0, 0, 0.7, 0.55)
+for (const s of [underDish, dishCast]) s.renderOrder = -2
+const served = [touch, onDish, cast, underDish, dishCast]
+for (const s of served) s.visible = false
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -660,7 +666,8 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
-  dish.visible = touch.visible = onDish.visible = cast.visible = stage === 'photo'
+  dish.visible = stage === 'photo'
+  for (const s of served) s.visible = dish.visible
   dough.material.uniforms.under.value = -9
   // The plate's picture has its own shadow on the table.
   for (const s of shadows) s.visible = stage !== 'photo'
@@ -671,12 +678,16 @@ function go(next: number) {
       sit = seat(clay.rest)
     const r = plateSize(clay.rest, size, undefined, sit.sink)
     dish.scale.set(r, 1, r)
+    underDish.scale.set(r * 1.05, r * 1.05, 1)
+    underDish.position.set(0.02 * r, 0.0012, 0.035 * r)
+    dishCast.scale.set(r * 1.2, r * 1.17, 1)
+    dishCast.position.set(0.1 * r, 0.001, 0.1 * r)
     loaf.position.y = well - sit.sink * size
     dough.material.uniforms.under.value = sit.sink
     const foot = sit.foot * size,
       wide = sit.wide * size
-    touch.scale.set(foot * 1.1, foot * 1.1, 1)
-    touch.position.set(0.03 * foot, well + 0.003, 0.04 * foot)
+    touch.scale.set(foot * 1.07, foot * 1.07, 1)
+    touch.position.set(0.02 * foot, well + 0.003, 0.03 * foot)
     onDish.scale.set(wide * 1.16, wide * 1.14, 1)
     onDish.position.set(0.1 * wide, well + 0.002, 0.1 * wide)
     cast.scale.set(wide * 1.36, wide * 1.26, 1)
