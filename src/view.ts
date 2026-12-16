@@ -110,7 +110,7 @@ export function markSteps(at: number) {
       b.classList.toggle('ahead', i > at)
     })
 }
-export function guidance(stage: Step, live: boolean) {
+export function guidance(stage: Step, live: boolean, g2 = false) {
   const collapsed = el('controls').classList.contains('closed')
   button('toggle').innerHTML =
     icon(live ? 'Hand' : 'Mouse', 20) +
@@ -135,6 +135,17 @@ export function guidance(stage: Step, live: boolean) {
         ['⇧ Drag', 'Shift + drag', 'Smooth'],
         ['Right drag', 'Right-drag', 'Rotate'],
       ]
+  // Gesture 2.0 (?g2): a hand hovers until it comes down on the dough.
+  if (live && g2)
+    moves = [
+      ['🖐️', 'Open hand', 'Only moves the cursor'],
+      ['🫳', 'Palm down, push down', 'Flatten'],
+      ['☝️', 'Point, tap down', 'Poke'],
+      ['🤏', 'Pinch and lift', 'Pull'],
+      ['✊', 'Fist, punch down', 'Punch a dent'],
+      ['🤏🤏', 'Two pinches', 'Pull apart to stretch'],
+      ['🖐️🖐️', 'Turn open palms', 'Rotate'],
+    ]
   if (stage === 'stretch')
     moves = live
       ? [

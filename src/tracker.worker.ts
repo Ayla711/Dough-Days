@@ -20,7 +20,11 @@ onmessage = async ({ data }) => {
       postMessage({ ready: true })
     } else {
       const result = tracker.detectForVideo(data.frame, data.time)
-      postMessage({ hands: result.landmarks, time: data.time })
+      postMessage({
+        hands: result.landmarks,
+        sides: result.handedness.map((c) => c[0]?.categoryName),
+        time: data.time,
+      })
     }
   } catch (error) {
     postMessage({ error: String(error) })
