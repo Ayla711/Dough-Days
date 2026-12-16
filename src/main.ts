@@ -1435,6 +1435,21 @@ mount()
 
 const fx = effects()
 const room = el('room') as HTMLImageElement
+/** Which painting is behind the dough: the oven, or the kitchen as a wide
+ *  or a tall picture. */
+const backdrop = () =>
+  stage === 'bake' ? 'oven' : innerWidth <= 680 && innerHeight > 540 ? 'portrait' : 'kitchen'
+// Each painting, loaded once and kept, for saved pictures: #room itself
+// may be between two of them.
+const paintings: Record<string, HTMLImageElement> = {}
+function painted(url: string) {
+  if (!paintings[url]) {
+    paintings[url] = new Image()
+    paintings[url].src = './' + url + '.webp'
+  }
+  return paintings[url]
+}
+painted(backdrop())
 // The table where the painted rolling pin lay, shown while the pin is in use.
 const bare = el('bare') as HTMLImageElement
 // Preview of the 2.0 props: add ?props to the address to put the rolling pin
@@ -1861,6 +1876,9 @@ function view() {
   button('cut').innerHTML =
     icon(halved ? 'Undo2' : 'Slice', 18) +
     (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it')
+  // On a low, wide screen these buttons show only their icons.
+  button('slices').title = 'Lay it out'
+  button('cut').title = halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it'
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
   el('mode').hidden = stage !== 'knead'
@@ -2191,10 +2209,17 @@ function snap() {
   const ctx = out.getContext('2d')!,
     w = out.width,
     h = out.height
-  const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
-  const rw = k * room.naturalWidth,
-    rh = k * room.naturalHeight
-  ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  // Never a see-through picture: as a JPEG it would come out black.
+  ctx.fillStyle = '#c99a63'
+  ctx.fillRect(0, 0, w, h)
+  // Coming from the oven, #room is still loading the kitchen: draw the
+  // painting kept ready instead.
+  const back = painted(backdrop()),
+    wall = back.complete && back.naturalWidth ? back : room
+  const k = Math.max(w / (wall.naturalWidth || 1), h / (wall.naturalHeight || 1))
+  const rw = k * wall.naturalWidth,
+    rh = k * wall.naturalHeight
+  if (wall.naturalWidth) ctx.drawImage(wall, (w - rw) / 2, (h - rh) / 2, rw, rh)
   if (!bare.hidden) ctx.drawImage(bare, (w - rw) / 2, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
@@ -2214,6 +2239,11 @@ const jpeg = (c: HTMLCanvasElement) =>
     c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', 0.9),
   )
 async function keep() {
+  // The picture waits for the kitchen painting, or the bake would be kept
+  // on an empty, black background.
+  await painted(backdrop())
+    .decode()
+    .catch(() => {})
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
     small = document.createElement('canvas')
@@ -2397,12 +2427,7 @@ window.addEventListener('keydown', (e) => {
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 function updateKitchen() {
-  const url =
-    stage === 'bake'
-      ? 'oven'
-      : innerWidth <= 680 && innerHeight > 540
-        ? 'portrait'
-        : 'kitchen'
+  const url = backdrop()
   if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
   // The pin is taken from the wide kitchen painting, so it only shows there.
   const pinOut = !!kit && url === 'kitchen' && stage !== 'rise'

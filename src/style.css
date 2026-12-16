@@ -1300,7 +1300,8 @@ nav .step.ahead .art {
 #date {
   padding: 0;
 }
-#card {
+/* The recipe card. Not `#card`: that is the close-up card over the kitchen. */
+#recipe {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 7px 16px;
@@ -1311,11 +1312,11 @@ nav .step.ahead .art {
   box-shadow: inset 0 0 0 1px #ead9bf;
   font-size: 15px;
 }
-#card dt {
+#recipe dt {
   color: #8b6a55;
   font-weight: 650;
 }
-#card dd {
+#recipe dd {
   margin: 0;
   font-weight: 800;
 }
@@ -1603,4 +1604,386 @@ body[data-stage='bake'] #progress {
 /* A kind that can't be used just now, e.g. a third sprinkle. */
 .swatches button.off {
   opacity: 0.35;
+}
+
+/* ---- Keeping the controls clear of each other ----
+   The bottom row on a computer screen: camera button, step bar, actions.
+   They share the row as three columns, so the step bar can never slide
+   under its neighbours, and all stand on the row's bottom edge, so a tall
+   stack of Finish buttons doesn't lift the step bar into the kitchen. */
+@media (min-width: 831px) and (min-height: 541px) {
+  footer {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    align-items: end;
+    column-gap: 14px;
+  }
+  #cameraArea {
+    justify-self: start;
+  }
+  .actions {
+    grid-column: 3;
+    justify-self: end;
+  }
+  nav {
+    position: static;
+    transform: none;
+    grid-column: 2;
+    min-width: 0;
+  }
+  nav .step,
+  nav i {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  #hint {
+    top: max(18.7%, 146px);
+  }
+  /* Finish stacks up to five buttons on the right: the controls panel
+     moves up to stand clear of them. */
+  body[data-stage='photo'] #controls {
+    top: auto;
+    bottom: calc(clamp(20px, 4vh, 50px) + 299px);
+    transform: none;
+  }
+  /* The list of moves never reaches the header or the Next button: on a
+     low window it scrolls instead. */
+  #controls {
+    max-height: calc(100vh - 210px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  /* A message stays between the camera button and the actions. */
+  #toast {
+    max-width: calc(100vw - 2 * var(--edge) - 2 * 232px);
+  }
+}
+@media (min-width: 831px) and (max-width: 1030px) and (min-height: 541px) {
+  nav .step {
+    width: 56px;
+    font-size: 13px;
+  }
+  nav i {
+    width: 14px;
+  }
+}
+/* Narrower, the Knead step's switches go under the header and the
+   flavours under them, as on a tablet. */
+@media (min-width: 831px) and (max-width: 1180px) and (min-height: 541px) {
+  #bakes {
+    top: 60px;
+  }
+  #flavours {
+    top: 118px;
+  }
+  #hint {
+    top: max(18.7%, 202px);
+  }
+}
+/* On a low window Finish lays its buttons two to a row. */
+@media (min-width: 831px) and (min-height: 541px) and (max-height: 640px) {
+  body[data-stage='photo'] .actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 330px;
+  }
+  body[data-stage='photo'] #controls {
+    bottom: calc(clamp(20px, 4vh, 50px) + 185px);
+  }
+}
+/* The full bake's ten steps: the bar tightens as the window narrows, first
+   closing up, then dropping the dotted links, then keeping only the name
+   of the step in hand, as on a phone. */
+@media (min-width: 831px) and (max-width: 1600px) and (min-height: 541px) {
+  nav.many {
+    gap: 0;
+    padding: 10px 14px;
+  }
+  nav.many i {
+    width: 8px;
+  }
+  nav.many .step {
+    width: 58px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 831px) and (max-width: 1340px) and (min-height: 541px) {
+  nav.many i {
+    display: none;
+  }
+  nav.many .step {
+    width: 56px;
+    font-size: 12.5px;
+  }
+}
+@media (min-width: 831px) and (max-width: 1180px) and (min-height: 541px) {
+  nav.many {
+    padding: 8px 6px;
+  }
+  nav.many .step {
+    width: 44px;
+    font-size: 0;
+    white-space: nowrap;
+  }
+  nav.many .step[aria-current='step'] {
+    font-size: 11px;
+  }
+  nav.many .step span {
+    width: min(100%, 38px);
+    height: 34px;
+    border-radius: 12px;
+  }
+  nav.many .art {
+    width: 26px;
+    height: 26px;
+  }
+}
+/* Gesture 2.0's label sits under the name plate at any window height. */
+#seen {
+  top: calc(clamp(16px, 3.3vh, 42px) + 68px);
+  left: var(--edge);
+}
+@media (max-width: 1030px) {
+  #seen {
+    padding: 6px 11px;
+    font-size: 13px;
+  }
+  #seen::first-line {
+    font-size: 16px;
+  }
+  #toggle {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+}
+.swatches span {
+  white-space: nowrap;
+}
+/* Tablets and phones held upright: the action buttons take a second row
+   rather than running under the camera button or off the screen. */
+@media (max-width: 830px) and (min-height: 541px) {
+  /* Camera button and actions on one line, the step bar under them,
+     whatever its height. */
+  footer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: 10px 12px;
+    height: auto;
+  }
+  #cameraArea,
+  .actions {
+    position: static;
+    grid-row: 1;
+  }
+  .actions {
+    grid-column: 2;
+    justify-self: end;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
+  .actions button {
+    white-space: nowrap;
+  }
+  nav {
+    position: static;
+    transform: none;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+@media (max-width: 680px) and (min-height: 541px) {
+  .actions {
+    justify-self: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  nav .step {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    font-size: 12px;
+  }
+  nav .step span {
+    width: 40px;
+    height: 37px;
+    border-radius: 14px;
+  }
+  #front,
+  #slices,
+  #cut,
+  #save {
+    padding: 0 13px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  /* Under the header come the tool switch, then the row of kinds or the
+     progress pill, then any message: each on a line of its own. */
+  #progress {
+    top: 122px;
+  }
+  #toast {
+    top: 190px;
+    bottom: auto;
+  }
+}
+/* The oven's timer goes under the header where that fills the width. */
+@media (max-width: 830px) and (min-height: 541px) {
+  body[data-stage='bake'] #progress {
+    top: 68px;
+  }
+}
+/* A tablet held upright: a message stays above both rows of actions. */
+@media (min-width: 681px) and (max-width: 830px) and (min-height: 541px) {
+  #toast {
+    bottom: 262px;
+  }
+}
+/* Before the header's middle and its right end meet, My Bakery keeps only
+   its icon. */
+@media (max-width: 1340px) {
+  #shelf {
+    width: 48px;
+    padding: 0;
+  }
+  #shelf span {
+    display: none;
+  }
+}
+@media (max-width: 1030px) {
+  #shelf {
+    width: 42px;
+  }
+}
+@media (max-width: 330px) {
+  #shelf {
+    width: 31px;
+  }
+}
+@media (max-width: 680px) and (max-aspect-ratio: 3/5) and (max-height: 740px),
+  (max-width: 680px) and (min-aspect-ratio: 3/5) {
+  #phone {
+    top: 158px;
+  }
+}
+@media (max-width: 405px) {
+  #bakes {
+    gap: 4px;
+  }
+  #bakes .switch button {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  #bakes .art {
+    display: none;
+  }
+  .swatches {
+    max-width: calc(100vw - 12px);
+    padding-left: 11px;
+  }
+  #progress {
+    font-size: 13px;
+    padding: 9px 15px;
+  }
+  .swatches span {
+    min-width: 0;
+    flex: 0 1 auto;
+    margin-right: 4px;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .swatches button {
+    flex: none;
+    width: 27px;
+    height: 27px;
+  }
+}
+/* A phone on its side: one low row holds the step bar and every action, so
+   the Finish buttons keep only their icons and the step bar gives way. */
+@media (max-height: 540px) {
+  #bakes {
+    top: 0;
+  }
+  .swatches {
+    top: 44px;
+  }
+  #toast {
+    top: 112px;
+  }
+  #hint,
+  #hint.high {
+    top: 27%;
+  }
+  footer {
+    gap: 8px;
+  }
+  nav {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  nav .step {
+    flex: 0 1 auto;
+    width: 46px;
+    min-width: 0;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  nav .step span {
+    width: 32px;
+    height: 29px;
+  }
+  nav .art {
+    width: 24px;
+    height: 24px;
+  }
+  nav.many .step {
+    flex: 0 1 auto;
+    width: 34px;
+    font-size: 0;
+  }
+  nav.many .step[aria-current='step'] {
+    font-size: 11px;
+  }
+  nav.many .art {
+    width: 23px;
+    height: 23px;
+  }
+  .actions {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    flex: none;
+    gap: 7px;
+  }
+  #front,
+  #save,
+  #cut,
+  #slices {
+    flex: none;
+    width: 38px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+}
+@media (max-height: 540px) and (max-width: 690px) {
+  #bakes {
+    left: 0;
+    transform: none;
+  }
+}
+/* Where only the step in hand keeps its name, that step is as wide as
+   its name, so the name stays inside the bar. */
+@media (max-width: 1180px), (max-height: 540px) {
+  nav.many .step[aria-current='step'] {
+    flex: none;
+    width: auto;
+    min-width: 34px;
+    padding-left: 3px;
+    padding-right: 3px;
+  }
 }

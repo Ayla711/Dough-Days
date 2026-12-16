@@ -124,8 +124,10 @@ export const flavourName: Record<Flavour, string> = {
   sesame: 'Black Sesame',
   wheat: 'Whole Wheat',
 }
+// A topping this version doesn't know (from a bake kept by another one) is
+// shown by its own word.
 export const toppingName = (t: Topping) =>
-  t in powders ? powders[t as Powder].name : glazes[t as Glaze].name
+  powders[t as Powder]?.name ?? glazes[t as Glaze]?.name ?? String(t)
 // Flour, milk and egg wash are how most loaves are finished, so they don't
 // make it into the name.
 const plainFinish: Topping[] = ['flour', 'milk', 'egg']
@@ -134,7 +136,7 @@ const plainFinish: Topping[] = ['flour', 'milk', 'egg']
 export function recipeName(r: Recipe) {
   const words = [
     flavourName[r.flavour],
-    ...r.toppings
+    ...(r.toppings ?? [])
       .filter((t) => !plainFinish.includes(t))
       .map((t) => toppingName(t).replace('Powdered sugar', 'Sugar')),
     r.shape === 'muffin' ? 'Muffin' : 'Loaf',
