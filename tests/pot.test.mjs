@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { potSize, deep, inside } from '../src/pot.ts'
 
 test('a pot is never bigger than the tray allows, nor tiny', () => {
-  assert.equal(potSize(9, 1).r, 2.6)
+  assert.equal(potSize(9, 1).r, 2.4)
   assert.equal(potSize(0.3, 0.3).r, 2)
 })
 

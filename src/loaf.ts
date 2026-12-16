@@ -97,6 +97,9 @@ export function buildLoaf() {
       // How deep the dough stands in a pot: the height of the pot's rim
       // above the dough's base, in the dough's own units. 0 is no pot.
       sunk: { value: 0 },
+      // The light where the dough is shown, as a tint over everything: a
+      // close-up in the dark oven is dimmer and warmer than the kitchen.
+      glow: { value: new T.Vector3(1, 1, 1) },
       fire: { value: 0 },
       // Dough colours, set from flavour.ts by tint()
       raw: { value: new T.Vector3(1.076, 0.9, 0.706) },
@@ -157,6 +160,7 @@ export function buildLoaf() {
       uniform sampler2D bloom;
       uniform float bloomed;
       uniform float under,overhang,sunk;
+      uniform vec3 glow;
       varying vec3 N,P,O;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -274,7 +278,8 @@ export function buildLoaf() {
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(mix(vec3(.48,.32,.20),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
         // Down in a pot its walls keep the light off the dough's sides.
-        c*=mix(vec3(1.),mix(vec3(.5,.4,.33),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
+        c*=mix(vec3(1.),mix(vec3(.44,.34,.27),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
+        c*=glow;
         c+=fire*vec3(.13,.022,-.064);
         gl_FragColor=vec4(c,1.);
       }`,

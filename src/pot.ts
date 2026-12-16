@@ -36,7 +36,7 @@ export const deep = (base[1] - rim[1]) / half / tilt - floor
  * is drawn so that it stands clear of the wall and under the lid. The pot
  * is never bigger than `most`, which fills the oven's tray.
  */
-export function potSize(wide: number, high: number, most = 2.6, least = 2) {
+export function potSize(wide: number, high: number, most = 2.4, least = 2) {
   const r = Math.min(most, Math.max(least, wide / 0.64))
   return { r, fit: Math.min(1, (0.64 * r) / wide, (1.3 * deep * r) / high) }
 }

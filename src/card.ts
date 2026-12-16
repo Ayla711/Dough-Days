@@ -12,7 +12,7 @@ import { el } from './view'
 const size = [1536, 1024]
 const shots = {
   pot: { file: 'pot-side', front: true, at: [763, 492], half: 445, tilt: 0.054 },
-  plate: { file: 'plate-side', front: false, at: [764, 716], half: 456, tilt: 0.136 },
+  plate: { file: 'plate-side', front: false, at: [764, 722], half: 456, tilt: 0.136 },
 } as const
 export type Shot = keyof typeof shots
 
@@ -33,7 +33,7 @@ export function closeUp(
   box.id = 'card'
   box.hidden = true
   box.innerHTML =
-    '<figure><img class="back" alt=""><canvas></canvas><img class="front" alt=""><div class="mist"><i></i><i></i><i></i><i></i></div><figcaption></figcaption><div class="tools"><button class="paper" data-do="save">Save photo</button><button class="paper" data-do="close">Top view</button></div></figure>'
+    '<figure><img class="back" alt=""><div class="cast"></div><div class="touch"></div><canvas></canvas><img class="front" alt=""><div class="mist"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><figcaption></figcaption><div class="tools"><button class="paper" data-do="save">Save photo</button><button class="paper" data-do="close">Top view</button></div></figure>'
   el('studio').append(box)
   const figure = box.querySelector('figure')!,
     back = box.querySelector('.back') as HTMLImageElement,
@@ -47,9 +47,15 @@ export function closeUp(
     timer = 0,
     closed = () => {},
     frame = 0
+  let light: ((on: boolean) => void) | undefined
+  function paint() {
+    light?.(true)
+    renderer!.render(scene, camera)
+    light?.(false)
+  }
   function draw() {
     if (!open) return
-    renderer!.render(scene, camera)
+    paint()
     frame = requestAnimationFrame(draw)
   }
   function show(
@@ -57,7 +63,22 @@ export function closeUp(
     anchor: T.Vector3,
     radius: number,
     caption: string,
-    o: { stay?: boolean; ms?: number; steam?: boolean; done?: () => void } = {},
+    o: {
+      stay?: boolean
+      ms?: number
+      steam?: boolean
+      done?: () => void
+      // Called with true before the card draws the dough and false after,
+      // to light it for the card's photo alone.
+      light?: (on: boolean) => void
+      // Radius of the dough where it stands on the plate. With it the
+      // card lays the dough's shadow on the plate: a dark line where they
+      // touch and a soft shadow toward the viewer and the right, away
+      // from the window.
+      foot?: number
+      // Its widest radius: the shadow fills in under what overhangs.
+      wide?: number
+    } = {},
   ) {
     const s = shots[shot]
     renderer ??= new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
@@ -78,7 +99,26 @@ export function closeUp(
     camera.lookAt(anchor)
     camera.updateProjectionMatrix()
     box.querySelector('figcaption')!.textContent = caption
+    const cast = box.querySelector('.cast') as HTMLElement,
+      touch = box.querySelector('.touch') as HTMLElement
+    cast.hidden = touch.hidden = !o.foot
+    if (o.foot) {
+      // Seen this low, a circle on the plate is an ellipse this flat.
+      const flat = Math.sin(s.tilt),
+        r = o.foot * unit,
+        w = Math.max(o.wide ?? 0, o.foot) * unit
+      const lay = (e: HTMLElement, w: number, h: number, x: number, y: number) => {
+        e.style.width = (100 * w) / size[0] + '%'
+        e.style.height = (100 * h) / size[1] + '%'
+        e.style.left = (100 * (x - w / 2)) / size[0] + '%'
+        e.style.top = (100 * (y - h / 2)) / size[1] + '%'
+      }
+      lay(touch, 2.1 * r, 2.1 * r * flat, s.at[0] + 0.006 * r, s.at[1] + 0.05 * r)
+      lay(cast, 2.5 * w, 2.5 * w * flat * 2, s.at[0] + 0.08 * w, s.at[1] + 0.1 * w)
+    }
     mist.hidden = !o.steam
+    mist.dataset.shot = shot
+    light = o.light
     box.classList.toggle('stay', !!o.stay)
     box.hidden = false
     closed = o.done ?? (() => {})
@@ -134,7 +174,32 @@ export function closeUp(
     out.height = size[1]
     const ctx = out.getContext('2d')!
     ctx.drawImage(back, 0, 0, size[0], size[1])
-    renderer!.render(scene, camera)
+    // The dough's shadow on the plate, as the card's own styles draw it.
+    for (const e of box.querySelectorAll<HTMLElement>('.cast, .touch')) {
+      if (e.hidden) continue
+      const w = (parseFloat(e.style.width) / 100) * size[0],
+        h = (parseFloat(e.style.height) / 100) * size[1],
+        x = (parseFloat(e.style.left) / 100) * size[0] + w / 2,
+        y = (parseFloat(e.style.top) / 100) * size[1] + h / 2
+      const soft = e.className === 'cast'
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(w / 2, h / 2)
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      if (soft) {
+        g.addColorStop(0.36, 'rgba(58,30,10,.66)')
+        g.addColorStop(0.5, 'rgba(58,30,10,.34)')
+        g.addColorStop(0.72, 'rgba(58,30,10,.09)')
+        g.addColorStop(1, 'rgba(58,30,10,0)')
+      } else {
+        g.addColorStop(0.9, 'rgba(46,22,6,.78)')
+        g.addColorStop(1, 'rgba(46,22,6,0)')
+      }
+      ctx.fillStyle = g
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
+    }
+    paint()
     ctx.drawImage(canvas, 0, 0)
     if (!front.hidden) ctx.drawImage(front, 0, 0, size[0], size[1])
     return out

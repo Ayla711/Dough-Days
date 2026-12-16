@@ -1374,40 +1374,64 @@ nav .step.ahead .art {
 #card .mist i {
   position: absolute;
   left: 50%;
-  top: 44%;
-  width: 26%;
-  aspect-ratio: 1 / 1.5;
+  top: 38%;
+  width: 17%;
+  aspect-ratio: 1 / 1.25;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 250, 240, 0.5), rgba(255, 250, 240, 0));
-  filter: blur(12px);
+  background: radial-gradient(closest-side, rgba(255, 251, 244, 0.62), rgba(255, 251, 244, 0.22) 55%, rgba(255, 251, 244, 0));
+  filter: blur(7px);
   opacity: 0;
-  animation: card-mist 2.6s ease-out infinite;
+  animation: card-mist 3.1s ease-out infinite;
+}
+#card .mist[data-shot='plate'] i {
+  top: 27%;
+  width: 13%;
 }
 #card .mist i:nth-child(1) {
-  margin-left: -30%;
+  margin-left: -24%;
+  animation-delay: -0.3s;
 }
 #card .mist i:nth-child(2) {
-  margin-left: -16%;
-  animation-delay: 0.6s;
+  margin-left: -17%;
+  animation-delay: -1.5s;
+  width: 21%;
 }
 #card .mist i:nth-child(3) {
-  margin-left: -4%;
-  animation-delay: 1.2s;
+  margin-left: -11%;
+  animation-delay: -2.4s;
 }
 #card .mist i:nth-child(4) {
-  margin-left: 6%;
-  animation-delay: 1.8s;
+  margin-left: -6%;
+  animation-delay: -0.9s;
+  width: 22%;
+}
+#card .mist i:nth-child(5) {
+  margin-left: -1%;
+  animation-delay: -2s;
+}
+#card .mist i:nth-child(6) {
+  margin-left: 5%;
+  animation-delay: -1.2s;
+  width: 19%;
+}
+#card .mist i:nth-child(7) {
+  margin-left: -13%;
+  animation-delay: -2.8s;
+  width: 24%;
 }
 @keyframes card-mist {
   0% {
-    transform: translateY(0) scale(0.6);
+    transform: translate(0, 10%) scale(0.45);
     opacity: 0;
   }
-  25% {
-    opacity: 0.85;
+  22% {
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.5;
   }
   100% {
-    transform: translateY(-115%) scale(1.5);
+    transform: translate(9%, -150%) scale(1.7);
     opacity: 0;
   }
 }
@@ -1444,4 +1468,26 @@ nav .step.ahead .art {
   padding: 0 16px;
   font-size: 14px;
   cursor: pointer;
+}
+body[data-stage='bake'] #progress {
+  top: 2.5%;
+}
+#card .cast,
+#card .touch {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#card .cast {
+  background: radial-gradient(
+    closest-side,
+    rgba(58, 30, 10, 0.66) 36%,
+    rgba(58, 30, 10, 0.34) 50%,
+    rgba(58, 30, 10, 0.09) 72%,
+    rgba(58, 30, 10, 0)
+  );
+}
+#card .touch {
+  background: radial-gradient(closest-side, rgba(46, 22, 6, 0.78) 90%, rgba(46, 22, 6, 0));
+  filter: blur(1.5px);
 }

@@ -152,7 +152,7 @@ window.addEventListener('resize', resize)
 // lifted, in the open until it browns. `inPot` shades the pot's floor
 // round the dough.
 const dutch = pot(scene, camera, () => (dirty = true))
-const inPot = shadow(2, 2, 0, 0, 0.8, 0.6)
+const inPot = shadow(2, 2, 0, 0, 1, 0.6)
 inPot.visible = false
 let potted = false,
   // How far the lid is off, 0 to 1; whether it has been let go of above
@@ -189,6 +189,9 @@ const card = closeUp(
 )
 // A full turn the card gives the bake when it is served, in radians left.
 let spin = 0
+// Radius of the served bake where it stands on the plate.
+let footR = 1,
+  wideR = 1
 // Rise and bake wait while a window or card is open over them.
 function pause(is: boolean) {
   if (is === waiting) return
@@ -212,7 +215,19 @@ function frontView(stay: boolean) {
     new T.Vector3(0, well, 0),
     dish.scale.x,
     stay ? 'Front view · drag to turn' : 'Fresh from the oven',
-    { stay, ms: 5200, steam: !stay },
+    {
+      stay,
+      ms: 5200,
+      steam: !stay,
+      foot: footR,
+      wide: wideR,
+      // From the front the bake's lowest band, next to the plate, is in
+      // its own shade.
+      light(on) {
+        const u = dough.material.uniforms
+        u.sunk.value = on ? Math.max(0, u.under.value) + 0.42 : 0
+      },
+    },
   )
 }
 function liftLid() {
@@ -229,10 +244,19 @@ function liftLid() {
     if (!potted || !lifted || progress >= 1) return
     pause(true)
     const up = Math.min(potDeep * potR, 0.62 * potHigh * loaf.scale.x)
+    // In that photo the oven is dark: the dough is dimmer and warmer
+    // there, and darkest where it goes down into the pot.
+    const u = dough.material.uniforms,
+      sunk = u.sunk.value,
+      deep = (1.7 * up) / loaf.scale.x
     card.show('pot', new T.Vector3(0, loaf.position.y + up, 0), potR, 'Lid off: risen, still pale', {
       steam: true,
       ms: 3600,
       done: () => pause(false),
+      light(on) {
+        u.glow.value.set(on ? 0.8 : 1, on ? 0.69 : 1, on ? 0.58 : 1)
+        u.sunk.value = on ? deep : sunk
+      },
     })
   }, 550)
 }
@@ -800,7 +824,7 @@ function go(next: number) {
     const r = potInside * potR * 1.08,
       shade = inPot.material.uniforms
     shade.core.value = Math.min(0.9, (wide * potFit) / r)
-    shade.power.value = 1.7
+    shade.power.value = 1.3
     inPot.scale.set(r, r, 1)
     inPot.position.set(0.05 * r, potFloor * potR + 0.004, 0.04 * r)
     for (const s of shadows) s.visible = false
@@ -827,6 +851,8 @@ function go(next: number) {
     dough.material.uniforms.under.value = sit.sink
     const foot = sit.foot * size,
       wide = sit.wide * size
+    footR = foot
+    wideR = wide
     // A bake that overhangs its foot, like a muffin's cap, shades the
     // plate beneath it and its own stem; a loaf, which hardly does, is
     // left as it is. That shade is deepest where the bake touches the
