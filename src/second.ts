@@ -41,12 +41,12 @@ export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
   scene.add(ball)
   let last = -1000
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  return function breathe(t: number, stage: Step, force: boolean) {
+  return function breathe(t: number, stage: Step, force: boolean, originalKitchen: boolean) {
     const w = innerWidth,
       h = innerHeight,
       k = Math.max(w / 1672, h / 941)
     const visible =
-      stage !== 'bake' && (w > 680 || h <= 540) && w / h > 1.12 && w / h < 2.4
+      originalKitchen && stage !== 'bake' && (w > 680 || h <= 540) && w / h > 1.12 && w / h < 2.4
     if (!visible) {
       ball.visible = false
       return false

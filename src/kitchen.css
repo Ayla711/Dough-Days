@@ -1,0 +1,159 @@
+.k-brand, .k-title, .k-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#kitchen {
+  border-radius: 99px;
+  height: 48px;
+  font-size: 15px;
+  padding: 0 14px;
+  gap: 7px;
+}
+#kitchen b { font-weight: inherit; }
+#kitchen[aria-expanded="true"] > svg { transform: rotate(180deg); }
+[data-sky] { display: flex; }
+[data-sky] svg { stroke-width: 2; }
+[data-sky="Sunny"] { color: #bc650d; }
+[data-sky="Sunny"] circle { fill: #ffc95e; }
+[data-sky="Cloudy"] { color: #716d71; }
+[data-sky="Rainy"] { color: #3e6780; }
+[data-sky="Snowy"] { color: #407385; }
+#kitchenPicker {
+  position: fixed;
+  inset: clamp(85px, calc(3.3vh + 70px), 112px) auto auto var(--edge);
+  margin: 0;
+  width: min(340px, calc(100vw - 2 * var(--edge)));
+  max-width: none;
+  max-height: calc(100dvh - 128px);
+  padding: 18px 21px 23px;
+  background-color: #fffaf0;
+  box-shadow: 0 12px 42px #49220f35, 0 2px 5px #49220f1a;
+}
+#kitchenPicker::backdrop {
+  background: rgb(42 21 8 / 8%);
+  backdrop-filter: none;
+}
+.k-title h1 { font: 700 24px Fraunces, serif; letter-spacing: -.8px; margin: 0; }
+#dismissKitchen { width: 36px; height: 36px; margin-right: -7px; }
+#kitchenPicker h2 { margin: 0; font-size: 15px; font-weight: 850; }
+.k-line { margin-top: 9px; }
+#kView {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 13px;
+}
+@media (max-height: 640px) {
+  #kitchenPicker #kView { display: none; }
+}
+#followMonth { height: 36px; font-size: 13px; color: #72523a; gap: 6px; }
+#followMonth i {
+  width: 31px;
+  padding: 3px;
+  background: #b8a996;
+  border-radius: 20px;
+}
+#followMonth i::before {
+  content: '';
+  display: block;
+  background: white;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  transition: transform .18s;
+}
+#followMonth[aria-checked="true"] i { background: #46664c; }
+#followMonth[aria-checked="true"] i::before { transform: translateX(12px); }
+#kMonths, #kSkies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 7px;
+}
+#kMonths button, #kSkies button {
+  height: 39px;
+  transition: transform .18s;
+  font-size: 14px;
+  background: #f6ecda;
+  border-radius: 12px;
+}
+#kMonths button:hover, #kSkies button:hover { background: #f5ddb3; }
+#kMonths [aria-pressed=true], #kMonths [aria-pressed=true]:hover {
+  background: #39563e;
+  color: #fffaf0;
+}
+#kitchenPicker #kWeather { padding-top: 15px; border-top: 1px solid #e7d9c4; margin-top: 20px; }
+#kSkies button { flex-direction: column; height: 68px; gap: 5px; font-size: 13px; }
+#kSkies [aria-pressed=true] {
+  background: var(--gold-soft);
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+}
+@media (min-width: 831px) and (max-width: 1380px) {
+  #bakes:has(#pick:not([hidden])) { position: static; transform: none; }
+}
+@media (min-width: 831px) and (max-width: 1090px) {
+  #bakes .switch button { padding: 0 9px; font-size: 14px; gap: 6px; }
+}
+@media (max-width: 1380px) {
+  #kitchen b, #shelf span { display: none; }
+  header #shelf { width: 48px; padding: 0; }
+}
+@media (max-width: 1260px) {
+  .k-brand .brand span { display: none; }
+  .k-brand .brand { padding: 0 8px; }
+}
+@media (max-width: 1030px) {
+  header #shelf, #kitchen { height: 42px; }
+  header #shelf { width: 42px; }
+  #kitchen { padding: 0 10px; }
+}
+@media (min-width: 831px) and (max-width: 880px) {
+  #bakes .art { display: none; }
+}
+@media (max-width: 830px) {
+  .k-brand { gap: 6px; }
+  header { justify-content: space-between; }
+  #bakes { left: 50%; transform: translateX(-50%); }
+  #bakes .switch button { padding: 0 6px; font-size: 13px; gap: 3px; }
+  .k-brand .brand span { display: inline; }
+  #kitchenPicker { top: 68px; max-height: calc(100dvh - 82px); }
+}
+@media (max-width: 545px) {
+  .k-brand .brand span { display: none; }
+  .k-brand .brand { padding: 0 5px; }
+  #kitchen { gap: 4px; height: 39px; }
+  header #shelf { width: 39px; height: 39px; }
+}
+@media (max-width: 405px) {
+  #kitchen { height: 35px; }
+  .k-brand .brand { padding: 0 2px; height: 35px; }
+}
+@media (max-width: 372px) {
+  .k-brand .brand { display: none; }
+  #bakes .switch button { padding: 0 4px; font-size: 12px; }
+  #bakes .art { display: none; }
+}
+@media (max-width: 830px) and (max-height: 540px) {
+  #bakes { top: 44px; }
+  .swatches { top: 86px; }
+  #hint, #hint.high { display: none; }
+}
+@media (max-height: 540px) {
+  #kitchenPicker { top: 8px; max-height: calc(100dvh - 16px); padding: 9px 16px 12px; }
+  .k-line, #kitchenPicker #kWeather { margin-top: 2px; padding-top: 2px; border: none; }
+  #kMonths button { height: 32px; }
+  #kSkies button { height: 52px; gap: 0; }
+  #kitchen { height: 34px; }
+  .k-brand .brand { display: none; }
+  header #shelf { height: 34px; width: 34px; }
+}
+#weather {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}

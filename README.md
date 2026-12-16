@@ -31,6 +31,10 @@ Enable the camera and allow video when prompted. Move your hands into the light 
 
 The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier steps are clickable. Returning to one restores that step and discards subsequent changes. Save photo downloads a PNG of the scene with no controls or camera preview. Shapes live only in the current tab.
 
+## Kitchen scene
+
+Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. December uses the Christmas kitchen (`public/december.png`), while January through November use the original landscape or portrait kitchen. The weather is independent of the month. Choose Sunny for the original image, Cloudy for diffuse window light, or Rainy or Snowy for precipitation outside. Reduced motion keeps rain and snow still. Choices are stored locally if the browser allows it. The oven still takes over during baking.
+
 ## Privacy and fallback
 
 The app requests video only after you choose Enable camera. It never requests microphone access. The worker receives image frames in memory. The app sends no images or landmarks to a server. Model assets and fonts are served from the same site. A denied request, missing camera, worker failure or model timeout returns you to mouse input. If the preview host restricts camera access, use the site in a standalone HTTPS tab or run locally.
