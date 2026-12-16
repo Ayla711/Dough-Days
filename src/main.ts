@@ -148,9 +148,11 @@ function resize() {
 }
 resize()
 window.addEventListener('resize', resize)
-// Bread bakes in a Dutch oven: first under its lid, then, once the lid is
-// lifted, in the open until it browns. `inPot` shades the pot's floor
-// round the dough.
+// Bread can bake in a Dutch oven: first under its lid, then, once the lid
+// is lifted, in the open until it browns. `inPot` shades the pot's floor
+// round the dough. The pot is put away for now (`usePot`): everything
+// bakes straight on the tray.
+const usePot = false
 const dutch = pot(scene, camera, () => (dirty = true))
 const inPot = shadow(2, 2, 0, 0, 1, 0.6)
 inPot.visible = false
@@ -805,8 +807,8 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
-  // Bread bakes in the Dutch oven; a muffin goes straight on the tray.
-  potted = stage === 'bake' && !muffin
+  // With the pot out, bread bakes in it; a muffin goes straight on the tray.
+  potted = usePot && stage === 'bake' && !muffin
   lifted = false
   lifting = undefined
   dutch.group.visible = potted
