@@ -48,6 +48,7 @@ import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
+import { stretching, type Move, type Report } from './stretch'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 if (
@@ -289,8 +290,14 @@ const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
 const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
+// The 2.0 steps that come before the first rise are still being built: add
+// ?full to the address to play the ones that exist so far.
+const full = new URLSearchParams(location.search).has('full')
+// Stretch: the dough pressed flat and pulled out into a sheet.
+const sheet = stretching(dough, clay, camera, scene, renderer, shadows, report)
+let sheetDone = false
 let muffin = false,
-  steps = flow(),
+  steps = flow(!full),
   at = 0,
   stage: Step = steps[0],
   recipe = newRecipe()
@@ -530,6 +537,12 @@ canvas.onpointerdown = (e) => {
   }
   const x = e.clientX / innerWidth,
     y = e.clientY / innerHeight
+  if (stage === 'stretch') {
+    // A sheet stays square to the table, so it isn't turned.
+    if (e.button !== 2)
+      stretchStart(e.pointerId, x, y, e.shiftKey ? 'mend' : e.altKey ? 'pull' : undefined)
+    return
+  }
   if (stage === 'score' && mode === 'cut' && e.button !== 2)
     return cutStart(e.pointerId, x, y)
   begin(e.pointerId, pointerTool(e), x, y)
@@ -547,6 +560,10 @@ canvas.onpointermove = (e) => {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
+  if (sheet.holds.has(e.pointerId)) {
+    dirty = true
+    sheet.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
+  }
 }
 canvas.onlostpointercapture = (e) => {
   if (lifting?.id === e.pointerId) {
@@ -555,6 +572,7 @@ canvas.onlostpointercapture = (e) => {
     if (lidOff > 0.12) liftLid()
     else setLid(0)
   }
+  sheet.end(e.pointerId)
   if (stroke?.id === e.pointerId) endStroke()
   cutEnd(e.pointerId)
   clay.end(e.pointerId)
@@ -564,7 +582,9 @@ function animate(t: number) {
   const dt = Math.min(0.05, (t - prev) * 0.001)
   prev = t
   update(t, dt)
-  const changed = clay.step(dt) || dirty
+  const moved = clay.step(dt)
+  sheet.frame(dt, moved)
+  const changed = moved || dirty
   const breathing = breathe(t, stage, changed)
   if (!changed && !breathing) return
   if (!changed) {
@@ -639,6 +659,7 @@ function onHands(h: Map<number, Hand>) {
       recognizers[id] = new Gesture()
       clay.end(-1 - id)
       cutEnd(-1 - id)
+      sheet.end(-1 - id)
       return
     }
     const action = recognizer.read(hand)
@@ -647,7 +668,7 @@ function onHands(h: Map<number, Hand>) {
     return action
   })
   const [a, b] = actions
-  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage)) {
+  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch') {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
@@ -668,6 +689,22 @@ function onHands(h: Map<number, Hand>) {
       return
     }
     cutEnd(id)
+    if (stage === 'stretch') {
+      // A fist or a pointing finger presses; a pinch takes hold of the
+      // dough to pull it, or to close a thin spot.
+      const want: Move | 'grab' | undefined =
+        action.pose === 'pinch'
+          ? 'grab'
+          : action.pose === 'fist' || action.pose === 'point'
+            ? 'press'
+            : undefined
+      const held = sheet.holds.get(id)
+      if (held && (!want || (want === 'press') !== (held.move === 'press'))) sheet.end(id)
+      if (want && !sheet.holds.has(id)) stretchStart(id, x, y, want)
+      else if (want) sheet.move(id, x, y)
+      return
+    }
+    sheet.end(id)
     const tool: Tool | undefined =
       stage === 'knead'
         ? action.tool
@@ -777,6 +814,7 @@ function snapshot() {
 }
 function restore(s: Snapshot) {
   clay.restore(s.xyz)
+  if (stage === 'stretch') sheet.show(true)
   dough.seasoning.array.set(s.coat)
   dough.tone.array.set(s.tone)
   dough.seasoning.needsUpdate = dough.tone.needsUpdate = true
@@ -810,6 +848,34 @@ function begin(id: number, tool: Tool, x: number, y: number) {
       showFinish()
     }
     remember(save)
+  }
+}
+// Stretching: a drag presses the dough flat, pulls it out or pinches a thin
+// spot shut, depending on where it starts.
+function stretchStart(id: number, x: number, y: number, want?: Move | 'grab') {
+  const save = snapshot()
+  if (!sheet.begin(id, x, y, want)) return
+  remember(save)
+  fx.dust(x, y)
+}
+let told = ''
+/** Says how the sheet is coming along, and unlocks the next step. */
+function report(r: Report) {
+  if (stage !== 'stretch') return
+  const words = r.holes
+    ? 'It tore! Drag over the hole to pinch it shut'
+    : r.sheer
+      ? 'Getting thin there. Pull gently'
+      : r.done >= 1
+        ? 'A fine sheet!'
+        : !r.flat
+          ? 'Press the dough flat'
+          : 'Pull the edges out to the dashed line'
+  if (words !== told) el('progress').querySelector('span')!.textContent = told = words
+  el('progress').querySelector('i')!.style.width = r.done * 100 + '%'
+  if (sheetDone !== r.done >= 1) {
+    sheetDone = r.done >= 1
+    button('next').disabled = !sheetDone
   }
 }
 // Scoring: a drag across the dough with the blade is one cut. It follows the
@@ -950,15 +1016,15 @@ function view() {
       'aria-pressed',
       String((name === 'Muffin') === muffin),
     )
-  el('progress').hidden = !timed(stage)
-  button('undo').hidden = stage !== 'knead' && stage !== 'score'
+  el('progress').hidden = !timed(stage) && stage !== 'stretch'
+  button('undo').hidden = stage !== 'knead' && stage !== 'score' && stage !== 'stretch'
   button('undo').disabled = !history.length
   button('save').hidden = button('front').hidden = stage !== 'photo'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
   const lidOn = potted && !lifted
   const waiting = timed(stage) && progress < (lidOn ? 0.5 : 1)
-  button('next').disabled = waiting
+  button('next').disabled = waiting || (stage === 'stretch' && !sheetDone)
   canvas.classList.toggle('lid', lidOn && !waiting)
   const last = at === steps.length - 1
   button('next').innerHTML =
@@ -969,6 +1035,7 @@ function view() {
 }
 // What the Next button says when it leads to each step.
 const nextLabel: Partial<Record<Step, string>> = {
+  stretch: 'Stretch it',
   rise: 'Let it rise',
   score: 'Dust & score',
   bake: 'Bake',
@@ -1002,6 +1069,14 @@ function go(next: number) {
   history.length = 0
   el('toast').hidden = true
   bowl.visible = stage === 'rise'
+  // Filling and folding aren't built yet, so for now the stretched sheet
+  // is gathered back into the kneaded ball before it rises: also when Back
+  // from the next step replays the rise.
+  if (stage === 'rise' && steps[at - 1] === 'stretch' && snapshots.knead)
+    restore(snapshots.knead)
+  told = ''
+  sheetDone = false
+  sheet.show(stage === 'stretch', true)
   updateKitchen()
   dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value =
     stage === 'photo' ? 1 : 0
@@ -1095,6 +1170,7 @@ function go(next: number) {
     setMode(mode)
     toast('Dust it, brush on a glaze, or score it with the blade.')
   }
+  if (stage === 'stretch') toast('Press the dough flat, then pull its edges out into a sheet.', 5000)
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)

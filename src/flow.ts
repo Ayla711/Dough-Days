@@ -49,6 +49,7 @@ export const fullFlow: readonly Step[] = [
 // Steps that exist in the game so far. A flow only shows the built ones.
 export const built: ReadonlySet<Step> = new Set<Step>([
   'knead',
+  'stretch',
   'rise',
   'score',
   'bake',
