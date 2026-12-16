@@ -71,6 +71,9 @@ export function buildLoaf() {
         // crackle and flour, in whatever colour the flavour bakes to.
         float baked=skinned*smoothstep(.25,.9,bake);
         vec3 detail=mix(vec3(1.),wrap(P*.56)/vec3(.682,.43,.212),baked);
+        // Mottling on a green crust reads as mould, so greener doughs get a
+        // calmer, cleaner skin.
+        detail=mix(detail,vec3(1.),.55*clamp((crust.g-crust.r*.7)*4.,0.,1.));
         float relief=dot(detail,vec3(.33));
         textureH=mix(textureH,(coarse-.5)*.012+(relief-1.)*.005,baked);
         vec3 normal=normalize(N);
