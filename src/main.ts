@@ -76,6 +76,15 @@ new T.TextureLoader().load('./crust.webp', (skin) => {
   dough.material.uniforms.skinned.value = 1
   dirty = true
 })
+new T.TextureLoader().load('./cut.webp', (bloom) => {
+  // Laid along a cut: repeats down its length, runs once from bank to bank.
+  bloom.wrapS = T.MirroredRepeatWrapping
+  bloom.colorSpace = T.NoColorSpace
+  bloom.anisotropy = 8
+  dough.material.uniforms.bloom.value = bloom
+  dough.material.uniforms.bloomed.value = 1
+  dirty = true
+})
 const { loaf, shape } = dough
 scene.add(loaf)
 function shadow(w: number, d: number, x: number, z: number, opacity: number) {

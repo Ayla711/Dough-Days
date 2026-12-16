@@ -31,6 +31,9 @@ export function buildLoaf() {
       // A photo of real crust, wrapped round the baked loaf; main.ts loads it.
       skin: { value: null as T.Texture | null },
       skinned: { value: 0 },
+      // A photo of a real opened cut, ear at the top; main.ts loads it.
+      bloom: { value: null as T.Texture | null },
+      bloomed: { value: 0 },
       // The glaze brushed on (one kind per loaf), from topping.ts
       glazeTint: { value: new T.Vector3(1.1, 0.76, 0.28) },
       glazeDeepen: { value: 0 },
@@ -59,6 +62,8 @@ export function buildLoaf() {
       uniform vec3 raw,crust,dark,speck;
       uniform sampler2D skin;
       uniform float skinned;
+      uniform sampler2D bloom;
+      uniform float bloomed;
       varying vec3 N,P,O;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -133,14 +138,10 @@ export function buildLoaf() {
         float q=score(bank,along);
         float cv=bank*min(q,3.);
         float open=smoothstep(.1,.95,bake);
-        float inside=1.-smoothstep(.86,1.02,q);
-        // The crust photo again, pulled long from bank to bank, gives the
-        // torn surface real detail: strands, tears and small blisters.
-        vec3 pull=texture2D(skin,vec2(along*.42,cv*.085+.37)).rgb/vec3(.682,.43,.212);
-        vec3 fine=texture2D(skin,vec2(along*1.1+.3,cv*.2+.6)).rgb/vec3(.682,.43,.212);
-        float strand=mix(.5,clamp(dot(pull,vec3(.33))*.65+dot(fine,vec3(.33))*.35-.5,0.,1.),skinned);
-        float ear=open*exp(-(cv-1.18)*(cv-1.18)/.045)*(.45+1.1*n(vec3(along*5.,3.,7.)));
-        textureH+=-.014*(1.-open)*(1.-smoothstep(0.,1.05,q))+.014*ear;
+        // Where the photo of a real opened cut shows: from just past the
+        // ear on one bank to the foot of the slope on the other.
+        float torn=open*smoothstep(-1.22,-1.,cv)*(1.-smoothstep(1.1,1.28,cv));
+        textureH+=-.014*(1.-open)*(1.-smoothstep(0.,1.05,q));
         vec3 normal=normalize(N);
         vec3 u=dFdx(P),v=dFdy(P);
         vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
@@ -155,7 +156,6 @@ export function buildLoaf() {
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.
         toast+=bake*coat.y*glazeDeepen;
-        toast+=bake*.55*ear;
         vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
         base=mix(base,dark,smoothstep(.75,1.24,toast));
         // Darker crust detail deepens the colour. Lighter detail is flour
@@ -177,21 +177,11 @@ export function buildLoaf() {
         base=mix(base,glazeTint,coat.y*.55*(1.-bake));
         // A raw cut is a thin moist slit.
         base*=1.-.42*(1.-smoothstep(0.,.95,q))*raw01;
-        // Opened in the oven, its walls sit in shade and the crumb is matte.
-        // The torn surface: pale where it stretched most, golden toward
-        // the banks, browner on the strand tops, matte, and in the shade of
-        // the ear on that side.
-        vec3 torn=mix(raw,vec3(1.1,.9,.6),.5);
-        float bankward=smoothstep(.05,1.,abs(cv));
-        vec3 crumb=mix(torn,crust*1.05,.1+.7*bankward*bankward);
-        crumb*=.62+.8*strand;
-        crumb=mix(crumb,dark,.5*smoothstep(.42,.2,strand));
-        // The floor of the cut dips: shaded under the ear, catching light
-        // on the slope that faces it.
-        crumb*=1.-.5*smoothstep(.35,1.,cv)+.1*smoothstep(-.2,-.8,cv);
-        base=mix(base,crumb,inside*open);
-        // The ear's edge is the crispest, darkest bit of crust.
-        base=mix(base,dark*.95,min(1.,ear*1.6)*.85);
+        // Opened in the oven, the cut is a photo of a real one laid along
+        // it: dark ear, torn strands, slope back up to the crust. The photo
+        // is taken relative to its own average, so it takes the dough's colour.
+        vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.24,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.5)),vec3(1.22,1.32,1.6)),bloomed);
+        base=mix(base,mix(raw,vec3(1.02,.74,.4),.7)*tear,torn);
         // Powder: dark ones lie in specks and bake a shade darker, flour and
         // sugar lie in a soft even coat and stay white. A cut that opened in
         // the oven shows fresh dough, so no powder is left inside it.
@@ -203,7 +193,7 @@ export function buildLoaf() {
         // crust photo is darkest.
         veil*=mix(1.,.68+.32*smoothstep(.72,1.02,relief),baked);
         float cover=dust*mix(.25+.72*speck,veil,pale);
-        cover*=1.-open*max(inside,min(1.,ear*2.2));
+        cover*=1.-torn;
         vec3 dustc=powder*mix(vec3(1.-.22*bake),mix(vec3(1.),vec3(1.,.965,.9),bake),pale);
         base=mix(base,dustc*(.95+.1*crumbs),cover);
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
@@ -211,7 +201,7 @@ export function buildLoaf() {
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
         c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
-        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*inside*open)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
+        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
