@@ -4,6 +4,7 @@
 
 export type Powder = 'flour' | 'cinnamon' | 'cocoa' | 'matcha' | 'sugar'
 export type Glaze = 'butter' | 'egg' | 'honey' | 'milk'
+export type Spread = 'jam' | 'chocolate' | 'sesame' | 'cheese'
 
 /** `colour` is the powder on raw dough, in the dough shader's colour space.
  *  Dark powders bake a shade darker; the shader works that out from it. */
@@ -34,6 +35,18 @@ export const glazes: Record<
   egg: { name: 'Egg wash', swatch: '#e9a83a', tint: [1.08, 0.7, 0.2], deepen: 0.34, gloss: 0.55 },
   honey: { name: 'Honey', swatch: '#d98a1f', tint: [1.02, 0.6, 0.16], deepen: 0.26, gloss: 0.42 },
   milk: { name: 'Milk', swatch: '#f4ead8', tint: [1.08, 0.98, 0.84], deepen: 0.1, gloss: 0.06 },
+}
+
+/** What can be spread on a slice of the bake. `colour` is the spread
+ *  itself, 0 to 1; how much it shines follows from how dark it is. */
+export const spreads: Record<
+  Spread,
+  { name: string; swatch: string; colour: [number, number, number] }
+> = {
+  jam: { name: 'Strawberry jam', swatch: '#c2223a', colour: [0.66, 0.07, 0.12] },
+  chocolate: { name: 'Chocolate spread', swatch: '#5b3220', colour: [0.34, 0.18, 0.1] },
+  sesame: { name: 'Black sesame paste', swatch: '#3d3a3a', colour: [0.22, 0.21, 0.21] },
+  cheese: { name: 'Cream cheese', swatch: '#fbf6ea', colour: [0.9, 0.87, 0.8] },
 }
 
 /** A loaf takes at most this many cuts. */
