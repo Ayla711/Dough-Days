@@ -42,6 +42,7 @@ import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, seat, well } from './plate'
+import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 
@@ -146,6 +147,40 @@ function resize() {
 }
 resize()
 window.addEventListener('resize', resize)
+// Bread bakes in a Dutch oven: first under its lid, then, once the lid is
+// lifted, in the open until it browns. `inPot` shades the pot's floor
+// round the dough.
+const dutch = pot(scene, camera, () => (dirty = true))
+const inPot = shadow(2, 2, 0, 0, 0.8, 0.6)
+inPot.visible = false
+let potted = false,
+  // How far the lid is off, 0 to 1; whether it has been let go of above
+  // the pot, and when; and a drag that is lifting it.
+  lidOff = 0,
+  lifted = false,
+  liftedAt = 0,
+  lifting: { id: number; from: number } | undefined
+function setLid(k: number) {
+  lidOff = Math.min(1, Math.max(0, k))
+  dutch.place(potR, lidOff)
+  // Under the lid the dough isn't seen.
+  loaf.visible = !potted || lidOff > 0
+  inPot.visible = potted && lidOff > 0
+  dirty = true
+}
+let potR = 2,
+  potFit = 1
+function liftLid() {
+  if (!potted || lifted || progress < 0.5) return
+  lifted = true
+  liftedAt = performance.now()
+  lifting = undefined
+  fx.steam(0.5, 0.574 - (potR * 0.4 * scale()) / innerHeight, (potR * scale()) / innerWidth)
+  toast('Risen and pale. Now it browns in the open oven.')
+  view()
+}
+// Screen pixels per unit of the scene.
+const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
 const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
@@ -214,6 +249,11 @@ function pointerTool(e: PointerEvent): Tool {
 }
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
+  if (potted && !lifted && progress >= 0.5) {
+    canvas.setPointerCapture(e.pointerId)
+    lifting = { id: e.pointerId, from: e.clientY + lidOff * 2.2 * scale() }
+    return
+  }
   if (timed(stage)) return
   canvas.setPointerCapture(e.pointerId)
   const x = e.clientX / innerWidth,
@@ -223,6 +263,8 @@ canvas.onpointerdown = (e) => {
   begin(e.pointerId, pointerTool(e), x, y)
 }
 canvas.onpointermove = (e) => {
+  if (lifting?.id === e.pointerId)
+    setLid(Math.min(0.5, (lifting.from - e.clientY) / (2.2 * scale())))
   if (drawing.has(e.pointerId))
     cutMove(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   if (clay.strokes.has(e.pointerId)) {
@@ -231,6 +273,12 @@ canvas.onpointermove = (e) => {
   }
 }
 canvas.onlostpointercapture = (e) => {
+  if (lifting?.id === e.pointerId) {
+    // Raised far enough, the lid comes off; otherwise it settles back.
+    lifting = undefined
+    if (lidOff > 0.12) liftLid()
+    else setLid(0)
+  }
   cutEnd(e.pointerId)
   clay.end(e.pointerId)
 }
@@ -623,12 +671,14 @@ function view() {
   button('save').hidden = stage !== 'photo'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
-  const waiting = timed(stage) && progress < 1
+  const lidOn = potted && !lifted
+  const waiting = timed(stage) && progress < (lidOn ? 0.5 : 1)
   button('next').disabled = waiting
+  canvas.classList.toggle('lid', lidOn && !waiting)
   const last = at === steps.length - 1
   button('next').innerHTML =
-    (last ? 'Bake again' : nextLabel[steps[at + 1]]) +
-    icon(last ? 'RotateCcw' : 'ArrowRight', 21)
+    (last ? 'Bake again' : lidOn ? 'Lift the lid' : nextLabel[steps[at + 1]]) +
+    icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 21)
   document.body.dataset.stage = stage
   guidance(stage, camState === 'on')
 }
@@ -662,7 +712,8 @@ function go(next: number) {
   el('toast').hidden = true
   bowl.visible = stage === 'rise'
   updateKitchen()
-  dough.material.uniforms.bake.value = stage === 'photo' ? 1 : 0
+  dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value =
+    stage === 'photo' ? 1 : 0
   dough.material.uniforms.fire.value = 0
   loaf.scale.setScalar(stage === 'photo' ? 1.14 : stage === 'score' ? 1.07 : 1)
   loaf.position.set(0, 0, 0)
@@ -670,11 +721,37 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
+  // Bread bakes in the Dutch oven; a muffin goes straight on the tray.
+  potted = stage === 'bake' && !muffin
+  lifted = false
+  lifting = undefined
+  dutch.group.visible = potted
+  if (potted) {
+    let high = 0
+    for (let i = 1; i < clay.rest.length; i += 3) high = Math.max(high, clay.rest[i])
+    const wide = seat(clay.rest).wide * 1.14,
+      size = potSize(wide, high * 1.14)
+    potR = size.r
+    potFit = size.fit
+    loaf.scale.setScalar(1.07 * potFit)
+    loaf.position.y = potFloor * potR
+    dough.material.uniforms.sunk.value = (potDeep * potR) / (1.14 * potFit)
+    // Darkest where the dough meets the floor, gone by the wall.
+    const r = potInside * potR * 1.08,
+      shade = inPot.material.uniforms
+    shade.core.value = Math.min(0.9, (wide * potFit) / r)
+    shade.power.value = 1.7
+    inPot.scale.set(r, r, 1)
+    inPot.position.set(0.05 * r, potFloor * potR + 0.004, 0.04 * r)
+    for (const s of shadows) s.visible = false
+  }
+  else dough.material.uniforms.sunk.value = 0
+  setLid(0)
   dish.visible = stage === 'photo'
   for (const s of served) s.visible = dish.visible
   dough.material.uniforms.under.value = -9
   // The plate's picture has its own shadow on the table.
-  for (const s of shadows) s.visible = stage !== 'photo'
+  for (const s of shadows) s.visible = stage !== 'photo' && !potted
   if (stage === 'photo') {
     // The bake is seated in the plate's well, so its rounded underside
     // doesn't read as a gap; what would be below the plate is not drawn.
@@ -757,7 +834,7 @@ button('Dust').onclick = () => setMode('dust')
 button('Glaze').onclick = () => setMode('glaze')
 button('Score').onclick = () => setMode('cut')
 button('next').onclick = () =>
-  at === steps.length - 1 ? startOver() : go(at + 1)
+  potted && !lifted ? liftLid() : at === steps.length - 1 ? startOver() : go(at + 1)
 button('back').onclick = () => {
   if (canGoBack(steps, at)) go(at - 1)
 }
@@ -841,7 +918,10 @@ button('shelf').onclick = shelf({
   open(is) {
     waiting = is
     if (is) openedAt = performance.now()
-    else started += performance.now() - openedAt
+    else {
+      started += performance.now() - openedAt
+      liftedAt += performance.now() - openedAt
+    }
   },
 })
 button('save').onclick = () => {
@@ -859,11 +939,16 @@ function update(t: number, dt: number) {
   if (stage === 'rise' && progress === 1) rise(1)
   if (timed(stage) && progress < 1 && !waiting) {
     dirty = true
-    progress = Math.min(
-      1,
-      Math.max(0, (t - started) / (stage === 'rise' ? 6500 : 8500)),
-    )
-    const p = progress * progress * (3 - 2 * progress)
+    const ease = (k: number) => k * k * (3 - 2 * k),
+      part = (from: number, ms: number) => Math.min(1, Math.max(0, (t - from) / ms))
+    // In the pot the bake has two halves, with the lid lifted between.
+    const covered = potted ? part(started, 8000) : 0,
+      open = potted && lifted ? part(liftedAt + 700, 8000) : 0
+    progress = potted
+      ? 0.5 * covered + 0.5 * open
+      : part(started, stage === 'rise' ? 6500 : 8500)
+    const p = ease(progress)
+    if (potted && lifted && lidOff < 1) setLid(Math.max(lidOff, part(liftedAt, 1100)))
     if (stage === 'rise') {
       const lift = Math.min(1, Math.max(0, (p - 0.5) * 2))
       fabric.visible = lift < 1
@@ -872,9 +957,18 @@ function update(t: number, dt: number) {
       fabric.scale.y = 1 + 0.3 * p
       rise(p)
       if (fabric.visible) cover()
+    } else if (potted) {
+      // Under the lid the dough springs up and its cuts open, but it
+      // stays pale; it only browns once the lid is off.
+      const up = ease(covered)
+      loaf.scale.setScalar((1.07 + 0.07 * up) * potFit)
+      dough.material.uniforms.sprung.value = up
+      dough.material.uniforms.bake.value = 0.17 * up + 0.83 * ease(open)
+      dough.material.uniforms.fire.value =
+        0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
     } else {
       loaf.scale.setScalar(1.07 + 0.07 * p)
-      dough.material.uniforms.bake.value = p
+      dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value = p
       dough.material.uniforms.fire.value =
         0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
     }
@@ -882,11 +976,22 @@ function update(t: number, dt: number) {
       progress < 1
         ? stage === 'rise'
           ? 'Letting it rise…'
-          : 'Baking…'
+          : !potted
+            ? 'Baking…'
+            : lifted
+              ? 'Lid off · 15 min'
+              : covered < 1
+                ? 'Lid on · 25 min'
+                : 'Lift the lid!'
         : stage === 'rise'
           ? 'Ready to dust and score!'
           : 'Golden and ready!'
     el('progress').querySelector('i')!.style.width = progress * 100 + '%'
+    if (potted && covered === 1 && !lifted && button('next').disabled) {
+      view()
+      toast('Drag the lid up, or press Lift the lid.')
+      fx.ding()
+    }
     if (progress === 1) {
       view()
       if (stage === 'bake') fx.ding()

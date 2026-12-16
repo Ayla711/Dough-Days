@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   Camera,
@@ -30,6 +31,7 @@ import {
 } from 'lucide'
 export const glyph = {
   ArrowRight,
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   Camera,
