@@ -54,6 +54,8 @@ export const built: ReadonlySet<Step> = new Set<Step>([
   'fill',
   'fold',
   'rise',
+  'shape',
+  'proof',
   'score',
   'bake',
   'photo',
@@ -100,6 +102,8 @@ export type Recipe = {
   toppings: Topping[]
   /** What was sprinkled and spread on the sheet before it was folded. */
   fillings?: Filler[]
+  /** Which loaf the full bake's dough was shaped into. */
+  loaf?: 'round' | 'oval'
   /** How many cuts were scored. Bakes saved before scoring existed have none. */
   cuts?: number
   quick: boolean

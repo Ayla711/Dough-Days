@@ -8,6 +8,8 @@ const drawing = {
   fill: 'Fill',
   fold: 'Fold',
   rise: 'Rise',
+  shape: 'Shape',
+  proof: 'Proof',
   score: 'Dust',
   bake: 'Bake',
   photo: 'Finish',
@@ -16,7 +18,7 @@ export const el = (id: string) => document.getElementById(id)!
 export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
   `<button id="${id}" class="round paper" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
-function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread')[]) {
+function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval')[]) {
   return names.map((n) => `<button id="${n}">${art(n)}${n}</button>`).join('')
 }
 function flavourPicker() {
@@ -35,6 +37,7 @@ export function mount() {
     <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
     <div id="fillTools" class="paper switch" hidden>${choices('Sprinkle', 'Spread')}</div>
+    <div id="shapeTools" class="paper switch" hidden>${choices('Round', 'Oval')}</div>
     <div id="kinds" class="paper swatches" role="group" aria-label="What to put on" hidden></div>
     <div class="tools"><button id="shelf" class="round paper" title="My Bakery">${icon('Store', 21)}<span>My Bakery</span></button>${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
   </header>
@@ -166,6 +169,13 @@ export function guidance(stage: Step, live: boolean) {
           ['Drag', 'Hold on the dough', 'Press it down'],
           ['Drag', 'Drag toward you', 'Roll it up'],
         ]
+  if (stage === 'shape')
+    moves = live
+      ? [
+          ['🤏', 'Pinch, move toward you', 'Draw it tight'],
+          ['✊', 'Fist, move toward you', 'Draw it tight'],
+        ]
+      : [['Drag', 'Drag toward you', 'Draw it tight']]
   if (stage === 'score')
     moves = live
       ? [

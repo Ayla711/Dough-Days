@@ -105,7 +105,10 @@ export function stretching(
     seen = survey(xyz, index),
     stale = true,
     looked = 0,
-    rebake = true
+    rebake = true,
+    plain = false,
+    turned = 0,
+    grown = 1
   const ray = new T.Raycaster(),
     level = new T.Plane(new T.Vector3(0, 1, 0)),
     v = new T.Vector3()
@@ -267,17 +270,25 @@ export function stretching(
   /** Once a frame while this step is on. `moved` says the shown dough
    *  changed shape. A palm held still keeps sinking in. */
   function frame(dt: number, moved: boolean) {
-    if (!on) return
-    for (const h of holds.values())
-      if (h.move === 'press' && press(xyz, h.x, h.z, dt * 0.45, lip) > 0) changed()
-    if (stale && (!holds.size || performance.now() - looked > 120)) look()
-    // Until it is flat the dough's surface is still taking shape; from then
-    // on its flour and marbling belong to the sheet and stretch with it.
-    if (seen.tall >= slab + 0.1 && (moved || rebake)) {
-      dough.home.array.set(dough.pos.array)
-      dough.home.needsUpdate = true
+    if (!on && !plain) return
+    if (on) {
+      for (const h of holds.values())
+        if (h.move === 'press' && press(xyz, h.x, h.z, dt * 0.45, lip) > 0) changed()
+      if (stale && (!holds.size || performance.now() - looked > 120)) look()
+      // Until it is flat the dough's surface is still taking shape; from
+      // then on its flour and marbling belong to the sheet and stretch
+      // with it.
+      if (seen.tall >= slab + 0.1 && (moved || rebake)) {
+        dough.home.array.set(dough.pos.array)
+        dough.home.needsUpdate = true
+      }
     }
+    // A loaf's shadow turns and grows with it.
+    const { rotation, scale } = dough.loaf
+    if (plain && (rotation.y !== turned || scale.x !== grown)) rebake = true
     if (moved || rebake) {
+      turned = rotation.y
+      grown = scale.x
       shade.bake()
       rebake = false
     }
@@ -290,6 +301,7 @@ export function stretching(
   function show(is: boolean, fresh = false, working = true) {
     holds.clear()
     on = is
+    plain = false
     if (is && fresh) {
       dough.home.array.set(xyz)
       dough.home.needsUpdate = true
@@ -308,9 +320,12 @@ export function stretching(
       blobs.forEach((b, i) => (b.material.uniforms.strength.value = full[i]))
     }
   }
-  /** For dough that is neither the ball nor the flat sheet, as when it is
-   *  folded and rolled: its shadow is the one worked out from its shape. */
+  /** For dough that is neither the kneaded ball nor the flat sheet, as
+   *  when it is folded, rolled or shaped into a loaf: its shadow is the one
+   *  worked out from its shape. Call after `show`, which ends it. */
   function own() {
+    plain = true
+    shade.patch.visible = true
     shade.strength = 1
     blobs.forEach((b) => (b.material.uniforms.strength.value = 0))
     rebake = true
