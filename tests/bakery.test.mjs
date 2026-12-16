@@ -17,7 +17,7 @@ test('recipe card lists dough, shape, dusting, scoring and bake', () => {
     ['Shape', 'Muffin'],
     ['Dusting', 'Flour, Egg wash'],
     ['Scoring', '3 cuts'],
-    ['Bake', 'Dutch oven'],
+    ['Bake', 'Full bake'],
   ])
 })
 

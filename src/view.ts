@@ -33,7 +33,8 @@ export function mount() {
   el('ui').innerHTML = `
   <header>
     <div class="brand paper"><img src="./icon.svg" alt="">Dough Days</div>
-    <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div>
+    <div id="bakes"><div id="mode" class="paper switch" role="group" aria-label="Which bake"><button id="Full" title="Every step: stretch, fill, fold, shape and proof a loaf">Full bake</button><button id="Quick" title="The short bake: knead, rise, dust and score, bake">Quick bake</button></div>
+    <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div></div>
     <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
     <div id="fillTools" class="paper switch" hidden>${choices('Sprinkle', 'Spread')}</div>
@@ -66,6 +67,8 @@ export function mount() {
 // The step bar shows every step of the chosen flow; steps are not buttons,
 // since Back only moves one step at a time.
 export function drawSteps(steps: readonly Step[]) {
+  // the full bake's ten steps need a tighter bar on a narrow screen
+  el('steps').classList.toggle('many', steps.length > 6)
   el('steps').innerHTML = steps
     .map(
       (s, i) =>
