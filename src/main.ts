@@ -323,9 +323,18 @@ const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
 const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
-// The 2.0 steps that come before the first rise are still being built: add
-// ?full to the address to play the ones that exist so far.
-const full = new URLSearchParams(location.search).has('full')
+// The full bake (stretch, fill, fold, shape and proof a loaf) is what the
+// game plays; Quick bake is the short one, picked at the Knead step and
+// remembered. ?quick or ?full in the address starts in that one.
+const asked = new URLSearchParams(location.search)
+const remembered = () => {
+  try {
+    return localStorage.getItem('dough-days-bake')
+  } catch {
+    return null
+  }
+}
+let full = asked.has('full') || (!asked.has('quick') && remembered() !== 'quick')
 // Stretch: the dough pressed flat and pulled out into a sheet.
 const sheet = stretching(dough, clay, camera, scene, renderer, shadows, report)
 let sheetDone = false
@@ -806,7 +815,7 @@ function endStroke() {
 }
 function reset(m = false) {
   muffin = m
-  recipe = { ...newRecipe(m ? 'muffin' : 'bread'), flavour: recipe.flavour }
+  recipe = { ...newRecipe(m ? 'muffin' : 'bread'), flavour: recipe.flavour, quick: !full }
   shape(m)
   finish = { powders: [], glaze: null, cuts: [] }
   drawing.clear()
@@ -1576,6 +1585,9 @@ function view() {
     (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it')
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
+  el('mode').hidden = stage !== 'knead'
+  button('Full').setAttribute('aria-pressed', String(full))
+  button('Quick').setAttribute('aria-pressed', String(!full))
   for (const name of ['Bread', 'Muffin'])
     button(name).setAttribute(
       'aria-pressed',
@@ -1812,6 +1824,42 @@ function confirmReset(m = muffin) {
     'Keep baking',
   )
 }
+/** Makes the full bake or Quick bake the one being played. */
+function useBake(quick: boolean) {
+  full = !quick
+  try {
+    localStorage.setItem('dough-days-bake', quick ? 'quick' : 'full')
+  } catch {
+    // Private windows may refuse; the choice then lasts for this visit.
+  }
+  steps = flow(!full)
+  drawSteps(steps)
+  recipe.quick = !full
+}
+/** Changes between the full bake and Quick bake. Only at the Knead step,
+ *  where nothing made so far depends on which it is: the dough on the
+ *  counter stays, unless it is a muffin, which only Quick bake makes. */
+function setBake(quick: boolean) {
+  if (stage !== 'knead' || quick === !full) return
+  const change = () => {
+    useBake(quick)
+    if (full && muffin) startOver(false)
+    else {
+      view()
+      dirty = true
+    }
+  }
+  if (full || !muffin || !touched) return change()
+  modal(
+    'Start fresh?',
+    '<p>The full bake makes a loaf. This will replace the muffin on your counter.</p>',
+    'Start over',
+    change,
+    'Keep baking',
+  )
+}
+button('Full').onclick = () => setBake(false)
+button('Quick').onclick = () => setBake(true)
 button('Bread').onclick = () => {
   if (muffin) confirmReset(false)
 }
@@ -1908,6 +1956,8 @@ let openedAt = 0,
 button('shelf').onclick = shelf({
   again(r) {
     selectDough(r.flavour)
+    // A muffin is a Quick bake.
+    if (r.shape === 'muffin' && full) useBake(true)
     startOver(r.shape === 'muffin')
   },
   // Rise and bake wait while the window is open.
