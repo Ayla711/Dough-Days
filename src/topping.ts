@@ -49,6 +49,17 @@ export const spreads: Record<
   cheese: { name: 'Cream cheese', swatch: '#fbf6ea', colour: [0.9, 0.87, 0.8] },
 }
 
+export type Fruit = 'strawberry' | 'blueberry' | 'kiwi'
+
+/** Fruit to lay on the cut bread, a piece at a time. `size` is how wide a
+ *  piece is, in dough units (the loaf is about 3 wide); `pieces` how many
+ *  different ones its photo (public/fruit/) holds, side by side. */
+export const fruits: Record<Fruit, { name: string; swatch: string; size: number; pieces: number }> = {
+  strawberry: { name: 'Strawberry slices', swatch: '#ee4b3a', size: 0.4, pieces: 8 },
+  blueberry: { name: 'Blueberries', swatch: '#46507e', size: 0.21, pieces: 8 },
+  kiwi: { name: 'Kiwi slices', swatch: '#9bc53d', size: 0.5, pieces: 6 },
+}
+
 /** A loaf takes at most this many cuts. */
 export const maxCuts = 5
 /** A stroke shorter than this, in dough units (the loaf is about 3 wide), is

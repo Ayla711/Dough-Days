@@ -3,9 +3,10 @@ import * as T from 'three'
 // What is spread on one cut face: a canvas the shape of the face, painted
 // into as the knife drags over it. The paint is a photo of the real
 // spread (public/spreads/), so the jam has its seeds and gleam and the
-// cream cheese its knife marks; the loaf's shader lights its edges.
+// cream cheese its knife marks; the loaf's shader lights its edges. Fruit
+// is laid on the same canvas, a cut-out photo of one piece at a time.
 
-const paper = [1024, 512]
+const paper = [2048, 1024]
 /** How much of the face's width one photo of a spread covers. */
 const cover = 0.62
 
@@ -73,5 +74,29 @@ export function daub(wide: number, high: number) {
     ctx.globalAlpha = 1
     texture.needsUpdate = true
   }
-  return { texture, paint, wide, high, dispose: () => texture.dispose() }
+  /**
+   * Lays one piece of fruit at the point of the face `u` along and `v` up,
+   * `size` wide and turned by `turn`: cell `cell` of `photo`, a row of
+   * square cut-outs. It throws a small soft shadow on what it lies on.
+   * False if the photo has not loaded yet.
+   */
+  function stamp(u: number, v: number, size: number, photo: HTMLImageElement, cell: number, turn: number) {
+    if (!photo.complete || !photo.naturalWidth) return false
+    const side = photo.naturalHeight,
+      sx = paper[0] / wide,
+      sy = paper[1] / high
+    ctx.save()
+    ctx.translate(u * paper[0], (1 - v) * paper[1])
+    ctx.scale(sx, sy)
+    ctx.rotate(turn)
+    ctx.shadowColor = 'rgba(46,18,6,.55)'
+    ctx.shadowBlur = size * sx * 0.08
+    ctx.shadowOffsetX = size * sx * 0.03
+    ctx.shadowOffsetY = size * sy * 0.045
+    ctx.drawImage(photo, cell * side, 0, side, side, -size / 2, -size / 2, size, size)
+    ctx.restore()
+    texture.needsUpdate = true
+    return true
+  }
+  return { texture, paint, stamp, wide, high, dispose: () => texture.dispose() }
 }

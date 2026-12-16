@@ -38,9 +38,11 @@ import {
   pathLength,
   cutVerdict,
   spreads as toppings,
+  fruits,
   type Powder,
   type Glaze,
   type Spread as Topping,
+  type Fruit,
 } from './topping.ts'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
@@ -496,14 +498,14 @@ parts.forEach((mesh, i) => {
 })
 // What is in hand to spread on a cut face, photos of the real spreads to
 // paint with, and the drags spreading right now.
-let topping: Topping = 'jam'
+let topping: Topping | Fruit = 'jam'
 const photos = Object.fromEntries(
-  Object.keys(toppings).map((k) => {
+  [...Object.keys(toppings), ...Object.keys(fruits)].map((k) => {
     const photo = new Image()
-    photo.src = './spreads/' + k + '.webp'
+    photo.src = (k in fruits ? './fruit/' : './spreads/') + k + '.webp'
     return [k, photo]
   }),
-) as Record<Topping, HTMLImageElement>
+) as Record<Topping | Fruit, HTMLImageElement>
 const spreading = new Map<number, { on: Daub; u: number; v: number }>()
 /** The cut face under a point of the screen, and where on it. */
 function onFace(x: number, y: number) {
@@ -540,6 +542,20 @@ function spreadAt(id: number, x: number, y: number) {
   if (!at) return spreading.delete(id)
   const on = (at.piece.sheets[at.k] ??= daub(at.face.step * (bins - 1), at.face.high - low()))
   const size = loaf.scale.x
+  if (topping in fruits) {
+    // Fruit goes on a piece at a time: one where the pointer comes down,
+    // and along a drag another whenever there is room for it.
+    const fruit = fruits[topping as Fruit]
+    if (from?.on === on && Math.hypot((at.u - from.u) * on.wide, (at.v - from.v) * on.high) < fruit.size * 0.9)
+      return
+    const cell = Math.floor(Math.random() * fruit.pieces)
+    if (on.stamp(at.u, at.v, fruit.size, photos[topping], cell, (Math.random() - 0.5) * 2.4))
+      spreading.set(id, { on, u: at.u, v: at.v })
+    else if (!from) spreading.set(id, { on, u: -9, v: -9 })
+    dirty = true
+    return
+  }
+  const paste = topping as Topping
   // Fill in between this point and the last, so a quick drag leaves no gaps.
   const steps =
     from?.on === on
@@ -551,8 +567,8 @@ function spreadAt(id: number, x: number, y: number) {
       from && steps > 1 ? from.u + (at.u - from.u) * k : at.u,
       from && steps > 1 ? from.v + (at.v - from.v) * k : at.v,
       0.21 / size,
-      photos[topping],
-      toppings[topping].colour,
+      photos[paste],
+      toppings[paste].colour,
     )
   }
   spreading.set(id, { on, u: at.u, v: at.v })
@@ -1830,8 +1846,8 @@ function view() {
   el('fillTools').hidden = stage !== 'fill'
   el('kinds').hidden = stage !== 'score' && stage !== 'fill' && !topped
   if (topped)
-    drawKinds(toppings, topping, 0, 0, (k) => {
-      topping = k as Topping
+    drawKinds({ ...toppings, ...fruits }, topping, 0, 0, (k) => {
+      topping = k as Topping | Fruit
       view()
     })
   button('slices').hidden = stage !== 'photo' || !halved || laid
