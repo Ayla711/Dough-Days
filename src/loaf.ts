@@ -213,12 +213,18 @@ export function buildLoaf() {
         float seated=step(-1.,under),capped=clamp(overhang*3.6,0.,1.);
         lit+=seated*.09*(1.-smoothstep(-.18,.78,key));
         float ao=smoothstep(-.045,mix(.58,mix(.34,.58,capped),seated),P.y-max(under,0.));
-        float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
+        // The crown, nearest the heat, toasts deepest; the colour pales
+        // gently down the sides.
+        float crown=smoothstep(.05,.95,normalize(N).y);
+        float toast=bake*(.69+.29*(pattern-.5)+.33*crown+.07*grain);
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.
         toast+=bake*coat.y*glazeDeepen;
         vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
         base=mix(base,dark,smoothstep(.75,1.24,toast));
+        // A green crust deepens without turning warm, or it would go olive.
+        vec3 deep=mix(vec3(.88,.8,.72),vec3(.87,.87,.8),clamp((crust.g-crust.r*.7)*4.,0.,1.));
+        base*=mix(vec3(1.),mix(vec3(1.07,1.08,1.1),deep,crown),smoothstep(.3,1.,bake));
         // Darker crust detail deepens the colour. Lighter detail is flour
         // and blister tops: on greenish doughs those would turn minty, so
         // there they lean to a warm cream instead of a brighter green.
