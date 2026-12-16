@@ -175,7 +175,7 @@ function showFinish() {
     // widest; one out toward the edge opens only a little.
     if (all[c]) {
       const mid = all[c][cutPoints >> 1]
-      u.cutBig.value[c] = 0.35 + 1.25 * Math.exp(-((mid[0] - crown[0]) ** 2 + (mid[2] - crown[1]) ** 2) / 1.0)
+      u.cutBig.value[c] = 0.42 + 0.95 * Math.exp(-((mid[0] - crown[0]) ** 2 + (mid[2] - crown[1]) ** 2) / 0.7)
     }
     all[c]?.forEach((p, i) =>
       u.cuts.value[c * cutPoints + i].set(p[0], p[1], p[2], i / (cutPoints - 1)),

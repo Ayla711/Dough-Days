@@ -33,28 +33,20 @@ const field = `
         for(int c=0;c<${maxCuts};c++){
           float len=cutOn[c];
           if(len<=0.)continue;
-          // Nearest stretch of this cut decides the distance; how far along
-          // it we are is blended over neighbouring stretches, so the crumb
-          // picture doesn't jump where a wide cut bends.
-          float best=9.,bs=1.,bt=0.,sum=0.,ssum=0.;
           for(int i=0;i<${cutPoints - 1};i++){
             vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
             vec3 pa=p-a.xyz,ba=b.xyz-a.xyz;
             float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
             float t=mix(a.w,b.w,h);
             vec3 d=pa-ba*h;
-            float dd=dot(d,d);
-            float e=1./(dd*dd+2e-5);
-            sum+=e;ssum+=e*t;
-            if(dd<best){best=dd;bs=dot(cross(ba,up),d)<0.?1.:-1.;}
+            float sd=dot(cross(ba,up),d)<0.?1.:-1.;
+            float u=t*len+float(c)*3.7;
+            float wob=1.+wide*(.3*(n(vec3(u*4.,2.,1.))-.5)+.14*(n(vec3(u*13.,2.,4.))-.5));
+            float tp=pow(sin(3.1416*t),.75);
+            float w=mix(.026,.25*cutBig[c],wide)*(.2+.8*tp)*wob;
+            float qq=length(d)/w;
+            if(qq<q){q=qq;side=sd;along=u;taper=tp;big=cutBig[c];}
           }
-          float t=ssum/sum;
-          float u=t*len+float(c)*3.7;
-          float wob=1.+wide*(.3+.25*cutBig[c])*((n(vec3(u*4.,2.,1.))-.5)+.45*(n(vec3(u*13.,2.,4.))-.5));
-          float tp=pow(max(0.,sin(3.1416*t)),.75);
-          float w=mix(.026,.27*cutBig[c],wide)*(.2+.8*tp)*wob;
-          float qq=sqrt(best)/w;
-          if(qq<q){q=qq;side=bs;along=u;taper=tp;big=cutBig[c];}
         }
         return q;
       }
@@ -64,8 +56,8 @@ const field = `
       float spring(float q,float cv,float taper){
         float open=smoothstep(.1,.95,bake);
         float o=max(q-1.,0.);
-        float banks=.1*exp(-o*o/1.1)+.045*smoothstep(0.,.6,cv)*exp(-o*o/.2);
-        float crumb=mix(.07,.03,cv*.5+.5)+.03*(1.-cv*cv);
+        float banks=.075*exp(-o*o/1.1)+.04*smoothstep(0.,.6,cv)*exp(-o*o/.2);
+        float crumb=mix(.075,.06,cv*.5+.5)+.07*(1.-cv*cv);
         return open*taper*mix(crumb,banks,smoothstep(.9,1.,q));
       }`
 export function buildLoaf() {
@@ -214,12 +206,11 @@ export function buildLoaf() {
         // it: dark ear, torn strands, slope back up to the crust. The photo
         // is taken relative to its own average, so it takes the dough's colour.
         vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.55/big,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.4)),vec3(1.14,1.2,1.35)),bloomed);
-        vec3 fresh=mix(raw,vec3(1.02,.74,.4),.7)*tear;
-        base=mix(base,fresh,torn);
+        base=mix(base,mix(raw,vec3(1.02,.74,.4),.7)*tear,torn);
         // The lifted ear: a crisp dark edge, the cut in its shade just
         // beneath, and light on the crown of the crumb.
         float lee=smoothstep(.45,.97,cv)*(1.-smoothstep(1.02,1.12,cv));
-        base*=1.-open*(min(.8,.45+.2*big)*lee-.1*exp(-(cv+.15)*(cv+.15)/.2)*step(q,1.));
+        base*=1.-open*(.5*lee-.1*exp(-(cv+.15)*(cv+.15)/.2)*step(q,1.));
         base=mix(base,dark*.75,.85*open*exp(-(cv-1.1)*(cv-1.1)/.008));
         // Powder: dark ones lie in specks and bake a shade darker, flour and
         // sugar lie in a soft even coat and stay white. A cut that opened in
@@ -239,7 +230,7 @@ export function buildLoaf() {
         c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
         c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
-        c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key)*(1.-.9*torn);
+        c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
