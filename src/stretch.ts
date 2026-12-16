@@ -283,16 +283,19 @@ export function stretching(
     }
   }
   /** Turns the step on or off: the outline, the sheet's own shadow and its
-   *  thin places only show while the dough is being stretched. `fresh` when
-   *  the step is being entered, rather than a stroke undone. */
-  function show(is: boolean, fresh = false) {
+   *  thin places only show while the dough is a sheet. `fresh` when the
+   *  step is being entered, rather than a stroke undone. `working` is false
+   *  in a later step that shows the sheet as it was left, without the
+   *  outline to aim for. */
+  function show(is: boolean, fresh = false, working = true) {
     holds.clear()
     on = is
     if (is && fresh) {
       dough.home.array.set(xyz)
       dough.home.needsUpdate = true
     }
-    guide.visible = shade.patch.visible = is
+    shade.patch.visible = is
+    guide.visible = is && working
     material.uniforms.wear.value.set(is ? torn : 0, is ? sheer : 0)
     if (is) {
       // The rim is thin by nature, so it is never taken for a thin spot.

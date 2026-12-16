@@ -1509,3 +1509,7 @@ body[data-stage='bake'] #progress {
 #cut[aria-pressed='true'] {
   background: var(--gold-soft, #f6dfb4);
 }
+/* A kind that can't be used just now, e.g. a third sprinkle. */
+.swatches button.off {
+  opacity: 0.35;
+}
