@@ -159,11 +159,24 @@ let finish: Finish = { powders: [], glaze: null, cuts: [] }
 const drawing = new Map<number, P3[]>()
 /** Sends the cuts, finished and in progress, and the glaze to the dough. */
 function showFinish() {
+  // The crown: the middle of the dough as it lies, whatever its shape.
+  const xyz = clay.rest,
+    crown = [0, 0]
+  for (let i = 0; i < xyz.length; i += 3) {
+    crown[0] += (xyz[i] * 3) / xyz.length
+    crown[1] += (xyz[i + 2] * 3) / xyz.length
+  }
   const u = dough.material.uniforms
   const all = [...finish.cuts, ...[...drawing.values()].map((p) => resample(p))].slice(0, maxCuts)
   for (let c = 0; c < maxCuts; c++) {
     // Its length, so the shader can measure along it; 0 for no cut.
     u.cutOn.value[c] = c < all.length ? Math.max(0.01, pathLength(all[c])) : 0
+    // A cut near the crown of the loaf, where the dough rises most, bursts
+    // widest; one out toward the edge opens only a little.
+    if (all[c]) {
+      const mid = all[c][cutPoints >> 1]
+      u.cutBig.value[c] = 0.42 + 0.95 * Math.exp(-((mid[0] - crown[0]) ** 2 + (mid[2] - crown[1]) ** 2) / 0.7)
+    }
     all[c]?.forEach((p, i) =>
       u.cuts.value[c * cutPoints + i].set(p[0], p[1], p[2], i / (cutPoints - 1)),
     )

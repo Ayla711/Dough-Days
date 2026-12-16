@@ -10,6 +10,7 @@ const field = `
       uniform float bake;
       uniform vec4 cuts[${maxCuts * cutPoints}];
       uniform float cutOn[${maxCuts}];
+      uniform float cutBig[${maxCuts}];
       float hash(vec3 p){
         p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
       }
@@ -24,9 +25,10 @@ const field = `
       // widest in the middle and tapers to its ends, bursts wide open as the
       // loaf bakes, and its edges wander a little. side says which bank of
       // the cut the point is on, along how far down the cut it is in dough
-      // units, and taper how wide the cut is there, 0 to 1.
-      float score(vec3 p,vec3 up,out float side,out float along,out float taper){
-        float q=9.;side=1.;along=0.;taper=0.;
+      // units, taper how wide the cut is there, 0 to 1, and big how
+      // strongly this cut springs open.
+      float score(vec3 p,vec3 up,out float side,out float along,out float taper,out float big){
+        float q=9.;side=1.;along=0.;taper=0.;big=1.;
         float wide=smoothstep(.1,.95,bake);
         for(int c=0;c<${maxCuts};c++){
           float len=cutOn[c];
@@ -41,9 +43,9 @@ const field = `
             float u=t*len+float(c)*3.7;
             float wob=1.+wide*(.3*(n(vec3(u*4.,2.,1.))-.5)+.14*(n(vec3(u*13.,2.,4.))-.5));
             float tp=pow(sin(3.1416*t),.75);
-            float w=mix(.026,.25,wide)*(.2+.8*tp)*wob;
+            float w=mix(.026,.25*cutBig[c],wide)*(.2+.8*tp)*wob;
             float qq=length(d)/w;
-            if(qq<q){q=qq;side=sd;along=u;taper=tp;}
+            if(qq<q){q=qq;side=sd;along=u;taper=tp;big=cutBig[c];}
           }
         }
         return q;
@@ -95,6 +97,8 @@ export function buildLoaf() {
       // how far along the cut the point is in w. cutOn holds each cut's length, 0 for none.
       cuts: { value: Array.from({ length: maxCuts * cutPoints }, () => new T.Vector4()) },
       cutOn: { value: new Array<number>(maxCuts).fill(0) },
+      // How strongly each cut springs open: most on the crown of the loaf.
+      cutBig: { value: new Array<number>(maxCuts).fill(1) },
     },
     vertexShader: `
     attribute vec2 seasoning;
@@ -111,9 +115,9 @@ export function buildLoaf() {
       powder=tone;
       // The dough really swells round an opened cut; the colours are still
       // worked out from where each point was (P).
-      float side,along,taper;
-      float q=score(position,normalize(normal),side,along,taper);
-      vec3 lifted=position+normalize(normal)*spring(q,side*min(q,3.),taper);
+      float side,along,taper,big;
+      float q=score(position,normalize(normal),side,along,taper,big);
+      vec3 lifted=position+normalize(normal)*spring(q,side*min(q,3.),taper)*big;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(lifted,1.);
     }`,
     fragmentShader: `
@@ -155,8 +159,8 @@ export function buildLoaf() {
         // bank lifts into a crisp ear that overhangs the cut, the other
         // slopes down gently, and the dough between stretches into fine
         // strands running from bank to bank.
-        float bank,along,taper;
-        float q=score(P,normalize(O),bank,along,taper);
+        float bank,along,taper,big;
+        float q=score(P,normalize(O),bank,along,taper,big);
         float cv=bank*min(q,3.);
         float open=smoothstep(.1,.95,bake);
         // Where the photo of a real opened cut shows: from just past the
@@ -201,7 +205,7 @@ export function buildLoaf() {
         // Opened in the oven, the cut is a photo of a real one laid along
         // it: dark ear, torn strands, slope back up to the crust. The photo
         // is taken relative to its own average, so it takes the dough's colour.
-        vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.55,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.4)),vec3(1.14,1.2,1.35)),bloomed);
+        vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.55/big,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.4)),vec3(1.14,1.2,1.35)),bloomed);
         base=mix(base,mix(raw,vec3(1.02,.74,.4),.7)*tear,torn);
         // The lifted ear: a crisp dark edge, the cut in its shade just
         // beneath, and light on the crown of the crumb.
