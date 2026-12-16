@@ -104,6 +104,12 @@ export function buildLoaf() {
       // A photo of a real opened cut, ear at the top; main.ts loads it.
       bloom: { value: null as T.Texture | null },
       bloomed: { value: 0 },
+      // Nothing of the dough shows below this height (in its own space):
+      // on the plate, the bake's rounded underside is hidden in the well.
+      under: { value: -9 },
+      // How far the seated bake overhangs its own foot, beyond what a
+      // plain loaf does: 0 to .5.
+      overhang: { value: 0 },
       // The glaze brushed on (one kind per loaf), from topping.ts
       glazeTint: { value: new T.Vector3(1.1, 0.76, 0.28) },
       glazeDeepen: { value: 0 },
@@ -143,6 +149,7 @@ export function buildLoaf() {
       uniform float skinned;
       uniform sampler2D bloom;
       uniform float bloomed;
+      uniform float under,overhang;
       varying vec3 N,P,O;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -155,6 +162,7 @@ export function buildLoaf() {
       uniform vec3 glazeTint;
       uniform float glazeDeepen,glazeGloss;
       void main(){
+        if(P.y<under)discard;
         float grain=n(P*115.);
         float crumbs=n(P*58.);
         float pores=n(P*24.);
@@ -191,7 +199,13 @@ export function buildLoaf() {
         float hemi=normal.y*.5+.5;
         float side=dot(normal,normalize(vec3(-1.,.42,.38)));
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
-        float ao=smoothstep(-.045,.58,P.y);
+        // Darker toward whatever the dough stands on. On the counter that
+        // is deep; seated in its pale plate, which throws light back up, the
+        // shade is slight and the side away from the window is lifted too.
+        // A cap that overhangs, like a muffin's, keeps its stem in deep shade.
+        float seated=step(-1.,under),capped=clamp(overhang*3.6,0.,1.);
+        lit+=seated*.09*(1.-smoothstep(-.18,.78,key));
+        float ao=smoothstep(-.045,mix(.58,mix(.34,.58,capped),seated),P.y-max(under,0.));
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.
@@ -249,7 +263,7 @@ export function buildLoaf() {
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
-        c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
+        c*=mix(mix(vec3(.48,.32,.20),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
         gl_FragColor=vec4(c,1.);
       }`,

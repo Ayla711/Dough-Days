@@ -41,7 +41,7 @@ import {
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
-import { plate, plateSize, well } from './plate'
+import { plate, plateSize, seat, well } from './plate'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 
@@ -87,7 +87,7 @@ new T.TextureLoader().load('./cut.webp', (bloom) => {
 })
 const { loaf, shape } = dough
 scene.add(loaf)
-function shadow(w: number, d: number, x: number, z: number, opacity: number) {
+function shadow(w: number, d: number, x: number, z: number, opacity: number, core = 0.43) {
   const plane = new T.Mesh(
     new T.PlaneGeometry(w, d),
     new T.ShaderMaterial({
@@ -95,7 +95,10 @@ function shadow(w: number, d: number, x: number, z: number, opacity: number) {
       depthWrite: false,
       vertexShader:
         'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,${opacity.toFixed(3)}*(1.-smoothstep(.43,1.,length(p))));}`,
+      // Full strength out to `core` of the radius, then fading to the
+      // edge; a `power` above 1 makes it drop off fast and trail away.
+      uniforms: { strength: { value: opacity }, core: { value: core }, power: { value: 1 } },
+      fragmentShader: `uniform float strength,core,power;varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,strength*pow(1.-smoothstep(core,1.,length(p)),power));}`,
     }),
   )
   plane.rotation.x = -Math.PI / 2
@@ -111,15 +114,21 @@ const shadows = [
 // The finished bake is served on a plate; its own soft shadow lies on the
 // plate's well rather than the table.
 const dish = plate(scene, () => (dirty = true))
-// The bake's shadow on the plate, like the kitchen's own: dark where it
-// touches, and a softer one falling toward the front and right, away from
-// the window.
-const onDish = shadow(3.85, 3.61, 0.06, 0.05, 0.8)
-onDish.position.y = well + 0.002
-onDish.visible = false
-const cast = shadow(5.2, 4.5, 0.5, 0.55, 0.78)
-cast.position.y = well + 0.001
-cast.visible = false
+// The bake's shadows on the plate, each a disc of radius 1 sized to the
+// bake at the Finish step: a thin dark line where it touches, shade under
+// its overhang, and a soft, light shadow falling toward the front and
+// right, away from the window, like the kitchen's own.
+const touch = shadow(2, 2, 0, 0, 0.45, 0.92)
+const onDish = shadow(2, 2, 0, 0, 0.14, 0.5)
+const cast = shadow(2, 2, 0, 0, 0.3, 0.74)
+// The plate's own shadows on the table, drawn under it. They match the
+// bake's: the same darkness, softness and direction, only shorter, since
+// the plate is low.
+const underDish = shadow(2, 2, 0, 0, 0.45, 0.93)
+const dishCast = shadow(2, 2, 0, 0, 0.3, 0.8)
+for (const s of [underDish, dishCast]) s.renderOrder = -2
+const served = [touch, onDish, cast, underDish, dishCast]
+for (const s of served) s.visible = false
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -661,16 +670,49 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
-  dish.visible = onDish.visible = cast.visible = stage === 'photo'
+  dish.visible = stage === 'photo'
+  for (const s of served) s.visible = dish.visible
+  dough.material.uniforms.under.value = -9
   // The plate's picture has its own shadow on the table.
   for (const s of shadows) s.visible = stage !== 'photo'
   if (stage === 'photo') {
-    const r = plateSize(clay.rest, loaf.scale.x)
+    // The bake is seated in the plate's well, so its rounded underside
+    // doesn't read as a gap; what would be below the plate is not drawn.
+    const size = loaf.scale.x,
+      sit = seat(clay.rest)
+    const r = plateSize(clay.rest, size, undefined, sit.sink)
     dish.scale.set(r, 1, r)
-    loaf.position.y = well
-    onDish.scale.setScalar((muffin ? 0.68 : 1) * loaf.scale.x * 0.92)
-    cast.scale.copy(onDish.scale)
-    cast.position.set(0.5 * cast.scale.x, well + 0.001, 0.55 * cast.scale.x)
+    underDish.scale.set(r * 1.012, r * 1.012, 1)
+    underDish.position.set(0.008 * r, 0.0012, 0.012 * r)
+    dishCast.scale.set(r * 1.025, r * 1.025, 1)
+    dishCast.position.set(0.06 * r, 0.001, 0.051 * r)
+    loaf.position.y = well - sit.sink * size
+    dough.material.uniforms.under.value = sit.sink
+    const foot = sit.foot * size,
+      wide = sit.wide * size
+    // A bake that overhangs its foot, like a muffin's cap, shades the
+    // plate beneath it and its own stem; a loaf, which hardly does, is
+    // left as it is. That shade is deepest where the bake touches the
+    // plate and thins out quickly away from it.
+    const overhang = Math.min(0.5, Math.max(0, (sit.wide - sit.foot) / sit.wide - 0.08)),
+      capped = Math.min(1, overhang * 3.6)
+    dough.material.uniforms.overhang.value = overhang
+    touch.material.uniforms.strength.value = 0.45 + 1.2 * overhang
+    const pool = onDish.material.uniforms
+    pool.strength.value = 0.14 + 1.5 * overhang
+    pool.core.value = 0.5 + (sit.foot / (sit.wide * 1.12) - 0.5) * capped
+    pool.power.value = 1 + 2 * capped
+    // Under a cap the cast shadow shows too; it thins out from the foot
+    // the same way instead of lying flat and dark.
+    const far = cast.material.uniforms
+    far.core.value = 0.74 + ((0.9 * sit.foot) / sit.wide - 0.74) * capped
+    far.power.value = 1 + 1.2 * capped
+    touch.scale.set(foot * 1.025, foot * 1.025, 1)
+    touch.position.set(0.008 * foot, well + 0.003, 0.012 * foot)
+    onDish.scale.set(wide * 1.12, wide * 1.12, 1)
+    onDish.position.set(0.1 * wide, well + 0.002, 0.085 * wide)
+    cast.scale.set(wide * 1.02, wide * 1.02, 1)
+    cast.position.set(0.12 * wide, well + 0.001, 0.102 * wide)
   }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)

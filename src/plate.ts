@@ -42,14 +42,37 @@ export function plate(scene: T.Scene, ready = () => {}) {
 /**
  * Plate radius that holds dough with these local vertices at scale `s`,
  * turning about its origin: the dough's widest point near the bottom must
- * stay inside the flat well, with a little room to spare.
+ * stay inside the flat well, with a little room to spare. `sink` is how
+ * far the dough is seated into the plate (see `seat`).
  */
-export function plateSize(xyz: ArrayLike<number>, s: number, min = 1.9) {
+export function plateSize(xyz: ArrayLike<number>, s: number, min = 1.9, sink = 0) {
   let low = 0
   for (let i = 0; i < xyz.length; i += 3) {
     // Anything below the rim's height has to clear the rim.
-    if (s * xyz[i + 1] > 0.16) continue
+    if (s * (xyz[i + 1] - sink) > 0.16) continue
     low = Math.max(low, s * Math.hypot(xyz[i], xyz[i + 2]))
   }
   return Math.max(min, (low + 0.12) / flat)
+}
+
+/**
+ * How baked dough with these local vertices sits on the plate. Dough is
+ * rounded underneath, and seen from above a rounded underside looks like
+ * a gap, as if the bake hovered. So it is seated: lowered by `sink` (never
+ * more than `most`) until it meets the plate nearly as wide as its widest
+ * point. `foot` is its radius where it meets the plate and `wide` its
+ * widest radius, for the shadows.
+ */
+export function seat(xyz: ArrayLike<number>, most = 0.24, step = 0.02) {
+  const rings = new Array<number>(Math.round(most / step) + 1).fill(0)
+  let wide = 0
+  for (let i = 0; i < xyz.length; i += 3) {
+    const r = Math.hypot(xyz[i], xyz[i + 2])
+    wide = Math.max(wide, r)
+    const k = Math.round(xyz[i + 1] / step)
+    if (k >= 0 && k < rings.length) rings[k] = Math.max(rings[k], r)
+  }
+  let k = 0
+  while (k < rings.length - 1 && rings[k] < 0.94 * wide) k++
+  return { sink: k * step, foot: rings[k] || wide, wide }
 }
