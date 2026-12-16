@@ -33,20 +33,34 @@ const field = `
         for(int c=0;c<${maxCuts};c++){
           float len=cutOn[c];
           if(len<=0.)continue;
+          // No two cuts tear alike: where this one opens widest, how
+          // sharply its ends close, how far it gapes and how its edges and
+          // its line wander are its own, fixed by where it starts.
+          vec3 seed=cuts[c*${cutPoints}].xyz*7.3+float(c);
+          float r1=hash(seed),r2=hash(seed+11.3),r3=hash(seed+23.7),r4=hash(seed+37.1);
+          // The nearest stretch of the cut gives the distance; how far
+          // along it we are is blended over the stretches around, so the
+          // outline and the crumb don't step where the cut bends.
+          float best=9.,bs=1.,sum=0.,tsum=0.;
           for(int i=0;i<${cutPoints - 1};i++){
             vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
             vec3 pa=p-a.xyz,ba=b.xyz-a.xyz;
             float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
-            float t=mix(a.w,b.w,h);
             vec3 d=pa-ba*h;
-            float sd=dot(cross(ba,up),d)<0.?1.:-1.;
-            float u=t*len+float(c)*3.7;
-            float wob=1.+wide*(.3*(n(vec3(u*4.,2.,1.))-.5)+.14*(n(vec3(u*13.,2.,4.))-.5));
-            float tp=pow(sin(3.1416*t),.75);
-            float w=mix(.026,.25*cutBig[c],wide)*(.2+.8*tp)*wob;
-            float qq=length(d)/w;
-            if(qq<q){q=qq;side=sd;along=u;taper=tp;big=cutBig[c];}
+            float dd=dot(d,d),e=1./(dd*dd+2e-5);
+            sum+=e;tsum+=e*mix(a.w,b.w,h);
+            if(dd<best){best=dd;bs=dot(cross(ba,up),d)<0.?1.:-1.;}
           }
+          float t=tsum/sum;
+          float u=t*len+float(c)*3.7;
+          float tp=pow(max(0.,sin(3.1416*pow(t,mix(.72,1.4,r1)))),mix(.6,1.05,r2));
+          // One bank bulges where the other holds, so the opening strays
+          // from the line the blade drew.
+          float stray=bs*.42*(n(vec3(u*1.3,r3*20.,7.))-.5);
+          float wob=1.+wide*(stray+.42*(n(vec3(u*1.9,bs*3.+5.,r3*9.))-.5)+.3*(n(vec3(u*4.,2.+bs,1.))-.5)+.16*(n(vec3(u*13.,2.,4.+bs))-.5));
+          float w=mix(.026,.25*cutBig[c]*mix(.8,1.22,r4),wide)*(.2+.8*tp)*wob*mix(.4,1.,smoothstep(0.,.1,min(t,1.-t)));
+          float qq=sqrt(best)/w;
+          if(qq<q){q=qq;side=bs;along=u;taper=tp;big=cutBig[c];}
         }
         return q;
       }
