@@ -1,4 +1,7 @@
 import './style.css'
+import { background } from './calendar.ts'
+import { kitchenPicker } from './kitchen'
+import { windowWeather } from './weather'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
 import { secondDough } from './second'
@@ -947,7 +950,8 @@ function animate(t: number) {
   sheet.frame(dt, moved)
   const filled = fill.frame(dt)
   const changed = moved || filled || dirty
-  const breathing = breathe(t, stage, changed)
+  weather.draw(t)
+  const breathing = breathe(t, stage, changed, picker.month() !== 12)
   if (!changed && !breathing) return
   if (!changed) {
     const k = Math.max(innerWidth / 1672, innerHeight / 941)
@@ -1016,7 +1020,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
   dirty = true
   const info = h.size ? (g2 ? 'Open hand hovers' : 'Point or pinch') : 'Raise your hand'
   if (el('camInfo').textContent !== info) el('camInfo').textContent = info
-  if (el('modal').hasAttribute('open')) h = new Map()
+  if (picker.open() || el('modal').hasAttribute('open')) h = new Map()
   const actions = recognizers.map((recognizer, id) => {
     const hand = h.get(id)
     cursors[id].visible = false
@@ -1433,19 +1437,22 @@ function cover() {
 }
 mount()
 
+const portraitRoom = matchMedia('(max-width:680px) and (min-height:541px)')
+const picker = kitchenPicker(updateKitchen, pause)
+const weather = windowWeather()
 const fx = effects()
 const room = el('room') as HTMLImageElement
-/** Which painting is behind the dough: the oven, or the kitchen as a wide
- *  or a tall picture. */
-const backdrop = () =>
-  stage === 'bake' ? 'oven' : innerWidth <= 680 && innerHeight > 540 ? 'portrait' : 'kitchen'
+/** Which painting is behind the dough: the oven, or the kitchen of the
+ *  month, as a wide or a tall picture. */
+const backdrop = () => background(picker.month(), portraitRoom.matches, stage === 'bake')
+const paintingFile = (url: string) => (url === 'december' ? 'december.png' : url + '.webp')
 // Each painting, loaded once and kept, for saved pictures: #room itself
 // may be between two of them.
 const paintings: Record<string, HTMLImageElement> = {}
 function painted(url: string) {
   if (!paintings[url]) {
     paintings[url] = new Image()
-    paintings[url].src = './' + url + '.webp'
+    paintings[url].src = './' + paintingFile(url)
   }
   return paintings[url]
 }
@@ -2219,8 +2226,10 @@ function snap() {
   const k = Math.max(w / (wall.naturalWidth || 1), h / (wall.naturalHeight || 1))
   const rw = k * wall.naturalWidth,
     rh = k * wall.naturalHeight
-  if (wall.naturalWidth) ctx.drawImage(wall, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  const left = (w - rw) * roomPosition()
+  if (wall.naturalWidth) ctx.drawImage(wall, left, (h - rh) / 2, rw, rh)
   if (!bare.hidden) ctx.drawImage(bare, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  if (!weather.layer.hidden) ctx.drawImage(weather.layer, left, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
   draw()
@@ -2244,6 +2253,7 @@ async function keep() {
   await painted(backdrop())
     .decode()
     .catch(() => {})
+  if (stage !== 'photo') return
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
     small = document.createElement('canvas')
@@ -2419,16 +2429,24 @@ window.addEventListener('keydown', (e) => {
   if (
     (e.metaKey || e.ctrlKey) &&
     e.key.toLowerCase() === 'z' &&
-    !el('modal').hasAttribute('open')
+    !picker.open() && !el('modal').hasAttribute('open')
   ) {
     e.preventDefault()
     undo()
   }
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
+// Let a sliver of the tree and the snowy window share a phone's narrow crop.
+function roomPosition() {
+  return picker.month() === 12 && portraitRoom.matches && stage !== 'bake' ? 0.6 : 0.5
+}
 function updateKitchen() {
   const url = backdrop()
-  if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
+  const file = paintingFile(url)
+  if (!room.src.endsWith('/' + file)) room.src = './' + file
+  room.style.objectPosition = weather.layer.style.objectPosition = roomPosition() * 100 + '% 50%'
+  weather.show(url, picker.sky())
+  button('kitchen').disabled = stage === 'bake'
   // The pin is taken from the wide kitchen painting, so it only shows there.
   const pinOut = !!kit && url === 'kitchen' && stage !== 'rise'
   if (kit) kit.scene.visible = pinOut
@@ -2446,4 +2464,4 @@ function compact() {
 }
 compact()
 narrow.addEventListener('change', compact)
-matchMedia('(max-width:680px)').addEventListener('change', compact)
+portraitRoom.addEventListener('change', compact)

@@ -1668,19 +1668,6 @@ body[data-stage='bake'] #progress {
     width: 14px;
   }
 }
-/* Narrower, the Knead step's switches go under the header and the
-   flavours under them, as on a tablet. */
-@media (min-width: 831px) and (max-width: 1180px) and (min-height: 541px) {
-  #bakes {
-    top: 60px;
-  }
-  #flavours {
-    top: 118px;
-  }
-  #hint {
-    top: max(18.7%, 202px);
-  }
-}
 /* On a low window Finish lays its buttons two to a row. */
 @media (min-width: 831px) and (min-height: 541px) and (max-height: 640px) {
   body[data-stage='photo'] .actions {
@@ -1843,27 +1830,7 @@ body[data-stage='bake'] #progress {
     bottom: 262px;
   }
 }
-/* Before the header's middle and its right end meet, My Bakery keeps only
-   its icon. */
-@media (max-width: 1340px) {
-  #shelf {
-    width: 48px;
-    padding: 0;
-  }
-  #shelf span {
-    display: none;
-  }
-}
-@media (max-width: 1030px) {
-  #shelf {
-    width: 42px;
-  }
-}
-@media (max-width: 330px) {
-  #shelf {
-    width: 31px;
-  }
-}
+
 @media (max-width: 680px) and (max-aspect-ratio: 3/5) and (max-height: 740px),
   (max-width: 680px) and (min-aspect-ratio: 3/5) {
   #phone {
@@ -1871,16 +1838,6 @@ body[data-stage='bake'] #progress {
   }
 }
 @media (max-width: 405px) {
-  #bakes {
-    gap: 4px;
-  }
-  #bakes .switch button {
-    padding: 0 6px;
-    font-size: 13px;
-  }
-  #bakes .art {
-    display: none;
-  }
   .swatches {
     max-width: calc(100vw - 12px);
     padding-left: 11px;
@@ -1913,7 +1870,7 @@ body[data-stage='bake'] #progress {
     top: 44px;
   }
   #toast {
-    top: 112px;
+    top: 140px;
   }
   #hint,
   #hint.high {
@@ -1940,6 +1897,11 @@ body[data-stage='bake'] #progress {
   nav .art {
     width: 24px;
     height: 24px;
+  }
+  nav:not(.many) .step {
+    width: auto;
+    min-width: 40px;
+    padding: 0 3px 2px;
   }
   nav.many .step {
     flex: 0 1 auto;
@@ -1970,10 +1932,16 @@ body[data-stage='bake'] #progress {
     font-size: 0;
   }
 }
+/* Narrow as well, the scene button has the top left corner: the tool
+   switch goes under it, in the middle, and the progress pill under that. */
 @media (max-height: 540px) and (max-width: 690px) {
-  #bakes {
-    left: 0;
-    transform: none;
+  .switch {
+    left: 50%;
+    top: 44px;
+    transform: translateX(-50%);
+  }
+  #progress {
+    top: 94px;
   }
 }
 /* Where only the step in hand keeps its name, that step is as wide as
