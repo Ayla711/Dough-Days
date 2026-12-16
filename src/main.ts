@@ -159,8 +159,16 @@ function animate(t: number) {
     renderer.setScissorTest(true)
   }
   dirty = false
-  renderer.render(scene, camera)
+  draw()
   renderer.setScissorTest(false)
+}
+/** Draws the dough's scene, then any props over it. */
+function draw() {
+  renderer.render(scene, camera)
+  if (!kit || !kit.scene.visible) return
+  renderer.autoClear = false
+  renderer.render(kit.scene, camera)
+  renderer.autoClear = true
 }
 renderer.setAnimationLoop(animate)
 
@@ -291,6 +299,18 @@ mount()
 
 const fx = effects()
 const room = el('room') as HTMLImageElement
+// The table where the painted rolling pin lay, shown while the pin is in use.
+const bare = el('bare') as HTMLImageElement
+// Preview of the 2.0 props: add ?props to the address to put the rolling pin
+// on the table. Nothing loads without it.
+let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined
+if (new URLSearchParams(location.search).has('props'))
+  import('./props').then(async ({ props }) => {
+    kit = await props(renderer)
+    kit.pin.position.z = 2.75
+    bare.src = './props/kitchen-no-pin.webp'
+    updateKitchen()
+  })
 const oven = new Image()
 oven.src = './oven.webp'
 let started = 0,
@@ -550,9 +570,10 @@ button('save').onclick = () => {
   const rw = k * room.naturalWidth,
     rh = k * room.naturalHeight
   ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  if (!bare.hidden) ctx.drawImage(bare, (w - rw) / 2, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
-  renderer.render(scene, camera)
+  draw()
   ctx.drawImage(canvas, 0, 0)
   ctx.drawImage(fx.sheet, 0, 0, w, h)
   cursors.forEach((c, i) => (c.visible = visible[i]))
@@ -638,6 +659,11 @@ function updateKitchen() {
         ? 'portrait'
         : 'kitchen'
   if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
+  // The pin is taken from the wide kitchen painting, so it only shows there.
+  const pinOut = !!kit && url === 'kitchen' && stage !== 'rise'
+  if (kit) kit.scene.visible = pinOut
+  bare.hidden = !pinOut
+  dirty = true
 }
 function compact() {
   updateKitchen()
