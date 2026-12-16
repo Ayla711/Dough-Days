@@ -1,0 +1,106 @@
+import type { Background, Sky } from './calendar.ts'
+
+// Window panes in the source photos. The weather canvas uses the same
+// cover crop as the room, including in the exported bake photo.
+const panes = {
+  december: [
+    [42, 0, 215, 144], [240, 0, 433, 144],
+    [461, 0, 653, 200], [676, 21, 994, 207],
+  ],
+  kitchen: [[8, 0, 114, 84], [147, 0, 287, 84], [313, 0, 433, 80], [463, 0, 488, 78]],
+  portrait: [[0, 30, 47, 140], [66, 30, 175, 184], [194, 30, 285, 180], [320, 30, 423, 79]],
+}
+
+export function windowWeather() {
+  const layer = document.createElement('canvas')
+  layer.id = 'weather'
+  layer.setAttribute('aria-hidden', 'true')
+  document.getElementById('glow')!.before(layer)
+  const ctx = layer.getContext('2d')!
+  const preview = document.querySelector<HTMLCanvasElement>('#kView')!
+  const view = preview.getContext('2d')!
+  const photo = document.querySelector<HTMLImageElement>('#room')!
+  const panel = document.querySelector<HTMLDialogElement>('#kitchenPicker')!
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const drops = Array.from({ length: 210 }, () => ({
+    x: Math.random(), y: Math.random(), depth: Math.random(),
+  }))
+  let sky: Sky = 'Sunny'
+  let room: Background = 'oven'
+  let last = -Infinity
+  let animated = false
+  let glass = new Path2D()
+  let width = 0, height = 0
+
+  // A closer view of the window is useful when the HUD covers the panes.
+  function sample() {
+    if (!panel.open || !photo.complete || !photo.naturalWidth) return
+    const span = room === 'december' ? 1380 : room === 'portrait' ? 675 : 590
+    const height = span * preview.height / preview.width
+    view.drawImage(photo, 0, 0, span, height, 0, 0, preview.width, preview.height)
+    if (!layer.hidden)
+      view.drawImage(layer, 0, 0, span, height, 0, 0, preview.width, preview.height)
+  }
+  photo.addEventListener('load', sample)
+
+  function draw(t: number, force = false) {
+    if (layer.hidden || (!force && (!animated || t - last < 32))) return
+    last = t
+    ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    ctx.clip(glass)
+    const rain = sky === 'Rainy'
+    const haze = ctx.createLinearGradient(0, 0, 0, height)
+    // Fade along the sill rather than darkening a hard rectangle over leaves.
+    haze.addColorStop(0, rain ? '#20385199' : '#8093a67a')
+    haze.addColorStop(0.65, rain ? '#54788a72' : '#c8d9ed70')
+    haze.addColorStop(1, '#cbd9ec00')
+    ctx.fillStyle = haze
+    ctx.fillRect(0, 0, width, height)
+    if (sky !== 'Cloudy') {
+      ctx.fillStyle = '#fff'
+      ctx.strokeStyle = '#edf7ff'
+      ctx.lineCap = 'round'
+      const count = Math.min(drops.length, Math.round(width * height / 850))
+      for (let i = 0; i < count; i++) {
+        const { x, y, depth } = drops[i]
+        const speed = (rain ? 0.49 : 0.032) * (0.6 + depth)
+        const py = (y * height + t * speed) % height
+        const px = x * width + (rain ? -0.2 * py : 10 * Math.sin(t / 1100 + 25 * x))
+        ctx.globalAlpha = 0.35 + depth * 0.6
+        ctx.beginPath()
+        if (rain) {
+          const length = 9 + depth * 15
+          ctx.lineWidth = 0.8 + depth
+          ctx.moveTo(px, py)
+          ctx.lineTo(px + length * 0.2, py - length)
+          ctx.stroke()
+        } else {
+          ctx.arc(px, py, 1.1 + depth * 2.6, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    }
+    ctx.restore()
+    sample()
+  }
+  function show(next: Background, condition: Sky) {
+    room = next
+    sky = condition
+    animated = !reduced.matches && (sky === 'Rainy' || sky === 'Snowy')
+    layer.hidden = room === 'oven' || sky === 'Sunny'
+    if (room === 'oven' || layer.hidden) return sample()
+    layer.width = room === 'portrait' ? 911 : 1672
+    layer.height = room === 'portrait' ? 1726 : 941
+    glass = new Path2D()
+    width = height = 0
+    for (const [x, y, right, bottom] of panes[room]) {
+      glass.rect(x, y, right - x, bottom - y)
+      width = Math.max(width, right)
+      height = Math.max(height, bottom)
+    }
+    draw(performance.now(), true)
+  }
+  reduced.addEventListener('change', () => show(room, sky))
+  return { show, draw, layer }
+}

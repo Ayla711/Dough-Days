@@ -1,4 +1,7 @@
 import './style.css'
+import { background } from './calendar.ts'
+import { kitchenPicker } from './kitchen'
+import { windowWeather } from './weather'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
 import { secondDough } from './second'
@@ -947,7 +950,8 @@ function animate(t: number) {
   sheet.frame(dt, moved)
   const filled = fill.frame(dt)
   const changed = moved || filled || dirty
-  const breathing = breathe(t, stage, changed)
+  weather.draw(t)
+  const breathing = breathe(t, stage, changed, picker.month() !== 12)
   if (!changed && !breathing) return
   if (!changed) {
     const k = Math.max(innerWidth / 1672, innerHeight / 941)
@@ -1016,7 +1020,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
   dirty = true
   const info = h.size ? (g2 ? 'Open hand hovers' : 'Point or pinch') : 'Raise your hand'
   if (el('camInfo').textContent !== info) el('camInfo').textContent = info
-  if (el('modal').hasAttribute('open')) h = new Map()
+  if (picker.open() || el('modal').hasAttribute('open')) h = new Map()
   const actions = recognizers.map((recognizer, id) => {
     const hand = h.get(id)
     cursors[id].visible = false
@@ -1433,6 +1437,9 @@ function cover() {
 }
 mount()
 
+const portraitRoom = matchMedia('(max-width:680px) and (min-height:541px)')
+const picker = kitchenPicker(updateKitchen, pause)
+const weather = windowWeather()
 const fx = effects()
 const room = el('room') as HTMLImageElement
 // The table where the painted rolling pin lay, shown while the pin is in use.
@@ -2194,8 +2201,10 @@ function snap() {
   const k = Math.max(w / room.naturalWidth, h / room.naturalHeight)
   const rw = k * room.naturalWidth,
     rh = k * room.naturalHeight
-  ctx.drawImage(room, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  const left = (w - rw) * roomPosition()
+  ctx.drawImage(room, left, (h - rh) / 2, rw, rh)
   if (!bare.hidden) ctx.drawImage(bare, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  if (!weather.layer.hidden) ctx.drawImage(weather.layer, left, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
   draw()
@@ -2214,6 +2223,11 @@ const jpeg = (c: HTMLCanvasElement) =>
     c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', 0.9),
   )
 async function keep() {
+  // On leaving the oven the kitchen image may still be decoding.
+  if (!room.complete) {
+    try { await room.decode() } catch { return }
+    if (stage !== 'photo') return
+  }
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
     small = document.createElement('canvas')
@@ -2389,21 +2403,24 @@ window.addEventListener('keydown', (e) => {
   if (
     (e.metaKey || e.ctrlKey) &&
     e.key.toLowerCase() === 'z' &&
-    !el('modal').hasAttribute('open')
+    !picker.open() && !el('modal').hasAttribute('open')
   ) {
     e.preventDefault()
     undo()
   }
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
+// Let a sliver of the tree and the snowy window share a phone's narrow crop.
+function roomPosition() {
+  return picker.month() === 12 && portraitRoom.matches && stage !== 'bake' ? 0.6 : 0.5
+}
 function updateKitchen() {
-  const url =
-    stage === 'bake'
-      ? 'oven'
-      : innerWidth <= 680 && innerHeight > 540
-        ? 'portrait'
-        : 'kitchen'
-  if (!room.src.endsWith(url + '.webp')) room.src = './' + url + '.webp'
+  const url = background(picker.month(), portraitRoom.matches, stage === 'bake')
+  const file = url === 'december' ? 'december.png' : url + '.webp'
+  if (!room.src.endsWith('/' + file)) room.src = './' + file
+  room.style.objectPosition = weather.layer.style.objectPosition = roomPosition() * 100 + '% 50%'
+  weather.show(url, picker.sky())
+  button('kitchen').disabled = stage === 'bake'
   // The pin is taken from the wide kitchen painting, so it only shows there.
   const pinOut = !!kit && url === 'kitchen' && stage !== 'rise'
   if (kit) kit.scene.visible = pinOut
@@ -2421,4 +2438,4 @@ function compact() {
 }
 compact()
 narrow.addEventListener('change', compact)
-matchMedia('(max-width:680px)').addEventListener('change', compact)
+portraitRoom.addEventListener('change', compact)

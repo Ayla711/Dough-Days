@@ -28,6 +28,10 @@ import {
   Store,
   Trash2,
   Slice,
+  Sun,
+  Cloud,
+  CloudRain,
+  Snowflake,
   type IconNode,
 } from 'lucide'
 export const glyph = {
@@ -60,6 +64,10 @@ export const glyph = {
   Store,
   Trash2,
   Slice,
+  Sun,
+  Cloud,
+  CloudRain,
+  Snowflake,
 }
 export function icon(name: keyof typeof glyph, size = 21) {
   const paths: IconNode = glyph[name]

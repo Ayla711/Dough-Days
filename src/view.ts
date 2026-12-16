@@ -32,7 +32,8 @@ function flavourPicker() {
 export function mount() {
   el('ui').innerHTML = `
   <header>
-    <div class="brand paper"><img src="./icon.svg" alt="">Dough Days</div>
+    <div class="k-brand"><div class="brand paper"><img src="./icon.svg" alt=""><span>Dough Days</span></div>
+    <button id="kitchen" class="paper" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button></div>
     <div id="bakes"><div id="mode" class="paper switch" role="group" aria-label="Which bake"><button id="Full" title="Every step: stretch, fill, fold, shape and proof a loaf">Full bake</button><button id="Quick" title="The short bake: knead, rise, dust and score, bake">Quick bake</button></div>
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div></div>
     <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
