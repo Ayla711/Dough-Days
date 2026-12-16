@@ -35,15 +35,31 @@ import {
   resample,
   pathLength,
   cutVerdict,
+  spreads as toppings,
   type Powder,
   type Glaze,
+  type Spread as Topping,
 } from './topping.ts'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, seat, well } from './plate'
 import { board } from './board'
-import { cutAlong, outline, lay, boardWide, type Cut } from './slice.ts'
+import { daub, type Daub } from './daub'
+import {
+  cutAlong,
+  outline,
+  lay,
+  room as cutRoom,
+  fan,
+  bins,
+  mostCuts,
+  boardWide,
+  boardDeep,
+  boardLong,
+  boardBack,
+  type Cut,
+} from './slice.ts'
 import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
@@ -365,18 +381,21 @@ function showFinish() {
   u.glazeGloss.value = g.gloss
   dirty = true
 }
-// Cut in half (slice.ts). The halves are two drawings of the same dough,
-// `loaf` and `twin`, each keeping one side of the knife's plane and showing
-// the crumb on its cut face; they are laid apart on a board, which takes
-// the plate's place.
-const twin = new T.Mesh(dough.geo, dough.material)
-twin.visible = false
-twin.layers.enable(1)
-scene.add(twin)
+// A cut bake (slice.ts). Every piece is one more drawing of the same
+// dough, kept between two of the knife's planes and showing the crumb on
+// its cut faces; they are laid on a board, which takes the plate's place.
+const parts = [loaf]
+for (let i = 0; i < mostCuts; i++) {
+  const more = new T.Mesh(dough.geo, dough.material)
+  more.visible = false
+  more.layers.enable(1)
+  scene.add(more)
+  parts.push(more)
+}
 const plank = board(scene, () => (dirty = true))
-// Each half's shadows on the board: where it stands, and a soft one
-// falling to the front right like every other shadow here.
-const halfShade = [0, 1].map(() => {
+// Shadows on the board: where a piece or a row of slices stands, and a
+// soft one falling to the front right like every other shadow here.
+const shades = [0, 1, 2].map(() => {
   const s = { touch: shadow(2, 2, 0, 0, 0, 0.88), cast: shadow(2, 2, 0, 0, 0, 0.5) }
   s.cast.material.uniforms.power.value = 1.5
   for (const m of [s.touch, s.cast]) {
@@ -387,106 +406,350 @@ const halfShade = [0, 1].map(() => {
   }
   return s
 })
+// A cut face: its outline, where its plane is, and its highest point.
+type Face = ReturnType<typeof outline> & { d: number; high: number }
+type Pose = { p: T.Vector3; q: T.Quaternion }
+// A piece lies between two cut faces (an end piece has one), may have
+// something spread on either, and moves from one pose to another.
+type Piece = { lo: Face | null; hi: Face | null; sheets: [Daub | null, Daub | null]; from: Pose; to: Pose }
 let halved: Cut | undefined,
-  // The cut face (see `outline`), when the cut was made, how the loaf
-  // was turned then, and whether the halves have come to rest.
-  face = outline([], [], { n: [1, 0], d: 0 }),
-  cutAt = 0,
+  // The cuts in order across the bake, and the pieces between them.
+  cuts: Face[] = [],
+  pieces: Piece[] = [],
+  // How far the bake reaches across the cuts, half its width along
+  // them, how it was turned and where it stood when first cut.
+  span: [number, number] = [0, 0],
+  reach = 1,
   cutFrom = 0,
+  // The pieces are laid out on the board, rather than still standing
+  // as the loaf they were; they are on their way since `movedAt`.
+  laid = false,
+  movedAt = 0,
+  moveFor = 1,
   settled = true,
+  // Five cuts made: lay the pieces out as soon as they have parted.
+  fifth = false,
   // The knife is in hand at the Finish step, and the drag it is making.
   knife = false,
   stroke: { id: number; from: [number, number]; to: [number, number] } | undefined
+const home = new T.Vector3()
+const upright = new T.Vector3(0, 1, 0)
 const unturn = new T.Quaternion()
-;[loaf, twin].forEach((mesh, i) => {
-  // The one material draws both halves: say which just before each.
+const low = () => Math.max(dough.material.uniforms.under.value, 0)
+parts.forEach((mesh, i) => {
+  // The one material draws every piece: say which just before each.
   mesh.onBeforeRender = (_r, _s, cam) => {
-    const u = dough.material.uniforms
-    u.keep.value = halved ? (i ? -1 : 1) : 0
-    if (halved) {
+    const u = dough.material.uniforms,
+      piece = halved && pieces[i]
+    u.keep.value = piece ? 1 : 0
+    if (halved && piece) {
       unturn.copy(mesh.quaternion).invert()
       u.eye.value.set(0, 0, -1).transformDirection(cam.matrixWorld).applyQuaternion(unturn)
+      // Which of its two faces looks toward this camera.
+      const k = halved.n[0] * u.eye.value.x + halved.n[1] * u.eye.value.z < 0 ? 1 : 0,
+        nigh = k ? piece.hi : piece.lo,
+        away = k ? piece.lo : piece.hi
+      if (nigh) u.nigh.value.set(k ? -1 : 1, nigh.d, 0)
+      else u.nigh.value.set(0, 0, 1000)
+      if (away) u.away.value.set(k ? 1 : -1, away.d, 0)
+      else u.away.value.set(0, 0, 1000)
+      if (nigh) {
+        u.rim.value = nigh.tops
+        u.rimAt.value.set(nigh.from, nigh.step)
+        u.sheet.value.set(nigh.step * (bins - 1), nigh.high - low())
+      }
+      const on = nigh && piece.sheets[k]
+      u.spreadOn.value = on ? 1 : 0
+      u.spread.value = on ? on.texture : null
       u.face.value
-        .set(-halved.n[0], 0, -halved.n[1])
-        .multiplyScalar(i ? -1 : 1)
+        .set(halved.n[0], 0, halved.n[1])
+        .multiplyScalar(k ? 1 : -1)
         .applyQuaternion(mesh.quaternion)
+      u.foot.value.set(0, -1, 0).applyQuaternion(mesh.quaternion)
       const view = cam as T.OrthographicCamera
       u.nearer.value = mesh.scale.x / (view.far - view.near)
     }
     dough.material.uniformsNeedUpdate = true
   }
 })
+// What is in hand to spread on a cut face, photos of the real spreads to
+// paint with, and the drags spreading right now.
+let topping: Topping = 'jam'
+const photos = Object.fromEntries(
+  Object.keys(toppings).map((k) => {
+    const photo = new Image()
+    photo.src = './spreads/' + k + '.webp'
+    return [k, photo]
+  }),
+) as Record<Topping, HTMLImageElement>
+const spreading = new Map<number, { on: Daub; u: number; v: number }>()
+/** The cut face under a point of the screen, and where on it. */
+function onFace(x: number, y: number) {
+  if (!halved) return
+  const from = new T.Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0).unproject(camera),
+    way = camera.getWorldDirection(new T.Vector3()),
+    [nx, nz] = halved.n
+  let best: { piece: Piece; k: 0 | 1; face: Face; u: number; v: number } | undefined,
+    nearest = Infinity
+  pieces.forEach((piece, i) => {
+    const mesh = parts[i]
+    mesh.updateMatrixWorld()
+    const o = mesh.worldToLocal(from.clone()),
+      dir = way.clone().applyQuaternion(unturn.copy(mesh.quaternion).invert()),
+      turned = nx * dir.x + nz * dir.z,
+      k = turned < 0 ? 1 : 0,
+      face = k ? piece.hi : piece.lo
+    if (!face || Math.abs(turned) < 1e-4) return
+    const tau = (face.d - nx * o.x - nz * o.z) / turned
+    o.addScaledVector(dir, tau)
+    const f = (-nz * o.x + nx * o.z - face.from) / face.step,
+      i0 = Math.min(bins - 2, Math.floor(f))
+    if (f < 0 || f > bins - 1 || o.y < low()) return
+    if (o.y > face.tops[i0] + (face.tops[i0 + 1] - face.tops[i0]) * (f - i0)) return
+    if (tau * mesh.scale.x >= nearest) return
+    nearest = tau * mesh.scale.x
+    best = { piece, k, face, u: f / (bins - 1), v: (o.y - low()) / (face.high - low()) }
+  })
+  return best
+}
+function spreadAt(id: number, x: number, y: number) {
+  const at = onFace(x, y),
+    from = spreading.get(id)
+  if (!at) return spreading.delete(id)
+  const on = (at.piece.sheets[at.k] ??= daub(at.face.step * (bins - 1), at.face.high - low()))
+  const size = loaf.scale.x
+  // Fill in between this point and the last, so a quick drag leaves no gaps.
+  const steps =
+    from?.on === on
+      ? Math.ceil(Math.hypot((at.u - from.u) * on.wide, (at.v - from.v) * on.high) / (0.05 / size))
+      : 1
+  for (let i = 1; i <= steps; i++) {
+    const k = i / steps
+    on.paint(
+      from && steps > 1 ? from.u + (at.u - from.u) * k : at.u,
+      from && steps > 1 ? from.v + (at.v - from.v) * k : at.v,
+      0.21 / size,
+      photos[topping],
+      toppings[topping].colour,
+    )
+  }
+  spreading.set(id, { on, u: at.u, v: at.v })
+  dirty = true
+}
 const line = document.createElement('div')
 line.id = 'knife'
 line.hidden = true
 el('studio').append(line)
-/** Lays the halves `k` of the way from the whole loaf to their places. */
-function layHalves(k: number) {
-  if (!halved) return
-  const size = loaf.scale.x,
-    e = k * k * (3 - 2 * k)
-  ;[loaf, twin].forEach((mesh, i) => {
-    const to = lay(halved!, i ? -1 : 1, size, face.half, face.mid)
-    const by = Math.atan2(Math.sin(to.turn - cutFrom), Math.cos(to.turn - cutFrom))
-    mesh.rotation.y = cutFrom + by * e
-    mesh.position.set(to.x * e, loaf.position.y, to.z * e)
-    mesh.scale.copy(loaf.scale)
-    const w = face.half * size,
-      d = face.deep[i] * size,
-      sin = Math.sin(to.aim),
-      cos = Math.cos(to.aim),
-      s = halfShade[i]
-    // The half's body lies behind its face.
-    const x = to.face[0] - sin * 0.36 * d,
-      z = to.face[1] - cos * 0.36 * d
-    s.touch.rotation.set(-Math.PI / 2, 0, to.aim)
-    s.touch.scale.set(w * 1.03, d * 0.64, 1)
-    s.touch.position.set(x + 0.01 * w, well + 0.003, z + 0.015 * w)
-    s.touch.material.uniforms.strength.value = 0.5 * e
-    s.cast.rotation.set(-Math.PI / 2, 0, to.aim)
-    s.cast.scale.set(w * 1.18, d * 0.95, 1)
-    s.cast.position.set(x + 0.13 * w, well + 0.002, z + 0.11 * w)
-    s.cast.material.uniforms.strength.value = 0.34 * e
-  })
+/** Where shadow `i` lies: round (x, z), `w` by `d` half-sizes, turned by `aim`. */
+function shade(i: number, x: number, z: number, w: number, d: number, aim: number, strength = 1) {
+  const s = shades[i]
+  for (const m of [s.touch, s.cast]) {
+    m.visible = true
+    m.rotation.set(-Math.PI / 2, 0, aim)
+  }
+  s.touch.scale.set(w * 1.03, d * 0.64, 1)
+  s.touch.position.set(x + 0.01 * w, well + 0.003, z + 0.015 * w)
+  s.touch.material.uniforms.strength.value = 0.5 * strength
+  s.cast.scale.set(w * 1.18, d * 0.95, 1)
+  s.cast.position.set(x + 0.13 * w, well + 0.002, z + 0.11 * w)
+  s.cast.material.uniforms.strength.value = 0.34 * strength
+}
+/** Sets the pieces on their way to where they are to go. */
+function move(ms: number) {
+  movedAt = performance.now()
+  moveFor = ms
+  settled = false
   dirty = true
 }
-/** Cuts the served bake in half and lays the halves on the board. */
-function slice(cut: Cut) {
-  const o = outline(clay.rest, dough.geo.index!.array, cut)
-  if (o.half < 0.2) return
-  halved = cut
-  face = o
-  cutAt = performance.now()
-  cutFrom = loaf.rotation.y
-  settled = false
+/**
+ * The pieces between the cuts, standing where the loaf stood with a gap
+ * at every cut. `fresh` is the cut just made, in order across the bake.
+ */
+function part(fresh: number) {
+  if (!halved) return
+  const n = cuts.length,
+    size = loaf.scale.x,
+    gap = 0.075 * size,
+    q = new T.Quaternion().setFromAxisAngle(upright, cutFrom),
+    across = new T.Vector3(halved.n[0], 0, halved.n[1]).applyQuaternion(q)
+  pieces = Array.from({ length: n + 1 }, (_, k) => {
+    parts[k].visible = true
+    parts[k].scale.copy(loaf.scale)
+    // A new piece starts where the piece it was cut from stood.
+    const was = (k <= fresh ? k : k - 1) - (n - 1) / 2
+    return {
+      lo: k ? cuts[k - 1] : null,
+      hi: k < n ? cuts[k] : null,
+      sheets: [null, null],
+      from: { p: home.clone().addScaledVector(across, was * gap), q: q.clone() },
+      to: { p: home.clone().addScaledVector(across, (k - n / 2) * gap), q: q.clone() },
+    }
+  })
+  for (const s of shades) s.touch.visible = s.cast.visible = false
+  const turn = Math.atan2(across.x, across.z)
+  shade(0, home.x, home.z, reach * size, ((span[1] - span[0]) * size + n * gap) * 0.62, turn)
+  move(260)
+}
+/** Lays the pieces out on the board: the ends stand, the slices lean. */
+function layOut() {
+  if (!halved || laid || !settled) return
+  laid = true
+  fifth = false
   knife = false
-  spin = 0
-  const u = dough.material.uniforms
-  u.slab.value.set(cut.n[0], 0, cut.n[1], cut.d)
-  u.rim.value = o.tops
-  u.rimAt.value.set(o.from, o.step)
-  dough.material.side = T.DoubleSide
-  dough.material.needsUpdate = true
-  twin.visible = plank.visible = true
-  dish.visible = false
-  for (const s of served) s.visible = false
-  for (const s of halfShade) s.touch.visible = s.cast.visible = true
-  const r = boardWide * o.half * loaf.scale.x
-  plank.scale.set(r, 1, r)
-  layHalves(0)
+  const n = cuts.length,
+    size = loaf.scale.x,
+    w = reach * size
+  pieces.forEach((piece, i) => (piece.from = { p: parts[i].position.clone(), q: parts[i].quaternion.clone() }))
+  for (const s of shades) s.touch.visible = s.cast.visible = false
+  // A piece left standing, its cut face to the camera.
+  const stand = (i: number, slot: number, place?: [number, number, number]) => {
+    const face = (pieces[i].hi ?? pieces[i].lo)!,
+      keep = pieces[i].hi ? -1 : 1,
+      to = lay({ n: halved!.n, d: face.d }, keep, size, reach, face.mid, place),
+      d = (keep < 0 ? face.d - span[0] : span[1] - face.d) * size
+    pieces[i].to = {
+      p: new T.Vector3(to.x, home.y, to.z),
+      q: new T.Quaternion().setFromAxisAngle(upright, to.turn),
+    }
+    // Its body lies behind its face.
+    shade(slot, to.face[0] - Math.sin(to.aim) * 0.36 * d, to.face[1] - Math.cos(to.aim) * 0.36 * d, w, d, to.aim)
+    return to
+  }
+  if (n === 1) {
+    stand(0, 0)
+    stand(1, 1)
+    return move(950)
+  }
+  // The bigger end stands in the middle with the slices leaning on it in
+  // the order they were cut; the other end stands behind it to the
+  // right, as the second half does. That takes more room front to back
+  // than two halves, so the board is laid deeper (the photo stretches a
+  // little) and further back. If the row is still too long, the slices
+  // stand steeper.
+  const deep = [cuts[0].d - span[0], span[1] - cuts[n - 1].d],
+    a = deep[0] >= deep[1] ? 0 : n,
+    b = n - a,
+    row = Array.from({ length: n - 1 }, (_, j) => (a ? n - 1 - j : 1 + j)),
+    ground = low() * size,
+    high = row.map((i) => Math.max(pieces[i].lo!.high, pieces[i].hi!.high) * size - ground),
+    thick = row.map((i) => (pieces[i].hi!.d - pieces[i].lo!.d) * size),
+    behind = Math.max(0.3 * w, 0.92 * deep[a ? 1 : 0] * size),
+    most = behind + 0.9 * deep[a ? 0 : 1] * size
+  plank.scale.z = plank.scale.x * boardLong
+  plank.position.z = -boardBack * w
+  const edge = [(-boardBack - boardWide * boardDeep * boardLong) * w, (-boardBack + boardWide * boardDeep * boardLong) * w]
+  let leans = fan(high, thick),
+    out = 0
+  for (const flat of [1.08, 0.94, 0.8, 0.66, 0.5]) {
+    leans = fan(high, thick, Math.min(0.4, flat - 0.12), 0.22, flat)
+    const end = leans[leans.length - 1]
+    out = end.base + thick[thick.length - 1] * Math.cos(end.lean)
+    if (most + out <= edge[1] - edge[0] - 0.08 * w) break
+  }
+  const aim = 0.07,
+    x = -0.3 * w,
+    // The row's front just inside the board's front edge, unless that
+    // leaves room to spare behind: then in the middle.
+    z = Math.min(edge[1] - 0.05 * w - out, (edge[0] + edge[1] + most - out) / 2)
+  const back = stand(a, 0, [aim, x / w, z / w])
+  stand(b, 2, [-0.3, (x + 0.4 * w) / w, (z - behind) / w])
+  const sin = Math.sin(aim),
+    cos = Math.cos(aim),
+    tip = new T.Vector3(-cos, 0, sin),
+    faceA = (pieces[a].hi ?? pieces[a].lo)!
+  row.forEach((i, j) => {
+    const piece = pieces[i],
+      { lean, base } = leans[j],
+      // The face that looks up at the camera: the one away from the
+      // standing piece, as in the loaf.
+      front = a ? 0 : 1,
+      face = (front ? piece.hi : piece.lo)!,
+      sign = front ? 1 : -1,
+      [nx, nz] = halved!.n
+    const q = new T.Quaternion()
+      .setFromAxisAngle(tip, lean)
+      .multiply(new T.Quaternion().setFromAxisAngle(upright, aim - Math.atan2(sign * nx, sign * nz)))
+    // The foot of that face goes before the lower back edge it leans on,
+    // and a little to one side or the other, as slices fall.
+    const far = base + thick[j] * Math.cos(lean),
+      aside = (j % 2 ? -1 : 1) * 0.035 * w * (1 + j / 3)
+    const foot = new T.Vector3(
+      back.face[0] + sin * far + cos * aside,
+      home.y + ground + thick[j] * Math.sin(lean),
+      back.face[1] + cos * far - sin * aside,
+    )
+    const c = new T.Vector3(nx * face.d - nz * faceA.mid, low(), nz * face.d + nx * faceA.mid)
+    piece.to = { p: foot.sub(c.multiplyScalar(size).applyQuaternion(q)), q }
+  })
+  shade(1, back.face[0] + sin * out * 0.5, back.face[1] + cos * out * 0.5, w * 0.96, out * 0.8, aim, 0.8)
+  move(1100)
+}
+/** One more cut through the served bake. */
+function slice(cut: Cut) {
+  const xyz = clay.rest,
+    index = dough.geo.index!.array,
+    u = dough.material.uniforms
+  if (!halved) {
+    const o = outline(xyz, index, cut),
+      lo = cut.d - o.deep[1],
+      hi = cut.d + o.deep[0],
+      d = cutRoom([], cut.d, lo, hi)
+    if (d === null || cut.d < lo - 0.25 || cut.d > hi + 0.25)
+      return toast('Drag right across the bake to cut it.')
+    let from = Infinity,
+      to = -Infinity
+    for (let i = 0; i < xyz.length; i += 3) {
+      const t = -cut.n[1] * xyz[i] + cut.n[0] * xyz[i + 2]
+      from = Math.min(from, t)
+      to = Math.max(to, t)
+    }
+    halved = { n: cut.n, d }
+    span = [lo, hi]
+    reach = (to - from) / 2
+    cutFrom = loaf.rotation.y
+    home.copy(loaf.position)
+    spin = 0
+    u.slab.value.set(cut.n[0], 0, cut.n[1], 0)
+    dough.material.side = T.DoubleSide
+    dough.material.needsUpdate = true
+    plank.visible = true
+    dish.visible = false
+    for (const s of served) s.visible = false
+    const r = boardWide * reach * loaf.scale.x
+    plank.scale.set(r, 1, r)
+    plank.position.z = 0
+    cut = halved
+    toast('Cut again for slices, up to ' + mostCuts + ' cuts, or lay it out.')
+  } else {
+    const d = cutRoom(cuts.map((c) => c.d), cut.d, span[0], span[1])
+    if (d === null) return toast('No room for another cut there.')
+    cut = { n: halved.n, d }
+  }
+  const o = outline(xyz, index, cut),
+    face: Face = { ...o, d: cut.d, high: Math.max(...o.tops) }
+  cuts.push(face)
+  cuts.sort((p, q) => p.d - q.d)
+  fifth = cuts.length === mostCuts
+  part(cuts.indexOf(face))
   view()
 }
 /** Makes the bake whole again, back on its plate. */
 function mend(show = true) {
   if (!halved) return
+  for (const piece of pieces) for (const s of piece.sheets) s?.dispose()
+  pieces = []
+  cuts = []
+  spreading.clear()
   halved = undefined
   settled = true
+  laid = fifth = false
   dough.material.side = T.FrontSide
   dough.material.needsUpdate = true
-  twin.visible = plank.visible = false
-  for (const s of halfShade) s.touch.visible = s.cast.visible = false
-  loaf.position.x = loaf.position.z = 0
-  loaf.rotation.y = cutFrom
+  plank.visible = false
+  for (const more of parts.slice(1)) more.visible = false
+  for (const s of shades) s.touch.visible = s.cast.visible = false
+  loaf.position.copy(home)
+  loaf.rotation.set(0, cutFrom, 0)
   if (show) {
     dish.visible = true
     for (const s of served) s.visible = true
@@ -498,7 +761,12 @@ function onTable(x: number, y: number): [number, number] {
   const p = new T.Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0).unproject(camera),
     way = camera.getWorldDirection(new T.Vector3())
   p.addScaledVector(way, (0.5 - p.y) / way.y)
-  loaf.worldToLocal(p)
+  // A cut bake is measured as it stood whole, not by its parted pieces.
+  if (halved)
+    p.sub(home)
+      .applyAxisAngle(upright, -cutFrom)
+      .divideScalar(loaf.scale.x)
+  else loaf.worldToLocal(p)
   return [p.x, p.z]
 }
 function showStroke() {
@@ -516,15 +784,15 @@ function endStroke() {
   const { from, to } = stroke
   stroke = undefined
   showStroke()
-  const xyz = clay.rest,
-    mid: [number, number] = [0, 0]
-  for (let i = 0; i < xyz.length; i += 3) {
-    mid[0] += (xyz[i] * 3) / xyz.length
-    mid[1] += (xyz[i + 2] * 3) / xyz.length
-  }
-  const cut = cutAlong(onTable(...from), onTable(...to), mid)
+  if (cuts.length >= mostCuts || laid) return
+  const cut = cutAlong(onTable(...from), onTable(...to), halved)
   if (cut) slice(cut)
-  else toast('Drag right across the bake to cut it in half.')
+  else
+    toast(
+      halved
+        ? 'Cut alongside the first cut, right across the bake.'
+        : 'Drag right across the bake to cut it.',
+    )
 }
 function reset(m = false) {
   muffin = m
@@ -550,10 +818,19 @@ canvas.onpointerdown = (e) => {
     return
   }
   if (timed(stage)) return
-  // The halves stay as they are laid; with the knife in hand a drag cuts.
-  if (halved) return
+  // The pieces stay as they are laid; a drag over a cut face spreads on
+  // it. Before that every drag of the knife is one more cut.
+  // With the knife in hand a drag cuts.
+  if (halved && laid) {
+    if (settled && e.button !== 2) {
+      canvas.setPointerCapture(e.pointerId)
+      spreadAt(e.pointerId, e.clientX, e.clientY)
+    }
+    return
+  }
+  if (halved && (e.button === 2 || !settled)) return
   canvas.setPointerCapture(e.pointerId)
-  if (stage === 'photo' && knife && e.button !== 2) {
+  if (stage === 'photo' && (knife || halved) && e.button !== 2) {
     stroke = { id: e.pointerId, from: [e.clientX, e.clientY], to: [e.clientX, e.clientY] }
     return showStroke()
   }
@@ -586,6 +863,7 @@ canvas.onpointermove = (e) => {
     stroke.to = [e.clientX, e.clientY]
     showStroke()
   }
+  if (spreading.has(e.pointerId)) spreadAt(e.pointerId, e.clientX, e.clientY)
   if (clay.strokes.has(e.pointerId)) {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
@@ -606,6 +884,8 @@ canvas.onlostpointercapture = (e) => {
   }
   sheet.end(e.pointerId)
   if (stroke?.id === e.pointerId) endStroke()
+  // A finished stroke of spread goes into the bake's picture in My Bakery.
+  if (spreading.delete(e.pointerId)) keep()
   fill.end(e.pointerId)
   folder.end(e.pointerId)
   cutEnd(e.pointerId)
@@ -1169,17 +1449,25 @@ function view() {
   dirty = true
   el('pick').hidden = el('flavours').hidden = stage !== 'knead'
   el('season').hidden = stage !== 'score'
+  const topped = stage === 'photo' && laid && settled
   el('fillTools').hidden = stage !== 'fill'
-  el('kinds').hidden = stage !== 'score' && stage !== 'fill'
+  el('kinds').hidden = stage !== 'score' && stage !== 'fill' && !topped
+  if (topped)
+    drawKinds(toppings, topping, 0, 0, (k) => {
+      topping = k as Topping
+      view()
+    })
+  button('slices').hidden = stage !== 'photo' || !halved || laid
+  button('slices').innerHTML = icon('Slice', 18) + 'Lay it out'
   canvas.classList.toggle(
     'blade',
-    (mode === 'cut' && stage === 'score') || (stage === 'photo' && knife && !halved),
+    (mode === 'cut' && stage === 'score') || (stage === 'photo' && (knife || !!halved) && !laid),
   )
   button('cut').hidden = stage !== 'photo'
   button('cut').setAttribute('aria-pressed', String(knife && !halved))
   button('cut').innerHTML =
     icon(halved ? 'Undo2' : 'Slice', 18) +
-    (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut in half')
+    (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it')
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
   for (const name of ['Bread', 'Muffin'])
@@ -1203,6 +1491,7 @@ function view() {
     (last ? 'Bake again' : lidOn ? 'Lift the lid' : nextLabel[steps[at + 1]]) +
     icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 21)
   document.body.dataset.stage = stage
+  document.body.dataset.topping = String(topped)
   guidance(stage, camState === 'on')
 }
 // What the Next button says when it leads to each step.
@@ -1424,7 +1713,7 @@ button('help').onclick = () =>
 <p>Pick bread or a muffin, and a dough flavour. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
 <p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
-<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, <b>Cut in half</b> and drag across the bake to see inside, and save a photo.</p>`,
+<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, <b>Cut in half</b> and drag across the bake to see inside; <b>Slice it</b>, pick a spread and drag it over a slice; and save a photo.</p>`,
     'Got it',
     () => {},
   )
@@ -1494,11 +1783,12 @@ button('save').onclick = () => {
   download(out)
 }
 button('front').onclick = () => frontView(true)
+button('slices').onclick = layOut
 button('cut').onclick = () => {
   if (halved) mend()
   else {
     knife = !knife
-    if (knife) toast('Drag across the bake to cut it in half.')
+    if (knife) toast('Drag across the bake to cut it. One cut halves it, more make slices.')
     view()
   }
 }
@@ -1511,17 +1801,29 @@ function update(t: number, dt: number) {
     loaf.rotation.y += by
     dirty = true
   }
-  // The halves of a cut bake part and turn to show their crumb; once
-  // they rest, the card shows them from the front.
+  // The pieces of a cut bake part where they stand, and once laid out
+  // go to their places on the board, each in a low arc so none passes
+  // through another; when they rest, the card shows them from the front.
   if (halved && !settled) {
-    const k = Math.min(1, (t - cutAt) / 950)
-    layHalves(k)
+    const k = Math.min(1, (t - movedAt) / moveFor),
+      e = k * k * (3 - 2 * k)
+    pieces.forEach((piece, i) => {
+      parts[i].position.lerpVectors(piece.from.p, piece.to.p, e)
+      if (laid) parts[i].position.y += Math.sin(Math.PI * e) * (0.12 + 0.1 * i) * loaf.scale.x
+      parts[i].quaternion.slerpQuaternions(piece.from.q, piece.to.q, e)
+    })
+    dirty = true
     if (k === 1) {
       settled = true
-      card.show('board', new T.Vector3(0, well, 0), plank.scale.x, 'Cut open', {
-        ms: 5200,
-        done: keep,
-      })
+      if (fifth) layOut()
+      else {
+        view()
+        if (laid)
+          card.show('board', new T.Vector3(0, well, 0), plank.scale.x, 'Cut open', {
+            ms: 5200,
+            done: keep,
+          })
+      }
     }
   }
   // Keep a fully risen dough centred in the bowl if it gets turned.

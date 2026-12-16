@@ -132,22 +132,33 @@ export function buildLoaf() {
       // A photo of a real opened cut, ear at the top; main.ts loads it.
       bloom: { value: null as T.Texture | null },
       bloomed: { value: 0 },
-      // Cut in half (slice.ts): the knife's plane in the dough's own space,
-      // normal in xyz and offset in w, and which side of it this drawing
-      // keeps, 1 or -1; 0 is a whole loaf. Each half is one drawing of the
-      // same dough, so main.ts sets `keep`, `eye` (which way the camera
-      // looks, in the dough's space) and `face` (the cut face's normal in
-      // the room) just before each is drawn.
+      // A cut bake (slice.ts). Every piece is one drawing of the same
+      // dough, kept between two upright planes that share the normal in
+      // slab.xyz; main.ts sets these just before each piece is drawn.
+      // `keep` is 1 while the bake is cut. `nigh` is the plane whose cut
+      // face looks toward the camera and `away` the other: each is
+      // (k, d, spare), and the piece keeps k * (n . P - d) + spare > 0, so
+      // (0, 0, 1000) is no plane at all. `eye` is which way the camera
+      // looks, in the dough's space; `face` and `foot` are the normals of
+      // the cut face and of the underside, in the room.
       slab: { value: new T.Vector4(1, 0, 0, 0) },
       keep: { value: 0 },
+      nigh: { value: new T.Vector3(0, 0, 1000) },
+      away: { value: new T.Vector3(0, 0, 1000) },
       eye: { value: new T.Vector3(0, -1, 0) },
       face: { value: new T.Vector3(0, 0, 1) },
+      foot: { value: new T.Vector3(0, -1, 0) },
       // How much nearer in depth one step toward the camera is.
       nearer: { value: 0 },
       // The top of the cut face: its height at `bins` points along the
       // cut, from rimAt.x in steps of rimAt.y. The crust follows it.
       rim: { value: new Array<number>(bins).fill(0) },
       rimAt: { value: new T.Vector2(0, 1) },
+      // What has been spread on that face (daub.ts), if anything, and
+      // the face's width and height in the room, which the sheet covers.
+      spread: { value: null as T.Texture | null },
+      spreadOn: { value: 0 },
+      sheet: { value: new T.Vector2(1, 1) },
       // A photo of real crumb for the cut face; main.ts loads it.
       soft: { value: null as T.Texture | null },
       softened: { value: 0 },
@@ -240,11 +251,16 @@ export function buildLoaf() {
       uniform vec3 glow;
       uniform vec2 wear;
       uniform vec4 slab;
-      uniform float keep,softened,nearer;
-      uniform vec3 eye,face,crumb;
+      uniform float keep,softened,nearer,spreadOn;
+      uniform vec3 eye,face,foot,crumb,nigh,away;
       uniform float rim[${bins}];
-      uniform vec2 rimAt;
-      uniform sampler2D soft;
+      uniform vec2 rimAt,sheet;
+      uniform sampler2D soft,spread;
+      // How high the spread stands at a point of the face's sheet.
+      float stands(vec2 q){
+        float a=texture2D(spread,q).a;
+        return smoothstep(.1,.95,a);
+      }
       varying vec3 N,P,O,M,W,F;
       uniform float smearFlat,flapReach;
       uniform vec2 flapBend;
@@ -273,29 +289,58 @@ export function buildLoaf() {
       }
       void main(){
         gl_FragDepth=gl_FragCoord.z;
-        // Through a cut the eye can reach the underside from within, and
-        // the cut face shows there too; otherwise nothing shows below.
-        if(P.y<under&&(keep==0.||gl_FrontFacing))discard;
-        if(keep!=0.){
-          // Half a loaf: the other side of the knife's plane is gone.
-          float off=dot(slab.xyz,P)-slab.w;
-          if(keep*off<0.)discard;
-          if(!gl_FrontFacing){
-            // Looking in through the cut: the inside of the far crust is
-            // what gets drawn here, so step back along the line of sight
-            // to where it crosses the knife's plane, and show the crumb
-            // there.
-            float tau=off/dot(slab.xyz,eye);
-            if(tau<0.)discard;
+        float low=max(under,0.);
+        if(keep==0.){if(P.y<under)discard;}
+        else{
+          // A piece of a cut bake: what lies beyond its two planes is gone.
+          float along=dot(slab.xyz,P),turned=dot(slab.xyz,eye);
+          float g1=nigh.x*(along-nigh.y)+nigh.z,g2=away.x*(along-away.y)+away.z;
+          if(gl_FrontFacing){
+            if(P.y<low){
+              // Seen from below (a slice leaning back shows its foot):
+              // the underside is flat where the bake stood, a little
+              // further along the line of sight.
+              if(eye.y<1e-4)discard;
+              float far=(low-P.y)/eye.y;
+              vec3 Y=P+eye*far;
+              float by=dot(slab.xyz,Y);
+              if(nigh.x*(by-nigh.y)+nigh.z<0.||away.x*(by-away.y)+away.z<0.)discard;
+              gl_FragDepth=gl_FragCoord.z+far*nearer;
+              vec3 c=mix(crust,dark,.3)*(.8+.16*n(Y*9.)+.1*n(Y*37.));
+              // Bench flour clings to the underside.
+              c=mix(c,vec3(.93,.88,.78),.3*smoothstep(.35,.8,n(Y*5.+3.)));
+              c*=.8+.14*dot(foot,normalize(vec3(-1.,.42,.38)));
+              gl_FragColor=vec4(c*glow,1.);
+              return;
+            }
+            if(g1<0.||g2<0.)discard;
+          }else{
+            // The inside of the crust, seen through a cut: step back along
+            // the line of sight to where it came in through the cut face
+            // that looks at the camera, and show the crumb there. It came
+            // in there only if that is nearer the eye than where it would
+            // leave the piece again, by the other plane or the underside.
+            float out1=nigh.x*turned;
+            if(out1<1e-4)discard;
+            float tau=g1/out1;
+            float least=0.;
+            float in2=-away.x*turned;
+            if(in2>1e-4)least=max(least,-g2/in2);
+            else if(g2<0.)discard;
+            float g3=P.y-low;
+            if(eye.y>1e-4){if(g3/eye.y<tau)discard;}
+            else if(eye.y<-1e-4)least=max(least,g3/eye.y);
+            else if(g3<0.)discard;
+            if(tau<least)discard;
             vec3 X=P-eye*tau;
-            float low=max(under,0.);
-            if(X.y<low)discard;
             // The face is nearer than the crust it was found through.
             gl_FragDepth=gl_FragCoord.z-tau*nearer;
             vec2 at=vec2(dot(X,vec3(-slab.z,0.,slab.x)),X.y);
+            if(at.y<low-.002)discard;
             // Only inside the face's outline: beyond it the line of sight
             // met the plane in thin air, before reaching the crust.
-            float fi=clamp((at.x-rimAt.x)/rimAt.y,0.,${bins - 1}.);
+            float fi=(at.x-rimAt.x)/rimAt.y;
+            if(fi<0.||fi>${bins - 1}.)discard;
             int i0=int(min(floor(fi),${bins - 2}.));
             if(at.y>mix(rim[i0],rim[i0+1],fi-float(i0))+.004)discard;
             // How far in from the crust: the top outline, and the base.
@@ -322,6 +367,30 @@ export function buildLoaf() {
             c*=mix(vec3(.74,.67,.6),vec3(1.),smoothstep(0.,.3,at.y-low));
             // And the light falls off a little down the face.
             c*=.94+.07*smoothstep(0.,1.2,at.y-low);
+            if(spreadOn>.5){
+              // What was spread here: a photo of the real thing, painted
+              // into the face's sheet. It stands a little proud of the
+              // crumb, so its edge is lit like a soft relief and catches
+              // the window, and it lies thin at its rim.
+              vec2 q=vec2(at.x-rimAt.x,at.y-low)/sheet;
+              vec4 jam=texture2D(spread,q);
+              float on=smoothstep(.16,.5,jam.a),body=smoothstep(.3,1.,jam.a);
+              vec3 tone=jam.rgb;
+              float shiny=mix(1.,.2,smoothstep(.3,.8,dot(tone,vec3(.333))));
+              vec2 d=3./vec2(1024.,512.);
+              vec2 slope=vec2(stands(q+vec2(d.x,0.))-stands(q-vec2(d.x,0.)),stands(q+vec2(0.,d.y))-stands(q-vec2(0.,d.y)))/(2.*d*sheet)*.075;
+              vec3 lie=normalize(vec3(-slope,1.));
+              vec3 lamp=normalize(vec3(-.5,.62,.6));
+              float soften=dot(lie,lamp)/lamp.z;
+              float shine=pow(max(0.,dot(lie,normalize(lamp+vec3(0.,0.,1.)))),30.);
+              // Its rounded edge turns a little to or from the window; no
+              // bright ring round it.
+              vec3 paste=tone*(.8+.2*clamp(soften,.3,1.25));
+              paste+=shiny*.3*shine*body*vec3(1.,.96,.9);
+              // A soft shade on the crumb just outside the spread's edge.
+              c*=1.-.16*smoothstep(.02,.16,jam.a)*(1.-on);
+              c=mix(c,paste*lit,on);
+            }
             c*=glow;
             gl_FragColor=vec4(c,1.);
             return;
