@@ -95,7 +95,8 @@ function shadow(w: number, d: number, x: number, z: number, opacity: number, cor
       depthWrite: false,
       vertexShader:
         'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,${opacity.toFixed(3)}*(1.-smoothstep(${core.toFixed(3)},1.,length(p))));}`,
+      uniforms: { strength: { value: opacity } },
+      fragmentShader: `uniform float strength;varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,strength*(1.-smoothstep(${core.toFixed(3)},1.,length(p))));}`,
     }),
   )
   plane.rotation.x = -Math.PI / 2
@@ -687,6 +688,14 @@ function go(next: number) {
     dough.material.uniforms.under.value = sit.sink
     const foot = sit.foot * size,
       wide = sit.wide * size
+    // A bake that overhangs its foot, like a muffin's cap, shades the
+    // plate beneath it and its own stem; a loaf, which hardly does, is
+    // left as it is.
+    const overhang = Math.min(0.5, Math.max(0, (sit.wide - sit.foot) / sit.wide - 0.08))
+    dough.material.uniforms.overhang.value = overhang
+    touch.material.uniforms.strength.value = 0.45 + 1.2 * overhang
+    onDish.material.uniforms.strength.value = 0.14 + 1.6 * overhang
+    cast.material.uniforms.strength.value = 0.3 + 0.25 * overhang
     touch.scale.set(foot * 1.025, foot * 1.025, 1)
     touch.position.set(0.008 * foot, well + 0.003, 0.012 * foot)
     onDish.scale.set(wide * 1.12, wide * 1.12, 1)
