@@ -69,6 +69,9 @@ import { stretching, type Move, type Report } from './stretch'
 import { filling } from './filling'
 import { folding, type Folded } from './folding'
 import { due } from './fold'
+import { shaping } from './shaping'
+import { baskets, form, measures, nest, taut, type Loaf, type Shaped } from './shape'
+import { basket } from './basket'
 import {
   sprinkles,
   spreads,
@@ -333,6 +336,13 @@ let sheetDone = false
 const fill = filling(dough, scene, camera, () => sheet.look())
 // Fold & roll: the filled sheet folded in three, pressed and rolled up.
 const folder = folding(dough, clay, camera, folded)
+// Shape: the risen dough drawn tight into a round or an oval loaf. Proof:
+// that loaf in its basket.
+const shaper = shaping(dough, clay, camera, shaped)
+const cane = basket(scene, camera, () => (dirty = true))
+// The shade between the dough and the basket's wall.
+const inBasket = shadow(2, 2, 0, 0, 0.8, 0.8)
+inBasket.visible = false
 let scoop: 'sprinkle' | 'spread' = 'sprinkle',
   sprinkle: Sprinkle = 'petals',
   spread: Spread = 'jam'
@@ -852,6 +862,10 @@ canvas.onpointerdown = (e) => {
     if (e.button !== 2) foldStart(e.pointerId, x, y)
     return
   }
+  if (stage === 'shape') {
+    if (e.button !== 2) shapeStart(e.pointerId, x, y)
+    return
+  }
   if (stage === 'score' && mode === 'cut' && e.button !== 2)
     return cutStart(e.pointerId, x, y)
   begin(e.pointerId, pointerTool(e), x, y)
@@ -876,6 +890,7 @@ canvas.onpointermove = (e) => {
   }
   fill.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   folder.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
+  shaper.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
 }
 canvas.onlostpointercapture = (e) => {
   if (lifting?.id === e.pointerId) {
@@ -890,6 +905,7 @@ canvas.onlostpointercapture = (e) => {
   if (spreading.delete(e.pointerId)) keep()
   fill.end(e.pointerId)
   folder.end(e.pointerId)
+  shaper.end(e.pointerId)
   cutEnd(e.pointerId)
   clay.end(e.pointerId)
 }
@@ -900,6 +916,7 @@ function animate(t: number) {
   prev = t
   update(t, dt)
   folder.frame(dt)
+  if ((stage === 'bake' || stage === 'photo') && loafed()) turnShadows()
   const moved = clay.step(dt)
   sheet.frame(dt, moved)
   const filled = fill.frame(dt)
@@ -985,6 +1002,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
       sheet.end(-1 - id)
       fill.end(-1 - id)
       folder.end(-1 - id)
+      shaper.end(-1 - id)
       return
     }
     if ('aim' in seen) {
@@ -1004,7 +1022,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
   })
   if (g2) seenAs(actions, time)
   const [a, b] = actions
-  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill' && stage !== 'fold') {
+  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill' && stage !== 'fold' && stage !== 'shape') {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
@@ -1063,6 +1081,15 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
       return
     }
     folder.end(id)
+    if (stage === 'shape') {
+      // A pinch, a fist or a pointing finger takes hold of the dough.
+      const down = ['pinch', 'point', 'fist'].includes(action.pose)
+      if (!down) shaper.end(id)
+      else if (!shaper.holds.has(id)) shapeStart(id, x, y)
+      else shaper.move(id, x, y)
+      return
+    }
+    shaper.end(id)
     const tool: Tool | undefined =
       stage === 'knead'
         ? 'tool' in action
@@ -1242,6 +1269,7 @@ type Snapshot = {
   finish: Finish
   fill: Filling
   fold: Folded
+  shaped: Shaped
   rot: number
 }
 const snapshots: Partial<Record<Step, Snapshot>> = {},
@@ -1264,6 +1292,7 @@ function snapshot() {
     finish: { ...finish, powders: [...finish.powders], cuts: [...finish.cuts] },
     fill: fill.copy(),
     fold: folder.copy(),
+    shaped: shaper.copy(),
     rot: loaf.rotation.y,
   }
 }
@@ -1272,6 +1301,7 @@ function restore(s: Snapshot) {
   if (stage === 'stretch') sheet.show(true)
   fill.set(s.fill)
   folder.set(s.fold)
+  shaper.set(s.shaped)
   dough.seasoning.array.set(s.coat)
   dough.tone.array.set(s.tone)
   dough.seasoning.needsUpdate = dough.tone.needsUpdate = true
@@ -1360,6 +1390,79 @@ function folded(f: Folded, tucked: boolean) {
     const at = new T.Vector3(folder.middle, 0.5, 0).project(camera)
     fx.dust(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5)
   }
+}
+// Shaping: each drag toward the player draws the dough's skin tighter.
+function shapeStart(id: number, x: number, y: number) {
+  const save = snapshot()
+  if (!shaper.begin(id, x, y)) return
+  remember(save)
+  fx.dust(x, y)
+}
+/** Says how tight the loaf is drawn, and which loaf it is. */
+function shaped(s: Shaped) {
+  if (stage !== 'shape') return
+  dirty = true
+  const words =
+    s.tight >= 0.98
+      ? 'Smooth and tight!'
+      : s.tight >= taut
+        ? 'Nearly there. A few more pulls'
+        : s.tight > 0.02
+          ? 'Keep drawing it toward you'
+          : 'Drag the dough toward you to tighten it'
+  if (words !== told) el('progress').querySelector('span')!.textContent = told = words
+  el('progress').querySelector('i')!.style.width = s.tight * 100 + '%'
+  for (const name of ['Round', 'Oval'])
+    button(name).setAttribute('aria-pressed', String(name.toLowerCase() === s.kind))
+}
+/** The dough has been shaped into a loaf in this bake: after the Shape
+ *  step of the full bake. */
+const loafed = () => steps.includes('shape') && at > steps.indexOf('shape')
+/** The loaf in its basket, `p` of the way through its proof. */
+function proofing(p: number) {
+  const { kind, tight } = shaper.now
+  const fit = nest(dough.unit, clay.rest, kind, tight, p)
+  clay.restore(clay.rest)
+  // The wall shades the dough's sides, and less of it as it fills the
+  // basket.
+  const u = dough.material.uniforms
+  u.sunk.value = fit.shoulder
+  u.shade.value = 0.62 - 0.2 * p
+  u.nook.value.set(baskets[kind].a, baskets[kind].b, baskets[kind].high, baskets[kind].square)
+  // Between the dough and the wall it is dark, most of all against the
+  // dough.
+  const room = baskets[kind],
+    gap = fit.wall
+  inBasket.scale.set(room.a * gap, room.b * gap, 1)
+  inBasket.position.y = fit.shoulder - 0.05
+  inBasket.material.uniforms.core.value = (0.96 * fit.reach) / gap
+  inBasket.material.uniforms.power.value = 0.6
+}
+/** The proofed loaf turned out of its basket onto the table, smooth side
+ *  up, with the cane's rings left on it in flour. */
+function turnOut() {
+  const { kind, tight } = shaper.now,
+    xyz = clay.rest
+  form(dough.unit, xyz, kind, tight)
+  clay.restore(xyz)
+  finish = { powders: ['flour'], glaze: null, cuts: [] }
+  showFinish()
+}
+/** The fixed round shadows were made for the kneaded ball; under a loaf
+ *  they take its length and width, and turn with it. */
+function loafShadows() {
+  if (!loafed() || (stage !== 'bake' && stage !== 'photo')) {
+    for (const s of [...shadows, touch, onDish, cast]) s.rotation.z = 0
+    return
+  }
+  const [ax, , az] = measures(shaper.now.kind, shaper.now.tight)
+  if (stage === 'bake')
+    shadows.forEach((s) => s.scale.set((loaf.scale.x * ax) / 1.63, (loaf.scale.x * az) / 1.515, 1))
+  else for (const s of [touch, onDish, cast]) s.scale.y = (s.scale.x * az) / ax
+  turnShadows()
+}
+function turnShadows() {
+  for (const s of [...shadows, touch, onDish, cast]) s.rotation.z = loaf.rotation.y
 }
 let told = ''
 /** Says how the sheet is coming along, and unlocks the next step. */
@@ -1543,7 +1646,10 @@ function kinds() {
 }
 function view() {
   dirty = true
-  el('pick').hidden = el('flavours').hidden = stage !== 'knead'
+  el('flavours').hidden = stage !== 'knead'
+  // The full bake makes a loaf, shaped round or oval further on.
+  el('pick').hidden = stage !== 'knead' || full
+  el('shapeTools').hidden = stage !== 'shape'
   el('season').hidden = stage !== 'score'
   const topped = stage === 'photo' && laid && settled
   el('fillTools').hidden = stage !== 'fill'
@@ -1571,8 +1677,8 @@ function view() {
       'aria-pressed',
       String((name === 'Muffin') === muffin),
     )
-  el('progress').hidden = !timed(stage) && stage !== 'stretch' && stage !== 'fold'
-  button('undo').hidden = !['knead', 'score', 'stretch', 'fill', 'fold'].includes(stage)
+  el('progress').hidden = !timed(stage) && !['stretch', 'fold', 'shape'].includes(stage)
+  button('undo').hidden = !['knead', 'score', 'stretch', 'fill', 'fold', 'shape'].includes(stage)
   button('undo').disabled = !history.length
   button('save').hidden = button('front').hidden = stage !== 'photo'
   markSteps(at)
@@ -1596,6 +1702,8 @@ const nextLabel: Partial<Record<Step, string>> = {
   fill: 'Fill it',
   fold: 'Fold it',
   rise: 'Let it rise',
+  shape: 'Shape it',
+  proof: 'Proof it',
   score: 'Dust & score',
   bake: 'Bake',
   photo: 'Take out',
@@ -1617,6 +1725,7 @@ function go(next: number) {
   if (next > at && !timed(stage)) snapshots[stage] = snapshot()
   for (const id of [...drawing.keys()]) cutEnd(id)
   if (next > at && stage === 'fill') recipe.fillings = fillers(fill.now)
+  if (next > at && stage === 'shape') recipe.loaf = shaper.now.kind
   if (next > at && stage === 'score') {
     recipe.toppings = toppingsUsed()
     recipe.cuts = finish.cuts.length
@@ -1643,6 +1752,8 @@ function go(next: number) {
     sheet.show(true, false, false)
     sheet.own()
   } else sheet.show(stage === 'stretch', true)
+  // A loaf on the table has the shadow of its own shape.
+  if (stage === 'shape' || (stage === 'score' && loafed())) sheet.own()
   // Coming back to it the filling is as it was left, and it goes on into
   // the folding; otherwise there is none.
   fill.set((stage === 'fill' && !arrived) || stage === 'fold' ? fill.now : noFilling())
@@ -1652,6 +1763,21 @@ function go(next: number) {
     if (arrived) folder.start()
     folded(folder.now, false)
   }
+  shaper.show(stage === 'shape')
+  if (stage === 'shape') {
+    if (arrived) shaper.start()
+    shaped(shaper.now)
+  }
+  cane.show(stage === 'proof' ? shaper.now.kind : undefined)
+  inBasket.visible = stage === 'proof'
+  dough.material.uniforms.nook.value.setScalar(0)
+  // Out of the basket the loaf wears the flour its cane left.
+  const turned = loafed() && at > steps.indexOf('proof'),
+    [ax, high, az] = measures(shaper.now.kind, shaper.now.tight)
+  dough.material.uniforms.coil.value.set(ax, az, high, turned ? 1 : 0)
+  // Out of its basket the loaf is turned over; coming back to Dust & score
+  // from the oven it is as it was left.
+  if (stage === 'score' && arrived && steps[at - 1] === 'proof') turnOut()
   updateKitchen()
   dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value =
     stage === 'photo' ? 1 : 0
@@ -1688,12 +1814,13 @@ function go(next: number) {
     for (const s of shadows) s.visible = false
   }
   else dough.material.uniforms.sunk.value = 0
+  dough.material.uniforms.shade.value = 1
   setLid(0)
   dish.visible = stage === 'photo'
   for (const s of served) s.visible = dish.visible
   dough.material.uniforms.under.value = -9
   // The plate's picture has its own shadow on the table.
-  for (const s of shadows) s.visible = stage !== 'photo' && !potted
+  for (const s of shadows) s.visible = stage !== 'photo' && stage !== 'proof' && !potted
   if (stage === 'photo') {
     // The bake is seated in the plate's well, so its rounded underside
     // doesn't read as a gap; what would be below the plate is not drawn.
@@ -1740,6 +1867,8 @@ function go(next: number) {
     riseFit = fitInBowl(clay.rest, riseFrom, riseTo)
     rise(0)
   }
+  if (stage === 'proof') proofing(0)
+  loafShadows()
   if (stage === 'score') {
     clay.powder.splice(0, 3, ...powders[powder].colour)
     setMode(mode)
@@ -1751,6 +1880,7 @@ function go(next: number) {
     toast('Sprinkle or spread a filling: one paste and two kinds of sprinkles at most.', 5000)
   }
   if (stage === 'fold') toast('Fold it in three like a letter, press it down, then roll it up.', 5000)
+  if (stage === 'shape') toast('Pick a round or an oval loaf, then drag the dough toward you to draw it tight.', 5000)
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)
@@ -1785,6 +1915,12 @@ button('Muffin').onclick = () => {
   if (!muffin) confirmReset(true)
 }
 button('Sprinkle').onclick = () => setScoop('sprinkle')
+for (const kind of ['round', 'oval'] as Loaf[])
+  button(kind === 'round' ? 'Round' : 'Oval').onclick = () => {
+    if (stage !== 'shape' || shaper.now.kind === kind) return
+    remember(snapshot())
+    shaper.make(kind)
+  }
 button('Spread').onclick = () => setScoop('spread')
 button('Dust').onclick = () => setMode('dust')
 button('Glaze').onclick = () => setMode('glaze')
@@ -1937,7 +2073,7 @@ function update(t: number, dt: number) {
       open = potted && lifted ? part(liftedAt + 700, 8000) : 0
     progress = potted
       ? 0.5 * covered + 0.5 * open
-      : part(started, stage === 'rise' ? 6500 : 8500)
+      : part(started, stage === 'bake' ? 8500 : 6500)
     const p = ease(progress)
     if (potted && lifted && lidOff < 1) setLid(Math.max(lidOff, part(liftedAt, 1100)))
     if (stage === 'rise') {
@@ -1948,6 +2084,8 @@ function update(t: number, dt: number) {
       fabric.scale.y = 1 + 0.3 * p
       rise(p)
       if (fabric.visible) cover()
+    } else if (stage === 'proof') {
+      proofing(p)
     } else if (potted) {
       // Under the lid the dough springs up and its cuts open, but it
       // stays pale; it only browns once the lid is off.
@@ -1967,7 +2105,9 @@ function update(t: number, dt: number) {
       progress < 1
         ? stage === 'rise'
           ? 'Letting it rise…'
-          : !potted
+          : stage === 'proof'
+            ? 'Proofing in its basket…'
+            : !potted
             ? 'Baking…'
             : lifted
               ? 'Lid off · 15 min'
@@ -1975,8 +2115,12 @@ function update(t: number, dt: number) {
                 ? 'Lid on · 25 min'
                 : 'Lift the lid!'
         : stage === 'rise'
-          ? 'Ready to dust and score!'
-          : 'Golden and ready!'
+          ? steps[at + 1] === 'shape'
+            ? 'Risen! Ready to shape'
+            : 'Ready to dust and score!'
+          : stage === 'proof'
+            ? 'Proofed! Ready to dust and score'
+            : 'Golden and ready!'
     el('progress').querySelector('i')!.style.width = progress * 100 + '%'
     if (potted && covered === 1 && !lifted && button('next').disabled) {
       view()

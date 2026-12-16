@@ -114,6 +114,16 @@ export function buildLoaf() {
       sunk: { value: 0 },
       // How dark that shade is at its deepest, 0 to 1.
       shade: { value: 1 },
+      // Set while the dough lies in a proofing basket: half the width and
+      // half the depth of the basket's opening, the height of its rim and
+      // how square its ends are (2 is an ellipse). The wall toward the
+      // window keeps the light off the dough below it, and it is dim down
+      // between dough and wall.
+      nook: { value: new T.Vector4() },
+      // Set once the dough has been turned out of its basket: half the
+      // loaf's width and depth, its height, and how much flour (0 to 1)
+      // the basket's coiled cane left on it, in rings from its crown.
+      coil: { value: new T.Vector4() },
       // The light where the dough is shown, as a tint over everything: a
       // close-up in the dark oven is dimmer and warmer than the kitchen.
       glow: { value: new T.Vector3(1, 1, 1) },
@@ -248,6 +258,8 @@ export function buildLoaf() {
       uniform sampler2D bloom;
       uniform float bloomed;
       uniform float under,overhang,sunk,shade,band;
+      uniform vec4 nook;
+      uniform vec4 coil;
       uniform vec3 glow;
       uniform vec2 wear;
       uniform vec4 slab;
@@ -523,15 +535,29 @@ export function buildLoaf() {
         // sugar lie in a soft even coat and stay white. A cut that opened in
         // the oven shows fresh dough, so no powder is left inside it.
         float speck=smoothstep(.43,.7,grain*.68+crumbs*.32);
-        float dust=smoothstep(.06,.75,coat.x);
-        float pale=smoothstep(.6,.95,dot(powder,vec3(.333)));
+        // A proofing basket leaves its flour on the loaf: one band for each
+        // turn of its cane, winding out from the crown, broken where the
+        // dough didn't touch, and thinning out down the sides.
+        float floured=coat.x;
+        vec3 powdered=powder;
+        if(coil.w>0.){
+          float around=atan(P.z/coil.y,P.x/coil.x)/6.2832;
+          float down=atan(length(P.xz/coil.xy),max(P.y,0.)/coil.z)/1.5708;
+          float turn=fract(down*10.5+around+.11*(n(P*7.)-.5));
+          float band_=smoothstep(.1,.3,turn)*(1.-smoothstep(.62,.86,turn));
+          float left=coil.w*mix(1.,.8,bake)*smoothstep(.12,.42,P.y/coil.z)*(.16+.54*band_*(.4+.6*smoothstep(.15,.7,.6*n(P*4.5+3.)+.4*n(P*13.))));
+          powdered=mix(powder,vec3(1.07,1.03,.96),left/(left+coat.x+1e-4));
+          floured=max(coat.x,left);
+        }
+        float dust=smoothstep(.06,.75,floured);
+        float pale=smoothstep(.6,.95,dot(powdered,vec3(.333)));
         float veil=.74+.26*smoothstep(.3,.7,crumbs*.6+pores*.4);
         // A floured crust crackles as it bakes: the flour thins where the
         // crust photo is darkest.
         veil*=mix(1.,.68+.32*smoothstep(.72,1.02,relief),baked);
         float cover=dust*mix(.25+.72*speck,veil,pale);
         cover*=1.-torn;
-        vec3 dustc=powder*mix(vec3(1.-.22*bake),mix(vec3(1.),vec3(1.,.965,.9),bake),pale);
+        vec3 dustc=powdered*mix(vec3(1.-.22*bake),mix(vec3(1.),vec3(1.,.965,.9),bake),pale);
         base=mix(base,dustc*(.95+.1*crumbs),cover);
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
         c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
@@ -605,6 +631,16 @@ export function buildLoaf() {
         }
         // Down in a pot its walls keep the light off the dough's sides.
         c*=mix(vec3(1.),mix(mix(vec3(1.),vec3(.44,.34,.27),shade),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
+        // In a basket the wall toward the window shades the dough: a point
+        // is lit if the light, coming down from behind and to the left,
+        // clears the rim on its way to it.
+        if(nook.z>0.){
+          float below=max(0.,nook.z-W.y);
+          vec2 through=abs((W.xz+vec2(-.55,-1.1)*below)/nook.xy),here=abs(W.xz/nook.xy);
+          float lost=smoothstep(.62,1.12,pow(pow(through.x,nook.w)+pow(through.y,nook.w),1./nook.w));
+          float close=smoothstep(.6,1.,pow(pow(here.x,nook.w)+pow(here.y,nook.w),1./nook.w))*smoothstep(0.,.35,below);
+          c*=mix(vec3(1.),vec3(.6,.49,.4),.7*lost)*mix(vec3(1.),vec3(.7,.58,.47),.75*close);
+        }
         c*=glow;
         c+=fire*vec3(.13,.022,-.064);
         // Sheer dough glows a little with the light coming through it, and
