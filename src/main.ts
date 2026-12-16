@@ -42,6 +42,8 @@ import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, seat, well } from './plate'
+import { board } from './board'
+import { cutAlong, outline, lay, boardWide, type Cut } from './slice.ts'
 import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
@@ -87,6 +89,15 @@ new T.TextureLoader().load('./cut.webp', (bloom) => {
   dough.material.uniforms.bloomed.value = 1
   dirty = true
 })
+new T.TextureLoader().load('./crumb.webp', (soft) => {
+  // The crumb on a cut face; mirrored so the repeat has no seam.
+  soft.wrapS = soft.wrapT = T.MirroredRepeatWrapping
+  soft.colorSpace = T.NoColorSpace
+  soft.anisotropy = 4
+  dough.material.uniforms.soft.value = soft
+  dough.material.uniforms.softened.value = 1
+  dirty = true
+})
 const { loaf, shape } = dough
 scene.add(loaf)
 function shadow(w: number, d: number, x: number, z: number, opacity: number, core = 0.43) {
@@ -99,8 +110,15 @@ function shadow(w: number, d: number, x: number, z: number, opacity: number, cor
         'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       // Full strength out to `core` of the radius, then fading to the
       // edge; a `power` above 1 makes it drop off fast and trail away.
-      uniforms: { strength: { value: opacity }, core: { value: core }, power: { value: 1 } },
-      fragmentShader: `uniform float strength,core,power;varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,strength*pow(1.-smoothstep(core,1.,length(p)),power));}`,
+      // `tint` is the shadow's colour: a warm brown on the pale table, and
+      // something darker for a dark surface, where that would not show.
+      uniforms: {
+        strength: { value: opacity },
+        core: { value: core },
+        power: { value: 1 },
+        tint: { value: new T.Vector3(0.234, 0.092, 0.025) },
+      },
+      fragmentShader: `uniform float strength,core,power;uniform vec3 tint;varying vec2 p; void main(){gl_FragColor=vec4(tint,strength*pow(1.-smoothstep(core,1.,length(p)),power));}`,
     }),
   )
   plane.rotation.x = -Math.PI / 2
@@ -184,6 +202,7 @@ const card = closeUp(
   scene,
   1,
   (by) => {
+    if (halved) return
     loaf.rotation.y += by
     dirty = true
   },
@@ -212,6 +231,8 @@ function download(picture: HTMLCanvasElement, suffix = '') {
   a.click()
 }
 function frontView(stay: boolean) {
+  if (halved)
+    return card.show('board', new T.Vector3(0, well, 0), plank.scale.x, 'Front view', { stay })
   card.show(
     'plate',
     new T.Vector3(0, well, 0),
@@ -315,6 +336,167 @@ function showFinish() {
   u.glazeGloss.value = g.gloss
   dirty = true
 }
+// Cut in half (slice.ts). The halves are two drawings of the same dough,
+// `loaf` and `twin`, each keeping one side of the knife's plane and showing
+// the crumb on its cut face; they are laid apart on a board, which takes
+// the plate's place.
+const twin = new T.Mesh(dough.geo, dough.material)
+twin.visible = false
+twin.layers.enable(1)
+scene.add(twin)
+const plank = board(scene, () => (dirty = true))
+// Each half's shadows on the board: where it stands, and a soft one
+// falling to the front right like every other shadow here.
+const halfShade = [0, 1].map(() => {
+  const s = { touch: shadow(2, 2, 0, 0, 0, 0.88), cast: shadow(2, 2, 0, 0, 0, 0.5) }
+  s.cast.material.uniforms.power.value = 1.5
+  for (const m of [s.touch, s.cast]) {
+    // The board is dark walnut: the table's brown shadow would be lost on it.
+    m.material.uniforms.tint.value.set(0.06, 0.025, 0.012)
+    m.visible = false
+    m.layers.enable(1)
+  }
+  return s
+})
+let halved: Cut | undefined,
+  // The cut face (see `outline`), when the cut was made, how the loaf
+  // was turned then, and whether the halves have come to rest.
+  face = outline([], [], { n: [1, 0], d: 0 }),
+  cutAt = 0,
+  cutFrom = 0,
+  settled = true,
+  // The knife is in hand at the Finish step, and the drag it is making.
+  knife = false,
+  stroke: { id: number; from: [number, number]; to: [number, number] } | undefined
+const unturn = new T.Quaternion()
+;[loaf, twin].forEach((mesh, i) => {
+  // The one material draws both halves: say which just before each.
+  mesh.onBeforeRender = (_r, _s, cam) => {
+    const u = dough.material.uniforms
+    u.keep.value = halved ? (i ? -1 : 1) : 0
+    if (halved) {
+      unturn.copy(mesh.quaternion).invert()
+      u.eye.value.set(0, 0, -1).transformDirection(cam.matrixWorld).applyQuaternion(unturn)
+      u.face.value
+        .set(-halved.n[0], 0, -halved.n[1])
+        .multiplyScalar(i ? -1 : 1)
+        .applyQuaternion(mesh.quaternion)
+      const view = cam as T.OrthographicCamera
+      u.nearer.value = mesh.scale.x / (view.far - view.near)
+    }
+    dough.material.uniformsNeedUpdate = true
+  }
+})
+const line = document.createElement('div')
+line.id = 'knife'
+line.hidden = true
+el('studio').append(line)
+/** Lays the halves `k` of the way from the whole loaf to their places. */
+function layHalves(k: number) {
+  if (!halved) return
+  const size = loaf.scale.x,
+    e = k * k * (3 - 2 * k)
+  ;[loaf, twin].forEach((mesh, i) => {
+    const to = lay(halved!, i ? -1 : 1, size, face.half, face.mid)
+    const by = Math.atan2(Math.sin(to.turn - cutFrom), Math.cos(to.turn - cutFrom))
+    mesh.rotation.y = cutFrom + by * e
+    mesh.position.set(to.x * e, loaf.position.y, to.z * e)
+    mesh.scale.copy(loaf.scale)
+    const w = face.half * size,
+      d = face.deep[i] * size,
+      sin = Math.sin(to.aim),
+      cos = Math.cos(to.aim),
+      s = halfShade[i]
+    // The half's body lies behind its face.
+    const x = to.face[0] - sin * 0.36 * d,
+      z = to.face[1] - cos * 0.36 * d
+    s.touch.rotation.set(-Math.PI / 2, 0, to.aim)
+    s.touch.scale.set(w * 1.03, d * 0.64, 1)
+    s.touch.position.set(x + 0.01 * w, well + 0.003, z + 0.015 * w)
+    s.touch.material.uniforms.strength.value = 0.5 * e
+    s.cast.rotation.set(-Math.PI / 2, 0, to.aim)
+    s.cast.scale.set(w * 1.18, d * 0.95, 1)
+    s.cast.position.set(x + 0.13 * w, well + 0.002, z + 0.11 * w)
+    s.cast.material.uniforms.strength.value = 0.34 * e
+  })
+  dirty = true
+}
+/** Cuts the served bake in half and lays the halves on the board. */
+function slice(cut: Cut) {
+  const o = outline(clay.rest, dough.geo.index!.array, cut)
+  if (o.half < 0.2) return
+  halved = cut
+  face = o
+  cutAt = performance.now()
+  cutFrom = loaf.rotation.y
+  settled = false
+  knife = false
+  spin = 0
+  const u = dough.material.uniforms
+  u.slab.value.set(cut.n[0], 0, cut.n[1], cut.d)
+  u.rim.value = o.tops
+  u.rimAt.value.set(o.from, o.step)
+  dough.material.side = T.DoubleSide
+  dough.material.needsUpdate = true
+  twin.visible = plank.visible = true
+  dish.visible = false
+  for (const s of served) s.visible = false
+  for (const s of halfShade) s.touch.visible = s.cast.visible = true
+  const r = boardWide * o.half * loaf.scale.x
+  plank.scale.set(r, 1, r)
+  layHalves(0)
+  view()
+}
+/** Makes the bake whole again, back on its plate. */
+function mend(show = true) {
+  if (!halved) return
+  halved = undefined
+  settled = true
+  dough.material.side = T.FrontSide
+  dough.material.needsUpdate = true
+  twin.visible = plank.visible = false
+  for (const s of halfShade) s.touch.visible = s.cast.visible = false
+  loaf.position.x = loaf.position.z = 0
+  loaf.rotation.y = cutFrom
+  if (show) {
+    dish.visible = true
+    for (const s of served) s.visible = true
+    view()
+  }
+}
+/** Where a point of the screen is on the table, in the dough's space. */
+function onTable(x: number, y: number): [number, number] {
+  const p = new T.Vector3((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight, 0).unproject(camera),
+    way = camera.getWorldDirection(new T.Vector3())
+  p.addScaledVector(way, (0.5 - p.y) / way.y)
+  loaf.worldToLocal(p)
+  return [p.x, p.z]
+}
+function showStroke() {
+  line.hidden = !stroke
+  if (!stroke) return
+  const dx = stroke.to[0] - stroke.from[0],
+    dy = stroke.to[1] - stroke.from[1]
+  line.style.left = stroke.from[0] + 'px'
+  line.style.top = stroke.from[1] + 'px'
+  line.style.width = Math.hypot(dx, dy) + 'px'
+  line.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)'
+}
+function endStroke() {
+  if (!stroke) return
+  const { from, to } = stroke
+  stroke = undefined
+  showStroke()
+  const xyz = clay.rest,
+    mid: [number, number] = [0, 0]
+  for (let i = 0; i < xyz.length; i += 3) {
+    mid[0] += (xyz[i] * 3) / xyz.length
+    mid[1] += (xyz[i + 2] * 3) / xyz.length
+  }
+  const cut = cutAlong(onTable(...from), onTable(...to), mid)
+  if (cut) slice(cut)
+  else toast('Drag right across the bake to cut it in half.')
+}
 function reset(m = false) {
   muffin = m
   recipe = { ...newRecipe(m ? 'muffin' : 'bread'), flavour: recipe.flavour }
@@ -339,7 +521,13 @@ canvas.onpointerdown = (e) => {
     return
   }
   if (timed(stage)) return
+  // The halves stay as they are laid; with the knife in hand a drag cuts.
+  if (halved) return
   canvas.setPointerCapture(e.pointerId)
+  if (stage === 'photo' && knife && e.button !== 2) {
+    stroke = { id: e.pointerId, from: [e.clientX, e.clientY], to: [e.clientX, e.clientY] }
+    return showStroke()
+  }
   const x = e.clientX / innerWidth,
     y = e.clientY / innerHeight
   if (stage === 'score' && mode === 'cut' && e.button !== 2)
@@ -351,6 +539,10 @@ canvas.onpointermove = (e) => {
     setLid(Math.min(0.5, (lifting.from - e.clientY) / (2.2 * scale())))
   if (drawing.has(e.pointerId))
     cutMove(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
+  if (stroke?.id === e.pointerId) {
+    stroke.to = [e.clientX, e.clientY]
+    showStroke()
+  }
   if (clay.strokes.has(e.pointerId)) {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
@@ -363,6 +555,7 @@ canvas.onlostpointercapture = (e) => {
     if (lidOff > 0.12) liftLid()
     else setLid(0)
   }
+  if (stroke?.id === e.pointerId) endStroke()
   cutEnd(e.pointerId)
   clay.end(e.pointerId)
 }
@@ -458,7 +651,7 @@ function onHands(h: Map<number, Hand>) {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
-    if (angle !== undefined) loaf.rotation.y += turn(angle, next) * 1.8
+    if (angle !== undefined && !halved) loaf.rotation.y += turn(angle, next) * 1.8
     angle = next
     return
   }
@@ -741,7 +934,15 @@ function view() {
   dirty = true
   el('pick').hidden = el('flavours').hidden = stage !== 'knead'
   el('season').hidden = el('kinds').hidden = stage !== 'score'
-  canvas.classList.toggle('blade', mode === 'cut' && stage === 'score')
+  canvas.classList.toggle(
+    'blade',
+    (mode === 'cut' && stage === 'score') || (stage === 'photo' && knife && !halved),
+  )
+  button('cut').hidden = stage !== 'photo'
+  button('cut').setAttribute('aria-pressed', String(knife && !halved))
+  button('cut').innerHTML =
+    icon(halved ? 'Undo2' : 'Slice', 18) +
+    (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut in half')
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
   for (const name of ['Bread', 'Muffin'])
@@ -777,6 +978,10 @@ function go(next: number) {
   if (next === at && next !== 0) return
   card.close()
   spin = 0
+  mend(false)
+  knife = false
+  stroke = undefined
+  showStroke()
   clay.strokes.clear()
   if (next < at) {
     const from = snapshotFor(steps, next)
@@ -946,7 +1151,7 @@ button('help').onclick = () =>
 <p>Pick bread or a muffin, and a dough flavour. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
 <p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
-<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. You can save a photo at the end.</p>`,
+<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, <b>Cut in half</b> and drag across the bake to see inside, and save a photo.</p>`,
     'Got it',
     () => {},
   )
@@ -1016,6 +1221,14 @@ button('save').onclick = () => {
   download(out)
 }
 button('front').onclick = () => frontView(true)
+button('cut').onclick = () => {
+  if (halved) mend()
+  else {
+    knife = !knife
+    if (knife) toast('Drag across the bake to cut it in half.')
+    view()
+  }
+}
 function update(t: number, dt: number) {
   fx.draw(t, dt, stage)
   // Served, the bake makes one slow turn on its card.
@@ -1024,6 +1237,19 @@ function update(t: number, dt: number) {
     spin -= by
     loaf.rotation.y += by
     dirty = true
+  }
+  // The halves of a cut bake part and turn to show their crumb; once
+  // they rest, the card shows them from the front.
+  if (halved && !settled) {
+    const k = Math.min(1, (t - cutAt) / 950)
+    layHalves(k)
+    if (k === 1) {
+      settled = true
+      card.show('board', new T.Vector3(0, well, 0), plank.scale.x, 'Cut open', {
+        ms: 5200,
+        done: keep,
+      })
+    }
   }
   // Keep a fully risen dough centred in the bowl if it gets turned.
   if (stage === 'rise' && progress === 1) rise(1)

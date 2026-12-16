@@ -461,7 +461,8 @@ nav .done span:after {
   color: #ffedcf;
 }
 #save,
-#front {
+#front,
+#cut {
   height: 46px;
   padding: 0 18px;
 }
@@ -745,6 +746,7 @@ body[data-stage='bake'] #cameraArea small {
   }
   #next,
   #front,
+  #cut,
   #save {
     height: 43px;
     min-width: 0;
@@ -881,6 +883,7 @@ body[data-stage='bake'] #cameraArea small {
   }
   #next,
   #front,
+  #cut,
   #save {
     font-size: 13px;
     min-width: auto;
@@ -1490,4 +1493,19 @@ body[data-stage='bake'] #progress {
 #card .touch {
   background: radial-gradient(closest-side, rgba(46, 22, 6, 0.42) 90%, rgba(46, 22, 6, 0));
   filter: blur(1.5px);
+}
+/* The line a drag with the knife draws across the bake. */
+#knife {
+  position: fixed;
+  z-index: 3;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.92);
+  box-shadow: 0 1px 4px rgba(70, 36, 10, 0.45);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+#cut[aria-pressed='true'] {
+  background: var(--gold-soft, #f6dfb4);
 }
