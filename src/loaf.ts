@@ -81,6 +81,7 @@ export function buildLoaf() {
       raw: { value: new T.Vector3(1.076, 0.9, 0.706) },
       crust: { value: new T.Vector3(1.01, 0.61, 0.21) },
       dark: { value: new T.Vector3(0.66, 0.241, 0.059) },
+      inside: { value: new T.Vector3(1.037, 0.788, 0.492) },
       speck: { value: new T.Vector3() },
       specks: { value: 0 },
       // A photo of real crust, wrapped round the baked loaf; main.ts loads it.
@@ -123,7 +124,7 @@ export function buildLoaf() {
     fragmentShader: `
       uniform float fire,specks;
       ${field}
-      uniform vec3 raw,crust,dark,speck;
+      uniform vec3 raw,crust,dark,inside,speck;
       uniform sampler2D skin;
       uniform float skinned;
       uniform sampler2D bloom;
@@ -204,9 +205,10 @@ export function buildLoaf() {
         base*=1.-.42*(1.-smoothstep(0.,.95,q))*raw01;
         // Opened in the oven, the cut is a photo of a real one laid along
         // it: dark ear, torn strands, slope back up to the crust. The photo
-        // is taken relative to its own average, so it takes the dough's colour.
+        // is taken relative to its own average, so it takes the colour this
+        // dough shows inside a cut.
         vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.55/big,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.4)),vec3(1.14,1.2,1.35)),bloomed);
-        base=mix(base,mix(raw,vec3(1.02,.74,.4),.7)*tear,torn);
+        base=mix(base,inside*tear,torn);
         // The lifted ear: a crisp dark edge, the cut in its shade just
         // beneath, and light on the crown of the crumb.
         float lee=smoothstep(.45,.97,cv)*(1.-smoothstep(1.02,1.12,cv));
@@ -244,6 +246,7 @@ export function buildLoaf() {
     u.raw.value.fromArray(c.raw)
     u.crust.value.fromArray(c.crust)
     u.dark.value.fromArray(c.dark)
+    u.inside.value.fromArray(c.cut)
     u.speck.value.fromArray(c.speck)
     u.specks.value = c.specks
   }
