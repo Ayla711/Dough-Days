@@ -106,12 +106,31 @@ export function effects() {
       })
     }
   }
+  // A cloud of steam let out at once, as when a lid comes off: x, y and
+  // its width are fractions of the window.
+  const cloud: { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number }[] = []
+  function steam(x: number, y: number, width: number) {
+    note(900, 0.9, 0.05, true)
+    if (reduced.matches) return
+    for (let i = 0; i < 36; i++) {
+      const side = Math.random() * 2 - 1
+      cloud.push({
+        x: (x + side * width * 0.7) * sheet.width,
+        y: y * sheet.height + (Math.random() - 0.3) * width * 0.3 * sheet.width,
+        vx: side * 26,
+        vy: -(70 + Math.random() * 130),
+        r: width * sheet.width * (0.13 + Math.random() * 0.2),
+        age: -Math.random() * 0.5,
+        life: 1 + Math.random() * 1.1,
+      })
+    }
+  }
   function draw(t: number, dt: number, stage: Step) {
     if (sound && stage === 'bake' && t > lastCrackle) {
       note(1300 + Math.random() * 2400, 0.08, 0.045, true)
       lastCrackle = t + 80 + Math.random() * 380
     }
-    if (!dirty && !motes.length && stage !== 'photo') return
+    if (!dirty && !motes.length && !cloud.length && stage !== 'photo') return
     ctx.clearRect(0, 0, sheet.width, sheet.height)
     dirty = false
     for (let i = motes.length - 1; i >= 0; i--) {
@@ -132,6 +151,25 @@ export function effects() {
       dirty = true
     }
     ctx.globalAlpha = 1
+    for (let i = cloud.length - 1; i >= 0; i--) {
+      const q = cloud[i]
+      q.age += dt
+      dirty = true
+      if (q.age > q.life || stage !== 'bake') {
+        cloud.splice(i, 1)
+        continue
+      }
+      if (q.age < 0) continue
+      const k = q.age / q.life
+      q.x += q.vx * dt
+      q.y += q.vy * dt * (1 - 0.6 * k)
+      const r = q.r * (0.7 + 1.5 * k)
+      const fade = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r)
+      fade.addColorStop(0, 'rgba(255,250,240,' + Math.sin(Math.PI * Math.sqrt(k)) * 0.2 + ')')
+      fade.addColorStop(1, 'rgba(255,250,240,0)')
+      ctx.fillStyle = fade
+      ctx.fillRect(q.x - r, q.y - r, 2 * r, 2 * r)
+    }
     if (stage !== 'photo' || reduced.matches) return
     const size = Math.min(sheet.width * 0.11, sheet.height * 0.177)
     for (let i = 0; i < 5; i++) {
@@ -156,5 +194,5 @@ export function effects() {
       dirty = true
     }
   }
-  return { draw, dust, ding, sheet }
+  return { draw, dust, ding, steam, sheet }
 }

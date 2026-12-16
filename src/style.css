@@ -1308,3 +1308,6 @@ nav .step.ahead .art {
 #scene.blade {
   cursor: crosshair;
 }
+#scene.lid {
+  cursor: grab;
+}

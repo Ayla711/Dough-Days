@@ -7,7 +7,7 @@ const noise = new ImprovedNoise()
 export const floor = 0.015
 // Shared by both shaders: noise, and where the scored cuts are.
 const field = `
-      uniform float bake;
+      uniform float bake,sprung;
       uniform vec4 cuts[${maxCuts * cutPoints}];
       uniform float cutOn[${maxCuts}];
       uniform float cutBig[${maxCuts}];
@@ -29,7 +29,7 @@ const field = `
       // strongly this cut springs open.
       float score(vec3 p,vec3 up,out float side,out float along,out float taper,out float big){
         float q=9.;side=1.;along=0.;taper=0.;big=1.;
-        float wide=smoothstep(.1,.95,bake);
+        float wide=smoothstep(.1,.95,sprung);
         for(int c=0;c<${maxCuts};c++){
           float len=cutOn[c];
           if(len<=0.)continue;
@@ -68,7 +68,7 @@ const field = `
       // dough on both banks swells, the ear bank most; between them the
       // fresh crumb domes up from under the ear.
       float spring(float q,float cv,float taper){
-        float open=smoothstep(.1,.95,bake);
+        float open=smoothstep(.1,.95,sprung);
         float o=max(q-1.,0.);
         float banks=.075*exp(-o*o/1.1)+.04*smoothstep(0.,.6,cv)*exp(-o*o/.2);
         float crumb=mix(.075,.06,cv*.5+.5)+.07*(1.-cv*cv);
@@ -90,6 +90,13 @@ export function buildLoaf() {
   const material = new T.ShaderMaterial({
     uniforms: {
       bake: { value: 0 },
+      // How far the oven has sprung the scored cuts open. Under a lid
+      // that happens before the crust takes colour, so it is apart from
+      // bake.
+      sprung: { value: 0 },
+      // How deep the dough stands in a pot: the height of the pot's rim
+      // above the dough's base, in the dough's own units. 0 is no pot.
+      sunk: { value: 0 },
       fire: { value: 0 },
       // Dough colours, set from flavour.ts by tint()
       raw: { value: new T.Vector3(1.076, 0.9, 0.706) },
@@ -149,7 +156,7 @@ export function buildLoaf() {
       uniform float skinned;
       uniform sampler2D bloom;
       uniform float bloomed;
-      uniform float under,overhang;
+      uniform float under,overhang,sunk;
       varying vec3 N,P,O;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -185,7 +192,7 @@ export function buildLoaf() {
         float bank,along,taper,big;
         float q=score(P,normalize(O),bank,along,taper,big);
         float cv=bank*min(q,3.);
-        float open=smoothstep(.1,.95,bake);
+        float open=smoothstep(.1,.95,sprung);
         // Where the photo of a real opened cut shows: from just past the
         // ear on one bank to the foot of the slope on the other.
         float torn=open*smoothstep(-1.08,-.82,cv)*(1.-smoothstep(1.1,1.28,cv));
@@ -266,6 +273,8 @@ export function buildLoaf() {
         c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(mix(vec3(.48,.32,.20),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
+        // Down in a pot its walls keep the light off the dough's sides.
+        c*=mix(vec3(1.),mix(vec3(.5,.4,.33),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
         c+=fire*vec3(.13,.022,-.064);
         gl_FragColor=vec4(c,1.);
       }`,
