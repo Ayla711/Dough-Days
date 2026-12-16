@@ -175,7 +175,7 @@ function showFinish() {
     // widest; one out toward the edge opens only a little.
     if (all[c]) {
       const mid = all[c][cutPoints >> 1]
-      u.cutBig.value[c] = 0.42 + 0.95 * Math.exp(-((mid[0] - crown[0]) ** 2 + (mid[2] - crown[1]) ** 2) / 0.7)
+      u.cutBig.value[c] = 0.35 + 1.25 * Math.exp(-((mid[0] - crown[0]) ** 2 + (mid[2] - crown[1]) ** 2) / 1.0)
     }
     all[c]?.forEach((p, i) =>
       u.cuts.value[c * cutPoints + i].set(p[0], p[1], p[2], i / (cutPoints - 1)),
@@ -424,9 +424,21 @@ const snapshots: Partial<Record<Step, Snapshot>> = {},
   history: Snapshot[] = []
 // Which powders and glaze ended up on the dough.
 const toppingsUsed = () => [...finish.powders, ...(finish.glaze ? [finish.glaze] : [])]
+// Photos of a burst-open cut, one per dough flavour, loaded when first used.
+const airy: Partial<Record<Flavour, T.Texture>> = {}
+function airFor(f: Flavour) {
+  airy[f] ??= new T.TextureLoader().load('./cut-' + f + '.webp', () => (dirty = true))
+  const t = airy[f]!
+  t.wrapS = T.MirroredRepeatWrapping
+  t.colorSpace = T.NoColorSpace
+  t.anisotropy = 8
+  dough.material.uniforms.airy.value = t
+  dough.material.uniforms.aired.value = 1
+}
 function selectDough(f: Flavour) {
   recipe.flavour = f
   dough.tint(flavours[f])
+  airFor(f)
   el('flavourName').textContent = flavours[f].name
   for (const name of Object.keys(flavours))
     button('f-' + name).setAttribute('aria-pressed', String(name === f))
