@@ -13,6 +13,8 @@ const size = [1536, 1024]
 const shots = {
   pot: { file: 'pot-side', front: true, at: [763, 492], half: 445, tilt: 0.054 },
   plate: { file: 'plate-side', front: true, at: [764, 722], half: 456, tilt: 0.136 },
+  // The board a cut bake lies on; its size is half its width.
+  board: { file: 'board-side', front: false, at: [770, 646], half: 572, tilt: 0.0735 },
 } as const
 export type Shot = keyof typeof shots
 

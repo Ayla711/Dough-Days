@@ -53,7 +53,7 @@ export function mount() {
       <small>${icon('LockKeyhole', 13)} Video stays on your device</small>
     </section>
     <nav id="steps" class="paper" aria-label="Baking steps"></nav>
-    <div class="actions"><button class="paper" id="front" hidden>${icon('Camera', 18)}Front view</button><button class="paper" id="save" hidden>${icon('Download', 18)}Save photo</button><div class="go"><button id="back" class="round paper" aria-label="Back one step" title="Back one step">${icon('ArrowLeft', 22)}</button><button id="next"></button></div></div>
+    <div class="actions"><button class="paper" id="cut" hidden></button><button class="paper" id="front" hidden>${icon('Camera', 18)}Front view</button><button class="paper" id="save" hidden>${icon('Download', 18)}Save photo</button><div class="go"><button id="back" class="round paper" aria-label="Back one step" title="Back one step">${icon('ArrowLeft', 22)}</button><button id="next"></button></div></div>
   </footer>
   <dialog id="modal" class="paper"><button id="close" aria-label="Close">${icon('X')}</button><div id="message"></div><div id="options"></div></dialog>`
 }
