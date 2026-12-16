@@ -1205,8 +1205,10 @@ const fresh = () => ({
   does: undefined as Act | undefined,
   // How far down the picture the hand has been since it began this.
   deep: 0,
-  // This slash has made its cut: one cut to a slash.
+  // This slash has made its cut: one cut to a slash. And where the blade
+  // was at the last reading, while it slashes.
   cut: false,
+  swept: undefined as [number, number] | undefined,
   // What it is doing, for the label in the corner.
   name: '',
 })
@@ -1240,7 +1242,10 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
     [x, y] = grip === 'two' ? tips(hand) : [seen.x, seen.y]
   const swiping = grip === 'blade' && r.swipe.read(x, y, seen.size, dt)
   if (grip !== 'blade') r.swipe.reset()
-  if (!swiping) r.cut = false
+  if (!swiping) {
+    r.cut = false
+    r.swept = undefined
+  }
   if (stage === 'score' && mode !== 'cut') brush = mode
   const now = { due: folder.now.log ? undefined : due(folder.now), laid }
   const does = timed(stage) ? undefined : act(stage, grip, seen.touching, now)
@@ -1314,17 +1319,21 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
       cutEnd(id)
       if (stroke?.id === id) endStroke()
     } else if (stage === 'score') {
-      if (drawing.has(id)) cutMove(id, x, y)
-      else if (!r.cut) {
-        if (mode !== 'cut') setMode('cut')
-        // From where the hand set off, if that was on the dough already.
-        cutStart(id, ...r.swipe.from)
-        if (!drawing.has(id)) cutStart(id, x, y)
-        if (drawing.has(id)) {
-          r.cut = true
-          cutMove(id, x, y)
+      if (mode !== 'cut') setMode('cut')
+      // A slash is quick: the blade is followed along the whole way it has
+      // come since the last reading, from where the hand set off, so the
+      // cut runs from one edge of the dough to the other.
+      const [px, py] = r.swept ?? r.swipe.from
+      for (let k = 1; k <= 10; k++) {
+        const qx = px + ((x - px) * k) / 10,
+          qy = py + ((y - py) * k) / 10
+        if (drawing.has(id)) cutMove(id, qx, qy)
+        else if (!r.cut) {
+          cutStart(id, qx, qy)
+          r.cut = drawing.has(id)
         }
       }
+      r.swept = [x, y]
     } else if (stroke?.id === id) {
       stroke.to = [x * innerWidth, y * innerHeight]
       showStroke()
