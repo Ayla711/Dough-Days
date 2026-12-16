@@ -110,7 +110,7 @@ const shadows = [
 ]
 // The finished bake is served on a plate; its own soft shadow lies on the
 // plate's well rather than the table.
-const dish = plate(scene)
+const dish = plate(scene, () => (dirty = true))
 const onDish = shadow(3.85, 3.61, 0.06, 0.05, 0.72)
 onDish.position.y = well + 0.002
 onDish.visible = false
@@ -643,13 +643,13 @@ function go(next: number) {
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
   dish.visible = onDish.visible = stage === 'photo'
+  // The plate's picture has its own shadow on the table.
+  for (const s of shadows) s.visible = stage !== 'photo'
   if (stage === 'photo') {
     const r = plateSize(clay.rest, loaf.scale.x)
     dish.scale.set(r, 1, r)
     loaf.position.y = well
     onDish.scale.setScalar((muffin ? 0.68 : 1) * loaf.scale.x * 0.92)
-    // The plate casts the table shadow now, so size it to the plate.
-    for (const s of shadows) s.scale.setScalar(r / 1.72)
   }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)
