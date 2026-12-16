@@ -86,7 +86,13 @@ export function buildLoaf() {
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
         vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
         base=mix(base,dark,smoothstep(.75,1.24,toast));
-        base*=mix(vec3(1.),detail,.85);
+        // Darker crust detail deepens the colour. Lighter detail is flour
+        // and blister tops: on greenish doughs those would turn minty, so
+        // there they lean to a warm cream instead of a brighter green.
+        float green=clamp((base.g-base.r*.7)*4.,0.,1.);
+        vec3 lift=max(detail-1.,0.);
+        base*=mix(vec3(1.),min(detail,vec3(1.)),.85);
+        base+=mix(.85,.6,green)*lift*mix(base,vec3(.86,.74,.52)*dot(lift,vec3(.33))/max(lift,vec3(.001)),green);
         float seed=n(P*vec3(64.,71.,66.)+17.);
         base=mix(base,speck,specks*smoothstep(.79,.86,seed));
         // Raw dough: uneven mixing shows as soft lighter and deeper patches,
