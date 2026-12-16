@@ -23,7 +23,7 @@ export function card(r: Recipe): [string, string][] {
     ['Shape', r.shape === 'muffin' ? 'Muffin' : 'Loaf'],
     ['Dusting', r.toppings.map(toppingName).join(', ') || 'None'],
     ['Scoring', cuts ? `${cuts} ${cuts === 1 ? 'cut' : 'cuts'}` : 'None'],
-    ['Bake', r.quick ? 'Quick bake' : 'Dutch oven'],
+    ['Bake', r.quick ? 'Quick bake' : 'Full bake'],
   ]
 }
 

@@ -15,7 +15,7 @@ Open the local URL Vite prints. Use a recent desktop browser with WebGL 2 enable
 
 ## Play
 
-Choose a starting shape. The curved arrow reverses the last sculpt or topping stroke, and the circular arrow starts fresh. Use the sound button for kneading sounds, oven crackles and the timer bell. Use the question mark for the quick guide.
+The game opens in the full bake: knead, stretch the dough into a sheet, fill it, fold and roll it, let it rise, shape a round or oval loaf, proof it in a basket, dust and score, bake, finish. Quick bake, in the switch at the top of the first step, is the short one (knead, rise, dust and score, bake, finish) and also offers a muffin; your choice is remembered. The curved arrow reverses the last sculpt or topping stroke, and the circular arrow starts fresh. Use the sound button for kneading sounds, oven crackles and the timer bell. Use the question mark for the quick guide.
 
 | Action | Mouse or trackpad | Camera |
 | --- | --- | --- |
