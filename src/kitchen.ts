@@ -1,10 +1,15 @@
 import { icon } from './art'
 import { button, el } from './view'
-import { months, settings, skies, type Sky } from './calendar.ts'
+import { months, settings, skies, theme, type Sky } from './calendar.ts'
 import './kitchen.css'
 
 const key = 'dough-days-kitchen'
 const signs = { Sunny: 'Sun', Cloudy: 'Cloud', Rainy: 'CloudRain', Snowy: 'Snowflake' } as const
+
+function sceneName(month: number) {
+  const scene = theme(month)
+  return scene === 'december' ? 'Christmas' : scene[0].toUpperCase() + scene.slice(1)
+}
 
 function sign(sky: Sky, size: number) {
   return `<i data-sky="${sky}">${icon(signs[sky], size)}</i>`
@@ -27,11 +32,11 @@ export function kitchenPicker(change: () => void, pause: (open: boolean) => void
       <button id="dismissKitchen" aria-label="Close kitchen settings">${icon('X', 19)}</button>
     </div>
     <canvas id="kView" width="740" height="182" aria-hidden="true"></canvas>
-    <div class="k-line"><h2 id="kMonth">Month</h2>
+    <div class="k-line"><h2 id="kMonth" aria-live="polite">Month</h2>
       <button id="followMonth" role="switch" title="Follow your device’s calendar">Auto <i></i></button>
     </div>
     <div id="kMonths" role="group" aria-labelledby="kMonth">
-      ${months.map(name => `<button aria-label="${name}">${name.slice(0, 3)}</button>`).join('')}
+      ${months.map((name, i) => `<button title="${sceneName(i + 1)}" aria-label="${name}">${name.slice(0, 3)}</button>`).join('')}
     </div>
     <h2 id="kWeather">Weather</h2>
     <div id="kSkies" role="group" aria-labelledby="kWeather">
@@ -44,6 +49,7 @@ export function kitchenPicker(change: () => void, pause: (open: boolean) => void
 
   function show() {
     const name = months[month() - 1]
+    el('kMonth').textContent = 'Month · ' + sceneName(month())
     trigger.title = `Change kitchen scene · ${name}, ${choice.sky}`
     trigger.setAttribute('aria-label', trigger.title)
     trigger.innerHTML = `${sign(choice.sky, 21)}<span>${name.slice(0, 3)}<b>${name.slice(3)}</b></span>${icon('ChevronDown', 16)}`

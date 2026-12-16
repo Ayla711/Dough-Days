@@ -1,5 +1,5 @@
 import './style.css'
-import { background } from './calendar.ts'
+import { background, theme } from './calendar.ts'
 import { kitchenPicker } from './kitchen'
 import { windowWeather } from './weather'
 import * as T from 'three'
@@ -951,7 +951,7 @@ function animate(t: number) {
   const filled = fill.frame(dt)
   const changed = moved || filled || dirty
   weather.draw(t)
-  const breathing = breathe(t, stage, changed, picker.month() !== 12)
+  const breathing = breathe(t, stage, changed, theme(picker.month()) === 'spring')
   if (!changed && !breathing) return
   if (!changed) {
     const k = Math.max(innerWidth / 1672, innerHeight / 941)
@@ -2436,9 +2436,12 @@ window.addEventListener('keydown', (e) => {
   }
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
-// Let a sliver of the tree and the snowy window share a phone's narrow crop.
+// Keep the edge of the seasonal bowl in view on phones, or the tree in December.
 function roomPosition() {
-  return picker.month() === 12 && portraitRoom.matches && stage !== 'bake' ? 0.6 : 0.5
+  if (!portraitRoom.matches || stage === 'bake') return 0.5
+  const scene = theme(picker.month())
+  if (scene === 'december') return 0.6
+  return scene === 'spring' ? 0.5 : 0.25
 }
 function updateKitchen() {
   const url = backdrop()
