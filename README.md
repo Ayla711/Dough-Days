@@ -1,6 +1,6 @@
 # Dough Days
 
-An English-language 3D baking studio for the browser. Make bread or a muffin, cover it for a short rise, paint on cinnamon and butter, watch the crust brown, then save a photo. Camera use and sound are optional.
+An English-language 3D baking studio for the browser. Make bread or a muffin, cover it for a short rise, dust it, brush on a glaze and score it, watch the crust brown, then save a photo. Camera use and sound are optional.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ Choose a starting shape. The curved arrow reverses the last sculpt or topping st
 | Flatten | Press across the dough | Spread all fingers and move the palm toward the camera |
 | Stretch | Pull opposite sides in turn | Pinch at two points and move the hands apart |
 | Turn | Right-drag, or drag normally after baking | Rotate the line between two open palms |
-| Season | Choose cinnamon or butter and drag | Select the topping, then pinch or point over the surface |
+| Dust & score | Pick Dust, Glaze or Score, choose a powder or glaze, and drag. With Score, each drag across the dough is one cut (up to five) | Pick the tool, then pinch or point over the surface |
 
 Enable the camera and allow video when prompted. Move your hands into the light until their outlines appear. The view is mirrored. Use the colored cursor to find the surface, then point to try a dent. Use the preview chevron to hide the preview. Select Camera on to stop capture. You can use the mouse even with the camera on. Phones support touch dragging for the main flow. Use a computer for hand tracking and modifier keys.
 

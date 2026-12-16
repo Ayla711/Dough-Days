@@ -1,7 +1,7 @@
 // My Bakery: every finished bake is kept in this browser, photo and recipe.
 // Nothing is uploaded. The first half is plain rules that tests can load;
 // the second half is the IndexedDB store.
-import { flavourName, type Recipe } from './flow.ts'
+import { flavourName, toppingName, type Recipe } from './flow.ts'
 
 export type Bake = {
   id: number
@@ -17,11 +17,12 @@ export const limit = 100
 
 /** The recipe card: what a bake was made of, as label and value rows. */
 export function card(r: Recipe): [string, string][] {
-  const tops = r.toppings.map((t) => t[0].toUpperCase() + t.slice(1))
+  const cuts = r.cuts || 0
   return [
     ['Dough', flavourName[r.flavour] || 'Plain'],
     ['Shape', r.shape === 'muffin' ? 'Muffin' : 'Loaf'],
-    ['Seasoning', tops.join(', ') || 'None'],
+    ['Dusting', r.toppings.map(toppingName).join(', ') || 'None'],
+    ['Scoring', cuts ? `${cuts} ${cuts === 1 ? 'cut' : 'cuts'}` : 'None'],
     ['Bake', r.quick ? 'Quick bake' : 'Dutch oven'],
   ]
 }

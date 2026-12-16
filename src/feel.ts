@@ -19,7 +19,7 @@ export function effects() {
     vy: number
     r: number
     time: number
-    cinnamon: boolean
+    colour: string
   }[] = []
   function resize() {
     sheet.width = innerWidth
@@ -82,7 +82,10 @@ export function effects() {
       toast('Sound unavailable in this browser.')
     }
   }
-  function dust(x: number, y: number, cinnamon: boolean) {
+  // With a colour it is powder sprinkled from above; without, bench flour
+  // puffing up from the dough.
+  function dust(x: number, y: number, colour?: string) {
+    const cinnamon = !!colour
     const t = performance.now()
     if (t - lastTap > 180) {
       if (!cinnamon) note(140, 0.19, 0.088)
@@ -99,7 +102,7 @@ export function effects() {
         vy: cinnamon ? 60 : -35 - Math.random() * 90,
         r: 0.7 + Math.random() * 1.9,
         time: 0,
-        cinnamon,
+        colour: colour ?? '#fffbee',
       })
     }
   }
@@ -122,7 +125,7 @@ export function effects() {
       q.x += q.vx * dt
       q.y += q.vy * dt
       ctx.globalAlpha = (1 - q.time / 0.54) * 0.93
-      ctx.fillStyle = q.cinnamon ? '#793709' : '#fffbee'
+      ctx.fillStyle = q.colour
       ctx.beginPath()
       ctx.arc(q.x, q.y, q.r, 0, 2 * Math.PI)
       ctx.fill()

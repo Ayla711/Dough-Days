@@ -7,8 +7,8 @@ export type Tool =
   | 'knead'
   | 'flatten'
   | 'poke'
-  | 'cinnamon'
-  | 'butter'
+  | 'dust'
+  | 'glaze'
   | 'rotate'
 export type Stroke = {
   tool: Tool
@@ -20,7 +20,9 @@ export type Stroke = {
   anchor: T.Vector3
 }
 export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
-  const { pos, loaf, geo, seasoning } = dough
+  const { pos, loaf, geo, seasoning, tone } = dough
+  // The powder the dust tool sprinkles, in the dough shader's colour space.
+  const powder: [number, number, number] = [0.345, 0.117, 0.029]
   const shown = pos.array as Float32Array
   const rest = shown.slice(),
     vel = new Float32Array(rest.length),
@@ -140,9 +142,9 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
           ? 0.88
           : tool === 'knead'
             ? 0.88
-            : tool === 'cinnamon'
+            : tool === 'dust'
               ? 0.39
-              : tool === 'butter'
+              : tool === 'glaze'
                 ? 0.48
                 : 0.59
     const strength =
@@ -150,7 +152,9 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
       intensity *
       Math.exp(-s.depth * 3)
     s.depth = Math.max(0, s.depth + strength - dist * 0.2)
-    const paint = tool === 'cinnamon' || tool === 'butter'
+    const paint = tool === 'dust' || tool === 'glaze'
+    // Flour and sugar fall in an even veil, darker powders in specks.
+    const even = powder[0] + powder[1] + powder[2] > 2.4
     for (let j = 0; j < pos.count; j++) {
       const i = j * 3
       v.fromArray(rest, i)
@@ -166,12 +170,27 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
         const f = Math.exp(-2.8 * q)
         if (paint) {
           if (q < 1) {
-            const k = j * 2 + (tool === 'butter' ? 1 : 0)
-            seasoning.array[k] = Math.min(
-              1,
-              seasoning.array[k] +
-                f * (tool === 'butter' ? 0.7 : Math.random() ** 3 * 2),
-            )
+            const coat = seasoning.array,
+              k = j * 2
+            if (tool === 'glaze') {
+              // A wet brush takes the powder off with it.
+              coat[k + 1] = Math.min(1, coat[k + 1] + f * 0.7)
+              coat[k] *= 1 - f * 0.6
+            } else {
+              // Glazed dough holds little powder.
+              // Thinning toward the rim of the shake, so a dusted patch
+              // has a soft edge however long it is worked.
+              const add =
+                f *
+                (1 - q) ** 2 *
+                (even ? 0.5 + 0.8 * Math.random() : Math.random() ** 3 * 3.4) *
+                (1 - 0.75 * coat[k + 1])
+              const now = Math.min(1, coat[k] + add)
+              const share = Math.min(1, add / Math.max(now, 1e-4))
+              for (let c = 0; c < 3; c++)
+                tone.array[i + c] += (powder[c] - tone.array[i + c]) * share
+              coat[k] = now
+            }
           }
           continue
         }
@@ -190,7 +209,7 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
       v.toArray(rest, i)
     }
     if (paint) {
-      seasoning.needsUpdate = true
+      seasoning.needsUpdate = tone.needsUpdate = true
       return
     }
     if (tool === 'pull') point.add(delta)
@@ -239,5 +258,5 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
     active = 0.05
     strokes.clear()
   }
-  return { begin, move, end, step, restore, cast, rest, strokes, smooth }
+  return { begin, move, end, step, restore, cast, rest, strokes, smooth, powder }
 }

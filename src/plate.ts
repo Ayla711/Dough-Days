@@ -1,63 +1,39 @@
 import * as T from 'three'
 
-// Profile of a shallow glazed plate of radius 1, as (radius, height): a
-// foot ring, the flat well the bake sits in, and a rim that lifts and rolls
-// over at the edge. Heights are absolute so the plate keeps the same
-// thickness however wide it is scaled.
-const profile = [
-  [0, 0.012],
-  [0.66, 0.012],
-  [0.68, 0],
-  [0.72, 0],
-  [0.74, 0.03],
-  [0.79, 0.045],
-  [0.86, 0.075],
-  [0.93, 0.11],
-  [0.975, 0.13],
-  [1, 0.125],
-  [1.005, 0.11],
-  [0.99, 0.1],
-  [0.93, 0.082],
-  [0.86, 0.06],
-  [0.8, 0.048],
-  [0.75, 0.045],
-  [0, 0.045],
-]
-/** Height of the plate's top surface, where the bake rests. */
-export const well = 0.045
+/** Height the bake rests at: just above the plate's picture. */
+export const well = 0.012
 /** Fraction of the radius that is flat well before the rim lifts. */
 export const flat = 0.75
 
-/** A cream plate with a sage band, matching the painted kitchen's ceramics. */
-export function plate(scene: T.Scene) {
-  const geo = new T.LatheGeometry(
-    profile.map(([r, y]) => new T.Vector2(r, y)),
-    128,
+// The plate is a photo of a stoneware plate with its own soft shadow
+// (public/plate.webp), shot from the game camera's height and lit like the
+// painted kitchen. These say where the plate is in that picture: its half
+// width and its centre, in pixels of the 1130 x 632 image.
+const half = 464.98,
+  centre = [555.36, 283.47],
+  size = [1130, 632]
+// The camera looks down at this slope (rise over distance of its position),
+// so a picture lying flat on the table must be this much deeper than tall
+// to be seen undistorted.
+const slope = 5.15 / Math.hypot(5.15, 8.57)
+
+/** The plate, radius 1, lying on the table at the origin. */
+export function plate(scene: T.Scene, ready = () => {}) {
+  const geo = new T.PlaneGeometry(size[0] / half, size[1] / half / slope)
+  geo.rotateX(-Math.PI / 2)
+  geo.translate(
+    (size[0] / 2 - centre[0]) / half,
+    0.003,
+    (size[1] / 2 - centre[1]) / half / slope,
   )
-  const pos = geo.getAttribute('position'),
-    rgb: number[] = []
-  const cream = new T.Color(0xfbf1dc),
-    sage = new T.Color(0x9ca986),
-    shade = new T.Color(0xead9b9)
-  for (let i = 0; i < pos.count; i++) {
-    const r = Math.hypot(pos.getX(i), pos.getZ(i)),
-      y = pos.getY(i)
-    const c = cream.clone()
-    // A thin painted band near the lip, and a slightly darker unglazed foot.
-    if (r > 0.9 && r < 0.95 && y > 0.07) c.lerp(sage, 0.85)
-    if (y < 0.035 && r < 0.75) c.copy(shade)
-    rgb.push(c.r, c.g, c.b)
-  }
-  geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  geo.computeVertexNormals()
+  const map = new T.TextureLoader().load('./plate.webp', ready)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
   const mesh = new T.Mesh(
     geo,
-    new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.32,
-      metalness: 0,
-    }),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
   )
+  mesh.renderOrder = -1
   mesh.visible = false
   scene.add(mesh)
   return mesh

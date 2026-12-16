@@ -1,6 +1,8 @@
 // The baking steps, the two orders they can be played in, and the record of
 // what went into a bake. Pure data and rules, so tests can load it.
 
+import { powders, glazes, type Powder, type Glaze } from './topping.ts'
+
 export type Step =
   | 'knead'
   | 'stretch'
@@ -14,8 +16,7 @@ export type Step =
   | 'slice'
   | 'photo'
 
-// Names shown in the step bar. Steps that the game already had keep their old
-// names until their new versions are built ('score' is still the Season step).
+// Names shown in the step bar.
 export const label: Record<Step, string> = {
   knead: 'Knead',
   stretch: 'Stretch',
@@ -24,7 +25,7 @@ export const label: Record<Step, string> = {
   rise: 'Rise',
   shape: 'Shape',
   proof: 'Proof',
-  score: 'Season',
+  score: 'Dust & score',
   bake: 'Bake',
   slice: 'Slice & top',
   photo: 'Finish',
@@ -87,12 +88,14 @@ export type Flavour =
   | 'matcha'
   | 'sesame'
   | 'wheat'
-export type Topping = 'cinnamon' | 'butter'
+export type Topping = Powder | Glaze
 
 export type Recipe = {
   flavour: Flavour
   shape: 'bread' | 'muffin'
   toppings: Topping[]
+  /** How many cuts were scored. Bakes saved before scoring existed have none. */
+  cuts?: number
   quick: boolean
 }
 
@@ -111,16 +114,19 @@ export const flavourName: Record<Flavour, string> = {
   sesame: 'Black Sesame',
   wheat: 'Whole Wheat',
 }
-const toppingName: Record<Topping, string> = {
-  cinnamon: 'Cinnamon',
-  butter: 'Butter',
-}
+export const toppingName = (t: Topping) =>
+  t in powders ? powders[t as Powder].name : glazes[t as Glaze].name
+// Flour, milk and egg wash are how most loaves are finished, so they don't
+// make it into the name.
+const plainFinish: Topping[] = ['flour', 'milk', 'egg']
 
 // A short title for the bake, e.g. "Matcha Cinnamon Loaf".
 export function recipeName(r: Recipe) {
   const words = [
     flavourName[r.flavour],
-    ...r.toppings.map((t) => toppingName[t]),
+    ...r.toppings
+      .filter((t) => !plainFinish.includes(t))
+      .map((t) => toppingName(t).replace('Powdered sugar', 'Sugar')),
     r.shape === 'muffin' ? 'Muffin' : 'Loaf',
   ].filter(Boolean)
   if (words.length === 1) words.unshift(r.shape === 'muffin' ? 'Plain' : 'Country')
