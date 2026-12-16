@@ -12,7 +12,7 @@ import { el } from './view'
 const size = [1536, 1024]
 const shots = {
   pot: { file: 'pot-side', front: true, at: [763, 492], half: 445, tilt: 0.054 },
-  plate: { file: 'plate-side', front: false, at: [764, 722], half: 456, tilt: 0.136 },
+  plate: { file: 'plate-side', front: true, at: [764, 722], half: 456, tilt: 0.136 },
 } as const
 export type Shot = keyof typeof shots
 
