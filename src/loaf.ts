@@ -236,12 +236,14 @@ export function buildLoaf() {
         // is taken relative to its own average, so it takes the colour this
         // dough shows inside a cut.
         vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.55/big,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.4)),vec3(1.14,1.2,1.35)),bloomed);
+        // The shade under the ear stays soft: a warm dip, never a dark gash.
+        tear=max(tear,vec3(.62,.56,.5));
         base=mix(base,inside*tear,torn);
         // The lifted ear: a crisp dark edge, the cut in its shade just
         // beneath, and light on the crown of the crumb.
         float lee=smoothstep(.45,.97,cv)*(1.-smoothstep(1.02,1.12,cv));
-        base*=1.-open*(.5*lee-.1*exp(-(cv+.15)*(cv+.15)/.2)*step(q,1.));
-        base=mix(base,dark*.75,.85*open*exp(-(cv-1.1)*(cv-1.1)/.008));
+        base*=1.-open*(.27*lee-.1*exp(-(cv+.15)*(cv+.15)/.2)*step(q,1.));
+        base=mix(base,dark*.95,.6*open*exp(-(cv-1.1)*(cv-1.1)/.008));
         // Powder: dark ones lie in specks and bake a shade darker, flour and
         // sugar lie in a soft even coat and stay white. A cut that opened in
         // the oven shows fresh dough, so no powder is left inside it.
@@ -272,8 +274,10 @@ export function buildLoaf() {
   function tint(c: Colours) {
     const u = material.uniforms
     u.raw.value.fromArray(c.raw)
-    u.crust.value.fromArray(c.crust)
-    u.dark.value.fromArray(c.dark)
+    // The oven colours are taken a step paler than flavour.ts has them: a
+    // golden bake, not a deep brown one, in the dough's own hue.
+    u.crust.value.fromArray(c.crust).lerp(u.raw.value, 0.2)
+    u.dark.value.fromArray(c.dark).lerp(u.crust.value, 0.45)
     u.inside.value.fromArray(c.cut)
     u.speck.value.fromArray(c.speck)
     u.specks.value = c.specks
