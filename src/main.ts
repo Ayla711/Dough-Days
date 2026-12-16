@@ -41,7 +41,7 @@ import {
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
-import { plate, plateSize, well } from './plate'
+import { plate, plateSize, seat, well } from './plate'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 
@@ -87,7 +87,7 @@ new T.TextureLoader().load('./cut.webp', (bloom) => {
 })
 const { loaf, shape } = dough
 scene.add(loaf)
-function shadow(w: number, d: number, x: number, z: number, opacity: number) {
+function shadow(w: number, d: number, x: number, z: number, opacity: number, core = 0.43) {
   const plane = new T.Mesh(
     new T.PlaneGeometry(w, d),
     new T.ShaderMaterial({
@@ -95,7 +95,7 @@ function shadow(w: number, d: number, x: number, z: number, opacity: number) {
       depthWrite: false,
       vertexShader:
         'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,${opacity.toFixed(3)}*(1.-smoothstep(.43,1.,length(p))));}`,
+      fragmentShader: `varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,${opacity.toFixed(3)}*(1.-smoothstep(${core.toFixed(3)},1.,length(p))));}`,
     }),
   )
   plane.rotation.x = -Math.PI / 2
@@ -111,15 +111,14 @@ const shadows = [
 // The finished bake is served on a plate; its own soft shadow lies on the
 // plate's well rather than the table.
 const dish = plate(scene, () => (dirty = true))
-// The bake's shadow on the plate, like the kitchen's own: dark where it
-// touches, and a softer one falling toward the front and right, away from
-// the window.
-const onDish = shadow(3.85, 3.61, 0.06, 0.05, 0.8)
-onDish.position.y = well + 0.002
-onDish.visible = false
-const cast = shadow(5.2, 4.5, 0.5, 0.55, 0.78)
-cast.position.y = well + 0.001
-cast.visible = false
+// The bake's shadows on the plate, each a disc of radius 1 sized to the
+// bake at the Finish step: a thin dark line where it touches, shade under
+// its overhang, and a soft, light shadow falling toward the front and
+// right, away from the window, like the kitchen's own.
+const touch = shadow(2, 2, 0, 0, 0.8, 0.82)
+const onDish = shadow(2, 2, 0, 0, 0.5, 0.62)
+const cast = shadow(2, 2, 0, 0, 0.34, 0.35)
+for (const s of [touch, onDish, cast]) s.visible = false
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -661,16 +660,27 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
-  dish.visible = onDish.visible = cast.visible = stage === 'photo'
+  dish.visible = touch.visible = onDish.visible = cast.visible = stage === 'photo'
+  dough.material.uniforms.under.value = -9
   // The plate's picture has its own shadow on the table.
   for (const s of shadows) s.visible = stage !== 'photo'
   if (stage === 'photo') {
-    const r = plateSize(clay.rest, loaf.scale.x)
+    // The bake is seated in the plate's well, so its rounded underside
+    // doesn't read as a gap; what would be below the plate is not drawn.
+    const size = loaf.scale.x,
+      sit = seat(clay.rest)
+    const r = plateSize(clay.rest, size, undefined, sit.sink)
     dish.scale.set(r, 1, r)
-    loaf.position.y = well
-    onDish.scale.setScalar((muffin ? 0.68 : 1) * loaf.scale.x * 0.92)
-    cast.scale.copy(onDish.scale)
-    cast.position.set(0.5 * cast.scale.x, well + 0.001, 0.55 * cast.scale.x)
+    loaf.position.y = well - sit.sink * size
+    dough.material.uniforms.under.value = sit.sink
+    const foot = sit.foot * size,
+      wide = sit.wide * size
+    touch.scale.set(foot * 1.1, foot * 1.1, 1)
+    touch.position.set(0.03 * foot, well + 0.003, 0.04 * foot)
+    onDish.scale.set(wide * 1.16, wide * 1.14, 1)
+    onDish.position.set(0.1 * wide, well + 0.002, 0.1 * wide)
+    cast.scale.set(wide * 1.36, wide * 1.26, 1)
+    cast.position.set(0.27 * wide, well + 0.001, 0.2 * wide)
   }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)

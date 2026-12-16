@@ -104,6 +104,9 @@ export function buildLoaf() {
       // A photo of a real opened cut, ear at the top; main.ts loads it.
       bloom: { value: null as T.Texture | null },
       bloomed: { value: 0 },
+      // Nothing of the dough shows below this height (in its own space):
+      // on the plate, the bake's rounded underside is hidden in the well.
+      under: { value: -9 },
       // The glaze brushed on (one kind per loaf), from topping.ts
       glazeTint: { value: new T.Vector3(1.1, 0.76, 0.28) },
       glazeDeepen: { value: 0 },
@@ -143,6 +146,7 @@ export function buildLoaf() {
       uniform float skinned;
       uniform sampler2D bloom;
       uniform float bloomed;
+      uniform float under;
       varying vec3 N,P,O;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -155,6 +159,7 @@ export function buildLoaf() {
       uniform vec3 glazeTint;
       uniform float glazeDeepen,glazeGloss;
       void main(){
+        if(P.y<under)discard;
         float grain=n(P*115.);
         float crumbs=n(P*58.);
         float pores=n(P*24.);
