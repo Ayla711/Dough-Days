@@ -57,7 +57,7 @@ export const flavours: Record<Flavour, Colours> = {
     raw: [0.9, 0.93, 0.63],
     crust: [0.76, 0.73, 0.38],
     dark: [0.58, 0.44, 0.17],
-    crumb: [0.7, 0.7, 0.44],
+    crumb: [0.86, 0.87, 0.6],
     cut: [0.92, 0.87, 0.5],
     speck: [0, 0, 0],
     specks: 0,

@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
 import type { Colours } from './flavour.ts'
 import { powders, maxCuts, cutPoints } from './topping.ts'
+import { bins } from './slice.ts'
 const noise = new ImprovedNoise()
 export const floor = 0.015
 // Shared by both shaders: noise, and where the scored cuts are.
@@ -108,6 +109,7 @@ export function buildLoaf() {
       crust: { value: new T.Vector3(1.01, 0.61, 0.21) },
       dark: { value: new T.Vector3(0.66, 0.241, 0.059) },
       inside: { value: new T.Vector3(1.037, 0.788, 0.492) },
+      crumb: { value: new T.Vector3(1, 0.93, 0.8) },
       speck: { value: new T.Vector3() },
       specks: { value: 0 },
       // A photo of real crust, wrapped round the baked loaf; main.ts loads it.
@@ -116,6 +118,25 @@ export function buildLoaf() {
       // A photo of a real opened cut, ear at the top; main.ts loads it.
       bloom: { value: null as T.Texture | null },
       bloomed: { value: 0 },
+      // Cut in half (slice.ts): the knife's plane in the dough's own space,
+      // normal in xyz and offset in w, and which side of it this drawing
+      // keeps, 1 or -1; 0 is a whole loaf. Each half is one drawing of the
+      // same dough, so main.ts sets `keep`, `eye` (which way the camera
+      // looks, in the dough's space) and `face` (the cut face's normal in
+      // the room) just before each is drawn.
+      slab: { value: new T.Vector4(1, 0, 0, 0) },
+      keep: { value: 0 },
+      eye: { value: new T.Vector3(0, -1, 0) },
+      face: { value: new T.Vector3(0, 0, 1) },
+      // How much nearer in depth one step toward the camera is.
+      nearer: { value: 0 },
+      // The top of the cut face: its height at `bins` points along the
+      // cut, from rimAt.x in steps of rimAt.y. The crust follows it.
+      rim: { value: new Array<number>(bins).fill(0) },
+      rimAt: { value: new T.Vector2(0, 1) },
+      // A photo of real crumb for the cut face; main.ts loads it.
+      soft: { value: null as T.Texture | null },
+      softened: { value: 0 },
       // Nothing of the dough shows below this height (in its own space):
       // on the plate, the bake's rounded underside is hidden in the well.
       under: { value: -9 },
@@ -163,6 +184,12 @@ export function buildLoaf() {
       uniform float bloomed;
       uniform float under,overhang,sunk,shade;
       uniform vec3 glow;
+      uniform vec4 slab;
+      uniform float keep,softened,nearer;
+      uniform vec3 eye,face,crumb;
+      uniform float rim[${bins}];
+      uniform vec2 rimAt;
+      uniform sampler2D soft;
       varying vec3 N,P,O;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -175,7 +202,61 @@ export function buildLoaf() {
       uniform vec3 glazeTint;
       uniform float glazeDeepen,glazeGloss;
       void main(){
-        if(P.y<under)discard;
+        gl_FragDepth=gl_FragCoord.z;
+        // Through a cut the eye can reach the underside from within, and
+        // the cut face shows there too; otherwise nothing shows below.
+        if(P.y<under&&(keep==0.||gl_FrontFacing))discard;
+        if(keep!=0.){
+          // Half a loaf: the other side of the knife's plane is gone.
+          float off=dot(slab.xyz,P)-slab.w;
+          if(keep*off<0.)discard;
+          if(!gl_FrontFacing){
+            // Looking in through the cut: the inside of the far crust is
+            // what gets drawn here, so step back along the line of sight
+            // to where it crosses the knife's plane, and show the crumb
+            // there.
+            float tau=off/dot(slab.xyz,eye);
+            if(tau<0.)discard;
+            vec3 X=P-eye*tau;
+            float low=max(under,0.);
+            if(X.y<low)discard;
+            // The face is nearer than the crust it was found through.
+            gl_FragDepth=gl_FragCoord.z-tau*nearer;
+            vec2 at=vec2(dot(X,vec3(-slab.z,0.,slab.x)),X.y);
+            // Only inside the face's outline: beyond it the line of sight
+            // met the plane in thin air, before reaching the crust.
+            float fi=clamp((at.x-rimAt.x)/rimAt.y,0.,${bins - 1}.);
+            int i0=int(min(floor(fi),${bins - 2}.));
+            if(at.y>mix(rim[i0],rim[i0+1],fi-float(i0))+.004)discard;
+            // How far in from the crust: the top outline, and the base.
+            float dc=(at.y-low)*1.7;
+            for(int i=0;i<${bins - 1};i++){
+              vec2 a=vec2(rimAt.x+rimAt.y*float(i),rim[i]),b=vec2(rimAt.x+rimAt.y*float(i+1),rim[i+1]);
+              vec2 pa=at-a,ba=b-a;
+              dc=min(dc,length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)));
+            }
+            vec3 pores=mix(vec3(1.),texture2D(soft,at*.46).rgb/vec3(.855,.8185,.7263),softened);
+            // Greener crumbs stay calm, as the crust does.
+            pores=mix(pores,vec3(dot(pores,vec3(.333))),.5*clamp((crumb.g-crumb.r*.9)*4.,0.,1.));
+            vec3 c=crumb*vec3(1.03,1.,.94)*pores;
+            c=mix(c,speck,.8*specks*smoothstep(.79,.86,n(X*vec3(64.,71.,66.)+17.)));
+            // The crumb is a little closer and deeper toward the crust,
+            // and the crust itself is a thin baked rind.
+            c*=mix(vec3(.86,.81,.74),vec3(1.),smoothstep(0.,.34,dc));
+            vec3 rind=mix(crust,dark,.6)*(.7+.3*dot(pores,vec3(.333)));
+            c=mix(rind,c,smoothstep(.022,.06,dc+.012*(n(X*31.)-.5)));
+            vec3 sun=normalize(vec3(-.88,.93,-.48));
+            float lit=.86+.07*dot(face,normalize(vec3(-1.,.42,.38)))+.1*smoothstep(-.18,.78,dot(face,sun));
+            c*=vec3(lit,lit*.99,lit*.96);
+            // A little shade where the face meets what it stands on.
+            c*=mix(vec3(.74,.67,.6),vec3(1.),smoothstep(0.,.3,at.y-low));
+            // And the light falls off a little down the face.
+            c*=.94+.07*smoothstep(0.,1.2,at.y-low);
+            c*=glow;
+            gl_FragColor=vec4(c,1.);
+            return;
+          }
+        }
         float grain=n(P*115.);
         float crumbs=n(P*58.);
         float pores=n(P*24.);
@@ -306,6 +387,7 @@ export function buildLoaf() {
     u.crust.value.fromArray(c.crust).lerp(u.raw.value, 0.2)
     u.dark.value.fromArray(c.dark).lerp(u.crust.value, 0.45)
     u.inside.value.fromArray(c.cut)
+    u.crumb.value.fromArray(c.crumb)
     u.speck.value.fromArray(c.speck)
     u.specks.value = c.specks
   }
