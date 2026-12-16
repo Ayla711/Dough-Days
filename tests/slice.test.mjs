@@ -53,3 +53,22 @@ test('both halves are laid with their cut faces toward the camera', () => {
     assert.ok(lay(cut, 1, 1, 1.6, 0).face[1] > lay(cut, -1, 1, 1.6, 0).face[1])
   }
 })
+
+test('a half can be stood somewhere else, still facing the camera', () => {
+  const cut = { n: [0.6, 0.8], d: -0.1 }
+  const to = lay(cut, 1, 1.14, 1.5, 0.2, [0.07, -0.1, -0.2])
+  assert.equal(to.aim, 0.07)
+  assert.ok(Math.abs(to.face[0] - -0.1 * 1.5 * 1.14) < 1e-9)
+  assert.ok(Math.abs(to.face[1] - -0.2 * 1.5 * 1.14) < 1e-9)
+  const out = Math.atan2(-cut.n[0], -cut.n[1]) + to.turn
+  assert.ok(Math.abs(Math.sin(out - to.aim)) < 1e-9)
+})
+
+test('every spread has a name, a swatch and a colour within range', async () => {
+  const { spreads } = await import('../src/topping.ts')
+  assert.deepEqual(Object.keys(spreads), ['jam', 'chocolate', 'sesame', 'cheese'])
+  for (const s of Object.values(spreads)) {
+    assert.ok(s.name && /^#[0-9a-f]{6}$/.test(s.swatch))
+    assert.ok(s.colour.every((k) => k >= 0 && k <= 1))
+  }
+})

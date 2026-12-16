@@ -462,6 +462,7 @@ nav .done span:after {
 }
 #save,
 #front,
+#slices,
 #cut {
   height: 46px;
   padding: 0 18px;
@@ -746,6 +747,7 @@ body[data-stage='bake'] #cameraArea small {
   }
   #next,
   #front,
+  #slices,
   #cut,
   #save {
     height: 43px;
@@ -883,6 +885,7 @@ body[data-stage='bake'] #cameraArea small {
   }
   #next,
   #front,
+  #slices,
   #cut,
   #save {
     font-size: 13px;

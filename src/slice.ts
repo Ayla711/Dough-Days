@@ -108,11 +108,20 @@ export const boardWide = 1.42,
  * middle of its face and the way the face looks, as an angle from straight
  * at the camera.
  */
-export function lay(cut: Cut, keep: 1 | -1, size: number, half: number, mid: number) {
+export function lay(
+  cut: Cut,
+  keep: 1 | -1,
+  size: number,
+  half: number,
+  mid: number,
+  // Another place for it, as [aim, x, z] with x and z in half-lengths of
+  // the cut face: where the half stands once slices lie before it.
+  place: [number, number, number] = keep > 0 ? [0.14, -0.3, 0.72] : [-0.24, 0.3, -0.2],
+) {
   const w = half * size
-  const aim = keep > 0 ? 0.14 : -0.24
-  const fx = (keep > 0 ? -0.3 : 0.3) * w,
-    fz = (keep > 0 ? 0.72 : -0.2) * w
+  const aim = place[0]
+  const fx = place[1] * w,
+    fz = place[2] * w
   // The cut face looks out of the half, against the side that is kept.
   const out = Math.atan2(-keep * cut.n[0], -keep * cut.n[1])
   const turn = aim - out
