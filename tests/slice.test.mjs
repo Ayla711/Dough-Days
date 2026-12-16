@@ -1,20 +1,81 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cutAlong, outline, lay, bins } from '../src/slice.ts'
+import { cutAlong, outline, lay, room, fan, mostCuts, bins } from '../src/slice.ts'
 
-test('a drag across the bake cuts along the drag, through the middle', () => {
-  const cut = cutAlong([-2, 0.4], [2, 0.4], [0.1, 0])
+test('a drag across the bake cuts along the drag, where the drag was', () => {
+  const cut = cutAlong([-2, 0.4], [2, 0.4])
   assert.ok(cut)
   // The drag ran along x, so the knife's plane faces along z.
   assert.ok(Math.abs(cut.n[0]) < 1e-9)
   assert.equal(Math.abs(cut.n[1]), 1)
-  // It passes through the middle, not where the drag was.
-  assert.ok(Math.abs(cut.n[0] * 0.1 + cut.n[1] * 0 - cut.d) < 1e-9)
+  assert.ok(Math.abs(Math.abs(cut.d) - 0.4) < 1e-9)
 })
 
-test('a short drag, or one that misses the bake, does not cut', () => {
-  assert.equal(cutAlong([0, 0], [0.5, 0], [0, 0]), null)
-  assert.equal(cutAlong([-2, 3], [2, 3], [0, 0]), null)
+test('a short drag does not cut', () => {
+  assert.equal(cutAlong([0, 0], [0.5, 0]), null)
+})
+
+test('later cuts keep alongside the first', () => {
+  const first = cutAlong([-2, 0], [2, 0])
+  // A slanting drag is straightened; it cuts where its middle was.
+  const next = cutAlong([-2, 0.3], [2, 0.9], first)
+  assert.deepEqual(next.n, first.n)
+  assert.ok(Math.abs(next.d - first.n[1] * 0.6) < 1e-9)
+  // Dragging the other way along gives the same cut, not a mirrored one.
+  assert.deepEqual(cutAlong([2, 0.9], [-2, 0.3], first), next)
+  // A drag across the first cut is not a slice.
+  assert.equal(cutAlong([0.5, -2], [0.6, 2], first), null)
+})
+
+test('a cut keeps clear of the ends and of other cuts', () => {
+  assert.equal(room([], 0.2, -1.5, 1.5), 0.2)
+  // Too near the end: moved in.
+  assert.ok(Math.abs(room([], 1.45, -1.5, 1.5) - 1.2) < 1e-9)
+  // Too near another cut: moved off it, to the side the knife fell.
+  assert.ok(Math.abs(room([0], 0.1, -1.5, 1.5) - 0.24) < 1e-9)
+  assert.ok(Math.abs(room([0], -0.1, -1.5, 1.5) + 0.24) < 1e-9)
+  // No room between two cuts already as close as cuts may be.
+  assert.equal(room([0, 0.3], 0.15, -0.31, 0.61), null)
+  // Five cuts fit a loaf easily.
+  const at = []
+  for (const d of [0, 0.5, -0.5, 1, -1]) at.push(room(at, d, -1.5, 1.5))
+  assert.ok(at.every((d) => d !== null))
+  assert.equal(mostCuts, 5)
+})
+
+test('leaning slices rest on each other and never pass through', () => {
+  for (const [high, thick] of [
+    [[1, 1, 1, 1], [0.3, 0.3, 0.3, 0.3]],
+    [[1.1, 1, 0.8], [0.25, 0.6, 0.4]],
+    [[0.7, 1.1], [0.5, 0.25]],
+    [[1], [0.3]],
+  ]) {
+    const rows = fan(high, thick)
+    assert.equal(rows.length, high.length)
+    // The first leans its top on the standing face, across = 0.
+    assert.ok(Math.abs(rows[0].base - high[0] * Math.sin(rows[0].lean)) < 1e-9)
+    for (let i = 1; i < rows.length; i++) {
+      const p = rows[i - 1],
+        r = rows[i]
+      assert.ok(r.lean >= p.lean)
+      // Every point up the back of this slice is on or before the front
+      // of the last one, wherever that one reaches as high.
+      let touch = Infinity
+      for (let k = 0; k <= 50; k++) {
+        const l = (high[i] * k) / 50,
+          x = r.base - l * Math.sin(r.lean),
+          y = l * Math.cos(r.lean)
+        // The last slice's front at this height.
+        const m = (y - thick[i - 1] * Math.sin(p.lean)) / Math.cos(p.lean)
+        if (m < 0 || m > high[i - 1]) continue
+        const front = p.base + thick[i - 1] * Math.cos(p.lean) - m * Math.sin(p.lean)
+        assert.ok(x >= front - 1e-9, 'slice ' + i + ' passes through the one before')
+        touch = Math.min(touch, x - front)
+      }
+      // And it does rest on it, not hang before it.
+      assert.ok(touch < 0.05)
+    }
+  }
 })
 
 // A square pyramid: base corners at y 0, tip at y 1 over the middle.

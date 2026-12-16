@@ -1,6 +1,6 @@
-// Cutting the bake in half: the knife's plane, the outline of the cut face,
-// and where the two halves are laid on the board. Pure maths, so tests can
-// load it.
+// Cutting the bake: the knife's plane, the outline of the cut face, where
+// further cuts may go, and where the pieces are laid on the board. Pure
+// maths, so tests can load it.
 
 /**
  * The knife's plane in the dough's own space. It stands upright: `n` is its
@@ -12,28 +12,91 @@ export type Cut = { n: [number, number]; d: number }
 /** How many points describe the top of the cut face. */
 export const bins = 48
 
+/** A bake takes at most this many cuts with the knife. */
+export const mostCuts = 5
+
 /**
  * The cut a drag across the bake makes. `a` and `b` are where the drag
- * began and ended on the table, in the dough's space, and `mid` the middle
- * of the dough: the knife goes straight down along the drag, but always
- * through the middle, so the bake is halved. Null if the drag is shorter
- * than `least` or passes more than `reach` from the middle.
+ * began and ended on the table, in the dough's space: the knife goes
+ * straight down along the drag. Once the bake has a cut (`first`), the
+ * knife keeps alongside it, as when slicing a loaf, so the pieces are
+ * slices: a drag more across than along the first cut is not one. Null
+ * too if the drag is shorter than `least`.
  */
 export function cutAlong(
   a: [number, number],
   b: [number, number],
-  mid: [number, number],
+  first?: Cut,
   least = 0.9,
-  reach = 1.1,
 ): Cut | null {
   const dx = b[0] - a[0],
     dz = b[1] - a[1],
     len = Math.hypot(dx, dz)
   if (len < least) return null
-  const n: [number, number] = [dz / len, -dx / len]
-  const d = n[0] * mid[0] + n[1] * mid[1]
-  if (Math.abs(n[0] * a[0] + n[1] * a[1] - d) > reach) return null
-  return { n, d }
+  let n: [number, number] = [dz / len, -dx / len]
+  if (first) {
+    if (Math.abs(n[0] * first.n[0] + n[1] * first.n[1]) < Math.SQRT1_2) return null
+    n = first.n
+  }
+  return { n, d: (n[0] * (a[0] + b[0]) + n[1] * (a[1] + b[1])) / 2 }
+}
+
+/**
+ * Where a new cut at `d` may go in a bake that reaches from `lo` to `hi`
+ * across the cuts and already has cuts `at`: no nearer than `gap` to
+ * another cut (it is moved off a little if need be) and leaving at least
+ * `end` of the bake beyond it. Null if there is no room for it.
+ */
+export function room(at: number[], d: number, lo: number, hi: number, gap = 0.24, end = 0.3) {
+  if (hi - lo < 2 * end) return null
+  d = Math.min(hi - end, Math.max(lo + end, d))
+  const near = at.reduce((best, c) => (Math.abs(c - d) < Math.abs(best - d) ? c : best), Infinity)
+  if (Math.abs(near - d) >= gap) return d
+  // Too close to a cut: try just beyond it, on the side the knife fell.
+  for (const side of d >= near ? [1, -1] : [-1, 1]) {
+    const to = near + side * gap
+    if (to < lo + end || to > hi - end) continue
+    if (at.every((c) => Math.abs(c - to) >= gap - 1e-9)) return to
+  }
+  return null
+}
+
+/**
+ * How slices lean against the piece left standing, like fallen dominoes,
+ * seen from the side: across is the distance out from the standing
+ * piece's cut face, up the height above the board. `high` and `thick`
+ * are the slices' heights and thicknesses, nearest the standing piece
+ * first. Each leans back on its lower back edge: the first with its top
+ * against the standing face, every next one a little flatter, its top
+ * resting on the one before, so each shows above the next and none passes
+ * through another. Gives each slice's lean from upright and where its
+ * lower back edge stands.
+ */
+export function fan(high: number[], thick: number[], first = 0.4, more = 0.22, most = 1.08) {
+  const by = high.length > 1 ? Math.min(more, (most - first) / (high.length - 1)) : 0
+  const out: { lean: number; base: number }[] = []
+  for (let i = 0; i < high.length; i++) {
+    const lean = first + by * i,
+      h = high[i]
+    if (!i) {
+      out.push({ lean, base: h * Math.sin(lean) })
+      continue
+    }
+    const p = out[i - 1],
+      t = thick[i - 1],
+      sin = Math.sin(p.lean),
+      cos = Math.cos(p.lean)
+    // How far up the last slice's front this one's top comes to rest;
+    // if it would be past its top, it rests on that top edge instead.
+    const l = Math.max(0, (h * Math.cos(lean) - t * sin) / cos)
+    if (l <= high[i - 1]) out.push({ lean, base: p.base + t * cos - l * sin + h * Math.sin(lean) })
+    else {
+      const q = p.base - high[i - 1] * sin + t * cos,
+        y = high[i - 1] * cos + t * sin
+      out.push({ lean, base: q + y * Math.tan(lean) })
+    }
+  }
+  return out
 }
 
 /**
@@ -96,10 +159,14 @@ export function outline(xyz: ArrayLike<number>, index: ArrayLike<number>, cut: C
 
 /** How much wider than the cut face the board is, and its depth to width. */
 export const boardWide = 1.42,
-  boardDeep = 0.75
+  boardDeep = 0.75,
+  // For slices the board lies this much deeper, and its middle this far
+  // back, in half-widths of the bake.
+  boardLong = 1.24,
+  boardBack = 0.12
 
 /**
- * Where a half is laid on the board. `keep` is 1 for the half on the side
+ * Where a piece left standing is laid on the board. `keep` is 1 for the half on the side
  * the plane's normal points to, -1 for the other; `size` the dough's scale,
  * `half` and `mid` from `outline`. The first half stands at the front left,
  * its cut face toward the camera; the second behind it to the right and
