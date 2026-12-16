@@ -152,14 +152,14 @@ test('a single pull is bounded however far the pointer travels', () => {
   tools.end(1)
 })
 
-test('cinnamon and butter paint seasoning without moving the dough', () => {
+test('dust and glaze paint seasoning without moving the dough', () => {
   const { tools, camera, dough } = setup()
   const before = tools.rest.slice()
   const [x, y] = screen(camera, 0, 0.7, 5)
-  tools.begin(1, 'butter', x, y)
+  tools.begin(1, 'glaze', x, y)
   tools.move(1, x + 0.02, y)
   tools.end(1)
-  tools.begin(2, 'cinnamon', x, y)
+  tools.begin(2, 'dust', x, y)
   for (let s = 0; s < 10; s++) tools.move(2, x + s * 0.005, y)
   tools.end(2)
   assert.deepEqual(tools.rest, before)
@@ -175,6 +175,41 @@ test('cinnamon and butter paint seasoning without moving the dough', () => {
   assert.ok(butter > 0, 'butter applied')
   // Painting is local: most of the surface stays bare.
   assert.ok(butter < coat.length / 2 / 4)
+})
+
+test('dust takes the chosen powder colour and glazed dough holds less of it', () => {
+  const { tools, camera, dough } = setup()
+  const [x, y] = screen(camera, 0, 0.7, 5)
+  tools.powder.splice(0, 3, 0.26, 0.14, 0.085)
+  const total = () => {
+    let sum = 0
+    for (let i = 0; i < dough.seasoning.array.length; i += 2) sum += dough.seasoning.array[i]
+    return sum
+  }
+  const real = Math.random
+  Math.random = () => 0.8
+  try {
+    tools.begin(1, 'dust', x, y)
+    tools.end(1)
+    const bare = total()
+    assert.ok(bare > 0)
+    const coat = dough.seasoning.array,
+      tone = dough.tone.array
+    let most = 0
+    for (let j = 1; j < coat.length / 2; j++) if (coat[j * 2] > coat[most * 2]) most = j
+    // The most dusted point has moved from flour white toward cocoa.
+    assert.ok(tone[most * 3] < 0.9, `tone ${tone[most * 3]}`)
+    dough.shape()
+    tools.restore()
+    tools.begin(2, 'glaze', x, y)
+    for (let s = 0; s < 6; s++) tools.move(2, x, y + s * 0.001)
+    tools.end(2)
+    tools.begin(3, 'dust', x, y)
+    tools.end(3)
+    assert.ok(total() < bare * 0.8, `${total()} on glaze, ${bare} on bare dough`)
+  } finally {
+    Math.random = real
+  }
 })
 
 test('the spring settles the visible surface onto the sculpted shape', () => {

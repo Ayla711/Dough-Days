@@ -3,18 +3,20 @@ import assert from 'node:assert/strict'
 import { card, tidyName, when, thumbCrop, fileName, limit } from '../src/bakery.ts'
 import { newRecipe } from '../src/flow.ts'
 
-test('recipe card lists dough, shape, seasoning and bake', () => {
+test('recipe card lists dough, shape, dusting, scoring and bake', () => {
   assert.deepEqual(card(newRecipe()), [
     ['Dough', 'Plain'],
     ['Shape', 'Loaf'],
-    ['Seasoning', 'None'],
+    ['Dusting', 'None'],
+    ['Scoring', 'None'],
     ['Bake', 'Quick bake'],
   ])
-  const r = { ...newRecipe('muffin'), flavour: 'sesame', toppings: ['cinnamon', 'butter'], quick: false }
+  const r = { ...newRecipe('muffin'), flavour: 'sesame', toppings: ['flour', 'egg'], cuts: 3, quick: false }
   assert.deepEqual(card(r), [
     ['Dough', 'Black Sesame'],
     ['Shape', 'Muffin'],
-    ['Seasoning', 'Cinnamon, Butter'],
+    ['Dusting', 'Flour, Egg wash'],
+    ['Scoring', '3 cuts'],
     ['Bake', 'Dutch oven'],
   ])
 })

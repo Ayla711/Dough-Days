@@ -5,7 +5,7 @@ type Glyph = keyof typeof glyph
 const drawing = {
   knead: 'Knead',
   rise: 'Rise',
-  score: 'Season',
+  score: 'Dust',
   bake: 'Bake',
   photo: 'Finish',
 } as const
@@ -13,8 +13,8 @@ export const el = (id: string) => document.getElementById(id)!
 export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
   `<button id="${id}" class="round paper" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
-function choices(a: 'Bread' | 'Cinnamon', b: 'Muffin' | 'Butter') {
-  return [a, b].map((n) => `<button id="${n}">${art(n)}${n}</button>`).join('')
+function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score')[]) {
+  return names.map((n) => `<button id="${n}">${art(n)}${n}</button>`).join('')
 }
 function flavourPicker() {
   return (Object.keys(flavours) as Flavour[])
@@ -29,8 +29,9 @@ export function mount() {
   <header>
     <div class="brand paper"><img src="./icon.svg" alt="">Dough Days</div>
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div>
-    <div id="flavours" class="paper" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
-    <div id="season" class="paper switch" hidden>${choices('Cinnamon', 'Butter')}</div>
+    <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
+    <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
+    <div id="kinds" class="paper swatches" role="group" aria-label="What to put on" hidden></div>
     <div class="tools"><button id="shelf" class="round paper" title="My Bakery">${icon('Store', 21)}<span>My Bakery</span></button>${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
   </header>
   <div id="hint"><span>Drag to knead</span><svg viewBox="0 0 78 55" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M4 15Q45-8 52 13C58 30 30 22 41 13Q55 3 65 46m-10-9 10 10 7-13"/></svg></div>
@@ -64,6 +65,32 @@ export function drawSteps(steps: readonly Step[]) {
         `${i ? '<i></i>' : ''}<div id="s${i}" class="step"><span>${s in drawing ? art(drawing[s as keyof typeof drawing]) : ''}</span>${label[s]}</div>`,
     )
     .join('')
+}
+/** The row under Dust / Glaze / Score: the powders or glazes to choose
+ *  from, or how many of the cuts are made. */
+export function drawKinds(
+  kinds: Record<string, { name: string; swatch: string }> | null,
+  chosen: string,
+  cuts: number,
+  most: number,
+  pick: (kind: string) => void,
+) {
+  const row = el('kinds')
+  if (!kinds) {
+    row.innerHTML =
+      `<span>${cuts ? cuts + ' of ' + most + ' cuts' : 'Drag to cut'}</span>` +
+      Array.from({ length: most }, (_, i) => `<b class="${i < cuts ? 'made' : ''}"></b>`).join('')
+    return
+  }
+  row.innerHTML =
+    `<span>${kinds[chosen].name}</span>` +
+    Object.entries(kinds)
+      .map(
+        ([k, v]) =>
+          `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"><i style="background:${v.swatch}"></i></button>`,
+      )
+      .join('')
+  row.querySelectorAll('button').forEach((b) => (b.onclick = () => pick(b.dataset.kind!)))
 }
 export function markSteps(at: number) {
   el('steps')
@@ -102,12 +129,12 @@ export function guidance(stage: Step, live: boolean) {
   if (stage === 'score')
     moves = live
       ? [
-          ['🤏', 'Pinch', 'Sprinkle'],
-          ['☝️', 'Point', 'Spread'],
+          ['🤏', 'Pinch', 'Dust, glaze or cut'],
+          ['☝️', 'Point', 'Dust, glaze or cut'],
           ['🖐️🖐️', 'Turn palms', 'Rotate'],
         ]
       : [
-          ['Drag', 'Drag', 'Apply'],
+          ['Drag', 'Drag', 'Dust, glaze or cut'],
           ['Right drag', 'Right-drag', 'Rotate'],
         ]
   if (stage === 'photo')

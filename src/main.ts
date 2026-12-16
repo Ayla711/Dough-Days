@@ -12,6 +12,7 @@ import {
   drawSteps,
   markSteps,
   guidance,
+  drawKinds,
   toast,
   modal,
 } from './view'
@@ -26,6 +27,16 @@ import {
   type Flavour,
 } from './flow'
 import { flavours } from './flavour'
+import {
+  powders,
+  glazes,
+  maxCuts,
+  cutPoints,
+  resample,
+  cutVerdict,
+  type Powder,
+  type Glaze,
+} from './topping.ts'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
@@ -117,39 +128,73 @@ let muffin = false,
   steps = flow(),
   at = 0,
   stage: Step = steps[0],
-  flavor: Tool = 'cinnamon',
   recipe = newRecipe()
+// Dust & score: which of its three tools is in hand, and the powder and
+// glaze picked for them.
+type Mode = 'dust' | 'glaze' | 'cut'
+let mode: Mode = 'dust',
+  powder: Powder = 'flour',
+  glaze: Glaze = 'butter'
+type P3 = [number, number, number]
+// What has been put on this dough. Cuts are in the dough's own space.
+type Finish = { powders: Powder[]; glaze: Glaze | null; cuts: P3[][] }
+let finish: Finish = { powders: [], glaze: null, cuts: [] }
+// Cuts being drawn right now, by pointer or hand id.
+const drawing = new Map<number, P3[]>()
+/** Sends the cuts, finished and in progress, and the glaze to the dough. */
+function showFinish() {
+  const u = dough.material.uniforms
+  const all = [...finish.cuts, ...[...drawing.values()].map((p) => resample(p))].slice(0, maxCuts)
+  for (let c = 0; c < maxCuts; c++) {
+    u.cutOn.value[c] = c < all.length ? 1 : 0
+    all[c]?.forEach((p, i) =>
+      u.cuts.value[c * cutPoints + i].set(p[0], p[1], p[2], i / (cutPoints - 1)),
+    )
+  }
+  const g = glazes[finish.glaze ?? glaze]
+  u.glazeTint.value.fromArray(g.tint)
+  u.glazeDeepen.value = g.deepen
+  u.glazeGloss.value = g.gloss
+  dirty = true
+}
 function reset(m = false) {
   muffin = m
   recipe = { ...newRecipe(m ? 'muffin' : 'bread'), flavour: recipe.flavour }
   shape(m)
+  finish = { powders: [], glaze: null, cuts: [] }
+  drawing.clear()
+  showFinish()
   clay.restore()
   loaf.rotation.y = 0
   for (const plane of shadows) plane.scale.setScalar(m ? 0.68 : 1)
 }
 function pointerTool(e: PointerEvent): Tool {
   if (e.button === 2 || stage === 'photo') return 'rotate'
-  if (stage === 'score') return flavor
+  if (stage === 'score') return mode === 'glaze' ? 'glaze' : 'dust'
   return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : 'press'
 }
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
   if (timed(stage)) return
   canvas.setPointerCapture(e.pointerId)
-  begin(
-    e.pointerId,
-    pointerTool(e),
-    e.clientX / innerWidth,
-    e.clientY / innerHeight,
-  )
+  const x = e.clientX / innerWidth,
+    y = e.clientY / innerHeight
+  if (stage === 'score' && mode === 'cut' && e.button !== 2)
+    return cutStart(e.pointerId, x, y)
+  begin(e.pointerId, pointerTool(e), x, y)
 }
 canvas.onpointermove = (e) => {
+  if (drawing.has(e.pointerId))
+    cutMove(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   if (clay.strokes.has(e.pointerId)) {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
 }
-canvas.onlostpointercapture = (e) => clay.end(e.pointerId)
+canvas.onlostpointercapture = (e) => {
+  cutEnd(e.pointerId)
+  clay.end(e.pointerId)
+}
 let prev = 0
 function animate(t: number) {
   const dt = Math.min(0.05, (t - prev) * 0.001)
@@ -229,6 +274,7 @@ function onHands(h: Map<number, Hand>) {
     if (!hand) {
       recognizers[id] = new Gesture()
       clay.end(-1 - id)
+      cutEnd(-1 - id)
       return
     }
     const action = recognizer.read(hand)
@@ -250,11 +296,21 @@ function onHands(h: Map<number, Hand>) {
     if (!action) return
     const { x, y } = action,
       id = -1 - i
-    const tool =
+    if (stage === 'score' && mode === 'cut') {
+      clay.end(id)
+      if (!['pinch', 'point'].includes(action.pose)) cutEnd(id)
+      else if (drawing.has(id)) cutMove(id, x, y)
+      else cutStart(id, x, y)
+      return
+    }
+    cutEnd(id)
+    const tool: Tool | undefined =
       stage === 'knead'
         ? action.tool
         : stage === 'score' && ['pinch', 'point', 'fist'].includes(action.pose)
-          ? flavor
+          ? mode === 'glaze'
+            ? 'glaze'
+            : 'dust'
           : undefined
     if (clay.strokes.get(id)?.tool !== tool) clay.end(id)
     if (!tool) return
@@ -327,23 +383,17 @@ let started = 0,
   progress = 0,
   camState = 'off',
   touched = false
-type Snapshot = { xyz: Float32Array; coat: Float32Array; rot: number }
+type Snapshot = {
+  xyz: Float32Array
+  coat: Float32Array
+  tone: Float32Array
+  finish: Finish
+  rot: number
+}
 const snapshots: Partial<Record<Step, Snapshot>> = {},
   history: Snapshot[] = []
-// Which toppings ended up on the dough, read from what is painted on it.
-function toppingsUsed() {
-  const coat = dough.seasoning.array
-  let cinnamon = 0,
-    butter = 0
-  for (let i = 0; i < coat.length; i += 2) {
-    cinnamon += coat[i]
-    butter += coat[i + 1]
-  }
-  const used: ('cinnamon' | 'butter')[] = []
-  if (cinnamon > 1) used.push('cinnamon')
-  if (butter > 1) used.push('butter')
-  return used
-}
+// Which powders and glaze ended up on the dough.
+const toppingsUsed = () => [...finish.powders, ...(finish.glaze ? [finish.glaze] : [])]
 function selectDough(f: Flavour) {
   recipe.flavour = f
   dough.tint(flavours[f])
@@ -356,29 +406,88 @@ function snapshot() {
   return {
     xyz: clay.rest.slice(),
     coat: dough.seasoning.array.slice() as Float32Array,
+    tone: dough.tone.array.slice() as Float32Array,
+    finish: { ...finish, powders: [...finish.powders], cuts: [...finish.cuts] },
     rot: loaf.rotation.y,
   }
 }
 function restore(s: Snapshot) {
   clay.restore(s.xyz)
   dough.seasoning.array.set(s.coat)
-  dough.seasoning.needsUpdate = true
+  dough.tone.array.set(s.tone)
+  dough.seasoning.needsUpdate = dough.tone.needsUpdate = true
+  finish = { ...s.finish, powders: [...s.finish.powders], cuts: [...s.finish.cuts] }
+  drawing.clear()
+  showFinish()
   loaf.rotation.y = s.rot
+  if (stage === 'score') kinds()
   dirty = true
+}
+/** Keeps the dough as it was before a stroke, for Undo. */
+function remember(save: Snapshot) {
+  dirty = true
+  history.push(save)
+  if (history.length > 24) history.shift()
+  touched = true
+  el('hint').hidden = true
+  button('undo').disabled = false
 }
 function begin(id: number, tool: Tool, x: number, y: number) {
   const save = tool !== 'rotate' && clay.cast(x, y) ? snapshot() : null
   if (!clay.begin(id, tool, x, y)) return
   if (save) {
-    if (stage === 'knead' || tool === 'cinnamon')
-      fx.dust(x, y, stage === 'score')
-    dirty = true
-    history.push(save)
-    if (history.length > 24) history.shift()
-    touched = true
-    el('hint').hidden = true
-    button('undo').disabled = false
+    if (stage === 'knead') fx.dust(x, y)
+    if (tool === 'dust') {
+      fx.dust(x, y, powders[powder].swatch)
+      if (!finish.powders.includes(powder)) finish.powders.push(powder)
+    }
+    if (tool === 'glaze' && finish.glaze !== glaze) {
+      finish.glaze = glaze
+      showFinish()
+    }
+    remember(save)
   }
+}
+// Scoring: a drag across the dough with the blade is one cut. It follows the
+// pointer as it is drawn, and stays if it is long enough.
+const onDough = (x: number, y: number) => {
+  const hit = clay.cast(x, y)
+  return hit && (loaf.worldToLocal(hit.point.clone()).toArray() as P3)
+}
+function cutStart(id: number, x: number, y: number) {
+  const p = onDough(x, y)
+  if (!p || drawing.has(id)) return
+  if (finish.cuts.length + drawing.size >= maxCuts) {
+    if (id >= 0) toast('Five cuts is as many as a loaf takes.')
+    return
+  }
+  remember(snapshot())
+  drawing.set(id, [p])
+}
+function cutMove(id: number, x: number, y: number) {
+  const path = drawing.get(id),
+    p = onDough(x, y)
+  if (!path) return
+  // Off the edge of the dough the blade lifts, and the cut ends there.
+  if (!p) return cutEnd(id)
+  const last = path[path.length - 1]
+  if (Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < 0.03) return
+  path.push(p)
+  showFinish()
+}
+function cutEnd(id: number) {
+  const path = drawing.get(id)
+  if (!path) return
+  drawing.delete(id)
+  if (cutVerdict(path, finish.cuts.length) === 'ok') {
+    finish.cuts.push(resample(path))
+  } else {
+    history.pop()
+    button('undo').disabled = !history.length
+    toast('Drag a longer line across the dough to cut it.')
+  }
+  showFinish()
+  kinds()
 }
 function undo() {
   const s = history.pop()
@@ -434,15 +543,34 @@ button('showCam').onclick = () => {
   el('showCam').hidden = true
   el('preview').hidden = false
 }
-function selectFlavor(butter: boolean) {
-  flavor = butter ? 'butter' : 'cinnamon'
-  button('Butter').setAttribute('aria-pressed', String(butter))
-  button('Cinnamon').setAttribute('aria-pressed', String(!butter))
+function setMode(m: Mode) {
+  mode = m
+  for (const [id, is] of [['Dust', 'dust'], ['Glaze', 'glaze'], ['Score', 'cut']])
+    button(id).setAttribute('aria-pressed', String(is === m))
+  canvas.classList.toggle('blade', m === 'cut' && stage === 'score')
+  kinds()
+}
+/** Fills the row of powders or glazes, or the cut counter, for the mode. */
+function kinds() {
+  drawKinds(
+    mode === 'dust' ? powders : mode === 'glaze' ? glazes : null,
+    mode === 'dust' ? powder : glaze,
+    finish.cuts.length,
+    maxCuts,
+    (k) => {
+      if (mode === 'dust') {
+        powder = k as Powder
+        clay.powder.splice(0, 3, ...powders[powder].colour)
+      } else glaze = k as Glaze
+      kinds()
+    },
+  )
 }
 function view() {
   dirty = true
   el('pick').hidden = el('flavours').hidden = stage !== 'knead'
-  el('season').hidden = stage !== 'score'
+  el('season').hidden = el('kinds').hidden = stage !== 'score'
+  canvas.classList.toggle('blade', mode === 'cut' && stage === 'score')
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
   for (const name of ['Bread', 'Muffin'])
@@ -468,7 +596,7 @@ function view() {
 // What the Next button says when it leads to each step.
 const nextLabel: Partial<Record<Step, string>> = {
   rise: 'Let it rise',
-  score: 'Season',
+  score: 'Dust & score',
   bake: 'Bake',
   photo: 'Take out',
 }
@@ -481,7 +609,11 @@ function go(next: number) {
     if (saved) restore(saved)
   }
   if (next > at && !timed(stage)) snapshots[stage] = snapshot()
-  if (next > at && stage === 'score') recipe.toppings = toppingsUsed()
+  for (const id of [...drawing.keys()]) cutEnd(id)
+  if (next > at && stage === 'score') {
+    recipe.toppings = toppingsUsed()
+    recipe.cuts = finish.cuts.length
+  }
   const arrived = next > at
   at = next
   stage = steps[at]
@@ -514,8 +646,9 @@ function go(next: number) {
     rise(0)
   }
   if (stage === 'score') {
-    selectFlavor(false)
-    toast('Drag to sprinkle cinnamon or spread butter.')
+    clay.powder.splice(0, 3, ...powders[powder].colour)
+    setMode(mode)
+    toast('Dust it, brush on a glaze, or score it with the blade.')
   }
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
@@ -546,8 +679,9 @@ button('Bread').onclick = () => {
 button('Muffin').onclick = () => {
   if (!muffin) confirmReset(true)
 }
-button('Cinnamon').onclick = () => selectFlavor(false)
-button('Butter').onclick = () => selectFlavor(true)
+button('Dust').onclick = () => setMode('dust')
+button('Glaze').onclick = () => setMode('glaze')
+button('Score').onclick = () => setMode('cut')
 button('next').onclick = () =>
   at === steps.length - 1 ? startOver() : go(at + 1)
 button('back').onclick = () => {
@@ -568,7 +702,7 @@ button('help').onclick = () =>
 <p>Pick bread or a muffin, and a dough flavour. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
 <p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
-<p>Let it rise, add a topping by dragging or pinching, then bake. The arrow beside the main button goes back one step, until the bake is done. You can save a photo at the end.</p>`,
+<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. You can save a photo at the end.</p>`,
     'Got it',
     () => {},
   )
@@ -676,7 +810,7 @@ function update(t: number, dt: number) {
           ? 'Letting it rise…'
           : 'Baking…'
         : stage === 'rise'
-          ? 'Ready to season!'
+          ? 'Ready to dust and score!'
           : 'Golden and ready!'
     el('progress').querySelector('i')!.style.width = progress * 100 + '%'
     if (progress === 1) {
@@ -695,10 +829,14 @@ canvas.addEventListener('pointermove', (e) => {
     !stroke ||
     e.timeStamp - lastDust < 65 ||
     stroke.tool === 'rotate' ||
-    stroke.tool === 'butter'
+    stroke.tool === 'glaze'
   )
     return
-  fx.dust(e.clientX / innerWidth, e.clientY / innerHeight, stage === 'score')
+  fx.dust(
+    e.clientX / innerWidth,
+    e.clientY / innerHeight,
+    stroke.tool === 'dust' ? powders[powder].swatch : undefined,
+  )
   lastDust = e.timeStamp
 })
 window.addEventListener('keydown', (e) => {

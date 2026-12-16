@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
 import type { Colours } from './flavour.ts'
+import { powders, maxCuts, cutPoints } from './topping.ts'
 const noise = new ImprovedNoise()
 export const floor = 0.015
 export function buildLoaf() {
@@ -13,6 +14,10 @@ export function buildLoaf() {
   const unit = pos.array.slice() as Float32Array
   const seasoning = new T.BufferAttribute(new Float32Array(pos.count * 2), 2)
   geo.setAttribute('seasoning', seasoning)
+  // seasoning.x is how much powder lies on each point and seasoning.y how
+  // much glaze; `tone` is the colour of that powder.
+  const tone = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  geo.setAttribute('tone', tone)
   const material = new T.ShaderMaterial({
     uniforms: {
       bake: { value: 0 },
@@ -26,16 +31,27 @@ export function buildLoaf() {
       // A photo of real crust, wrapped round the baked loaf; main.ts loads it.
       skin: { value: null as T.Texture | null },
       skinned: { value: 0 },
+      // The glaze brushed on (one kind per loaf), from topping.ts
+      glazeTint: { value: new T.Vector3(1.1, 0.76, 0.28) },
+      glazeDeepen: { value: 0 },
+      glazeGloss: { value: 0.3 },
+      // Scored cuts: each is cutPoints points in the dough's own space, with
+      // how far along the cut the point is in w. cutOn says which are drawn.
+      cuts: { value: Array.from({ length: maxCuts * cutPoints }, () => new T.Vector4()) },
+      cutOn: { value: new Array<number>(maxCuts).fill(0) },
     },
     vertexShader: `
     attribute vec2 seasoning;
+    attribute vec3 tone;
     varying vec2 coat;
+    varying vec3 powder;
     varying vec3 N,P,O;
     void main(){
       N=normalize(mat3(modelMatrix)*normal);
       O=normal;
       P=position;
       coat=seasoning;
+      powder=tone;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
     fragmentShader: `
@@ -51,6 +67,29 @@ export function buildLoaf() {
         return texture2D(skin,p.zy).rgb*w.x+texture2D(skin,p.xz).rgb*w.y+texture2D(skin,p.xy).rgb*w.z;
       }
       varying vec2 coat;
+      varying vec3 powder;
+      uniform vec3 glazeTint;
+      uniform float glazeDeepen,glazeGloss;
+      uniform vec4 cuts[${maxCuts * cutPoints}];
+      uniform float cutOn[${maxCuts}];
+      // How far this point is from the nearest scored cut, in half-widths
+      // of the cut there: under 1 is inside it. A cut is widest in the
+      // middle and tapers to its ends, and opens up as the loaf bakes.
+      float score(){
+        float q=9.;
+        for(int c=0;c<${maxCuts};c++){
+          if(cutOn[c]<.5)continue;
+          for(int i=0;i<${cutPoints - 1};i++){
+            vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
+            vec3 pa=P-a.xyz,ba=b.xyz-a.xyz;
+            float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
+            float t=mix(a.w,b.w,h);
+            float w=mix(.026,.115,smoothstep(.1,.95,bake))*(.25+.75*pow(sin(3.1416*t),.7));
+            q=min(q,length(pa-ba*h)/w);
+          }
+        }
+        return q;
+      }
       float hash(vec3 p){
         p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
       }
@@ -76,6 +115,15 @@ export function buildLoaf() {
         detail=mix(detail,vec3(1.),.55*clamp((crust.g-crust.r*.7)*4.,0.,1.));
         float relief=dot(detail,vec3(.33));
         textureH=mix(textureH,(coarse-.5)*.012+(relief-1.)*.005,baked);
+        // A cut is a groove with a raised lip; in the oven it opens into a
+        // wide, shallow valley and the lip lifts into an ear.
+        float q=score();
+        float inside=1.-smoothstep(.72,1.05,q);
+        float open=smoothstep(.1,.95,bake);
+        float lip=exp(-(q-1.3)*(q-1.3)/mix(.5,.12,open))*step(q,8.);
+        // Uneven along its length, as a real ear tears.
+        lip*=.55+.9*n(P*7.+11.);
+        textureH+=-mix(.014,.05,open)*(1.-smoothstep(0.,1.05,q))+mix(.002,.016,open)*lip;
         vec3 normal=normalize(N);
         vec3 u=dFdx(P),v=dFdy(P);
         vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
@@ -87,6 +135,10 @@ export function buildLoaf() {
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
         float ao=smoothstep(-.045,.58,P.y);
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
+        // Glazes brown the crust further; the crumb showing in an opened cut
+        // stays paler than the crust and its lip catches more heat.
+        toast+=bake*coat.y*glazeDeepen;
+        toast=mix(toast,toast*(.42+.2*pores),inside)+bake*.34*lip;
         vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
         base=mix(base,dark,smoothstep(.75,1.24,toast));
         // Darker crust detail deepens the colour. Lighter detail is flour
@@ -105,16 +157,31 @@ export function buildLoaf() {
         base*=1.+raw01*(marble-.5)*.09;
         float haze=smoothstep(.42,.78,n(P*4.3+23.)*.55+n(P*15.+3.)*.45);
         base=mix(base,vec3(1.09,1.04,.95),raw01*haze*(.04+.1*max(0.,normal.y)));
-        base=mix(base,vec3(1.1,.76,.28),coat.y*.55*(1.-bake));
+        base=mix(base,glazeTint,coat.y*.55*(1.-bake));
+        // A raw cut is a thin moist slit.
+        base*=1.-.42*(1.-smoothstep(0.,.95,q))*raw01;
+        // Opened in the oven, its walls sit in shade and the crumb is matte.
+        base*=1.-.3*open*inside*smoothstep(.35,1.,q);
+        // Powder: dark ones lie in specks and bake a shade darker, flour and
+        // sugar lie in a soft even coat and stay white. A cut that opened in
+        // the oven shows fresh dough, so no powder is left inside it.
         float speck=smoothstep(.43,.7,grain*.68+crumbs*.32);
         float dust=smoothstep(.06,.75,coat.x);
-        base=mix(base,vec3(.345,.117,.029),dust*(.25+.72*speck));
+        float pale=smoothstep(.6,.95,dot(powder,vec3(.333)));
+        float veil=.74+.26*smoothstep(.3,.7,crumbs*.6+pores*.4);
+        // A floured crust crackles as it bakes: the flour thins where the
+        // crust photo is darkest.
+        veil*=mix(1.,.68+.32*smoothstep(.72,1.02,relief),baked);
+        float cover=dust*mix(.25+.72*speck,veil,pale);
+        cover*=1.-open*max(inside,.7*min(1.,lip));
+        vec3 dustc=powder*mix(vec3(1.-.22*bake),mix(vec3(1.),vec3(1.,.965,.9),bake),pale);
+        base=mix(base,dustc*(.95+.1*crumbs),cover);
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
         c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
         c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
-        c+=vec3(.9,.69,.42)*(.04+coat.y*.3+.08*bake)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
+        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
@@ -154,11 +221,12 @@ export function buildLoaf() {
         z * w * radius * (muffin ? 1 : 0.93),
       )
       seasoning.setXY(i, 0, 0)
+      tone.setXYZ(i, ...powders.flour.colour)
     }
-    pos.needsUpdate = seasoning.needsUpdate = true
+    pos.needsUpdate = seasoning.needsUpdate = tone.needsUpdate = true
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
   }
   shape()
-  return { loaf, shape, tint, pos, seasoning, geo, material }
+  return { loaf, shape, tint, pos, seasoning, tone, geo, material }
 }
