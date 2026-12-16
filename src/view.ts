@@ -4,6 +4,7 @@ import { flavours } from './flavour'
 type Glyph = keyof typeof glyph
 const drawing = {
   knead: 'Knead',
+  stretch: 'Stretch',
   rise: 'Rise',
   score: 'Dust',
   bake: 'Bake',
@@ -126,6 +127,18 @@ export function guidance(stage: Step, live: boolean) {
         ['⇧ Drag', 'Shift + drag', 'Smooth'],
         ['Right drag', 'Right-drag', 'Rotate'],
       ]
+  if (stage === 'stretch')
+    moves = live
+      ? [
+          ['✊', 'Fist', 'Press flat'],
+          ['🤏', 'Pinch the edge', 'Pull it out'],
+          ['🤏', 'Pinch a thin spot', 'Close it up'],
+        ]
+      : [
+          ['Drag', 'Drag the middle', 'Press flat'],
+          ['Drag', 'Drag from the edge', 'Pull it out'],
+          ['Drag', 'Drag a thin spot', 'Close it up'],
+        ]
   if (stage === 'score')
     moves = live
       ? [
