@@ -33,6 +33,7 @@ import {
   maxCuts,
   cutPoints,
   resample,
+  pathLength,
   cutVerdict,
   type Powder,
   type Glaze,
@@ -146,7 +147,8 @@ function showFinish() {
   const u = dough.material.uniforms
   const all = [...finish.cuts, ...[...drawing.values()].map((p) => resample(p))].slice(0, maxCuts)
   for (let c = 0; c < maxCuts; c++) {
-    u.cutOn.value[c] = c < all.length ? 1 : 0
+    // Its length, so the shader can measure along it; 0 for no cut.
+    u.cutOn.value[c] = c < all.length ? Math.max(0.01, pathLength(all[c])) : 0
     all[c]?.forEach((p, i) =>
       u.cuts.value[c * cutPoints + i].set(p[0], p[1], p[2], i / (cutPoints - 1)),
     )

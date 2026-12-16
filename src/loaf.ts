@@ -36,7 +36,7 @@ export function buildLoaf() {
       glazeDeepen: { value: 0 },
       glazeGloss: { value: 0.3 },
       // Scored cuts: each is cutPoints points in the dough's own space, with
-      // how far along the cut the point is in w. cutOn says which are drawn.
+      // how far along the cut the point is in w. cutOn holds each cut's length, 0 for none.
       cuts: { value: Array.from({ length: maxCuts * cutPoints }, () => new T.Vector4()) },
       cutOn: { value: new Array<number>(maxCuts).fill(0) },
     },
@@ -72,24 +72,6 @@ export function buildLoaf() {
       uniform float glazeDeepen,glazeGloss;
       uniform vec4 cuts[${maxCuts * cutPoints}];
       uniform float cutOn[${maxCuts}];
-      // How far this point is from the nearest scored cut, in half-widths
-      // of the cut there: under 1 is inside it. A cut is widest in the
-      // middle and tapers to its ends, and opens up as the loaf bakes.
-      float score(){
-        float q=9.;
-        for(int c=0;c<${maxCuts};c++){
-          if(cutOn[c]<.5)continue;
-          for(int i=0;i<${cutPoints - 1};i++){
-            vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
-            vec3 pa=P-a.xyz,ba=b.xyz-a.xyz;
-            float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
-            float t=mix(a.w,b.w,h);
-            float w=mix(.026,.115,smoothstep(.1,.95,bake))*(.25+.75*pow(sin(3.1416*t),.7));
-            q=min(q,length(pa-ba*h)/w);
-          }
-        }
-        return q;
-      }
       float hash(vec3 p){
         p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
       }
@@ -98,6 +80,34 @@ export function buildLoaf() {
         vec2 a=vec2(0.,1.);
         return mix(mix(mix(hash(i),hash(i+a.yxx),f.x),mix(hash(i+a.xyx),hash(i+a.yyx),f.x),f.y),
           mix(mix(hash(i+a.xxy),hash(i+a.yxy),f.x),mix(hash(i+a.xyy),hash(i+a.yyy),f.x),f.y),f.z);
+      }
+      // How far this point is from the nearest scored cut, in half-widths
+      // of the cut there: under 1 is inside it. A cut is widest in the
+      // middle and tapers to its ends, opens up as the loaf bakes, and its
+      // edges wander a little. side says which bank of the cut the point is
+      // on, along how far down the cut it is, in dough units.
+      float score(out float side,out float along){
+        float q=9.;side=1.;along=0.;
+        vec3 up=normalize(O);
+        float wide=smoothstep(.1,.95,bake);
+        for(int c=0;c<${maxCuts};c++){
+          float len=cutOn[c];
+          if(len<=0.)continue;
+          for(int i=0;i<${cutPoints - 1};i++){
+            vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
+            vec3 pa=P-a.xyz,ba=b.xyz-a.xyz;
+            float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
+            float t=mix(a.w,b.w,h);
+            vec3 d=pa-ba*h;
+            float sd=dot(cross(ba,up),d)<0.?-1.:1.;
+            float u=t*len+float(c)*3.7;
+            float wob=1.+wide*(.34*(n(vec3(u*6.,sd*2.,1.))-.5)+.16*(n(vec3(u*19.,sd*2.,4.))-.5));
+            float w=mix(.026,.12,wide)*(.22+.78*pow(sin(3.1416*t),.75))*wob;
+            float qq=length(d)/w;
+            if(qq<q){q=qq;side=sd;along=u;}
+          }
+        }
+        return q;
       }
       void main(){
         float grain=n(P*115.);
@@ -115,15 +125,22 @@ export function buildLoaf() {
         detail=mix(detail,vec3(1.),.55*clamp((crust.g-crust.r*.7)*4.,0.,1.));
         float relief=dot(detail,vec3(.33));
         textureH=mix(textureH,(coarse-.5)*.012+(relief-1.)*.005,baked);
-        // A cut is a groove with a raised lip; in the oven it opens into a
-        // wide, shallow valley and the lip lifts into an ear.
-        float q=score();
-        float inside=1.-smoothstep(.72,1.05,q);
+        // A raw cut is a plain groove. In the oven it tears open: one
+        // bank lifts into a crisp ear that overhangs the cut, the other
+        // slopes down gently, and the dough between stretches into fine
+        // strands running from bank to bank.
+        float bank,along;
+        float q=score(bank,along);
+        float cv=bank*min(q,3.);
         float open=smoothstep(.1,.95,bake);
-        float lip=exp(-(q-1.3)*(q-1.3)/mix(.5,.12,open))*step(q,8.);
-        // Uneven along its length, as a real ear tears.
-        lip*=.55+.9*n(P*7.+11.);
-        textureH+=-mix(.014,.05,open)*(1.-smoothstep(0.,1.05,q))+mix(.002,.016,open)*lip;
+        float inside=1.-smoothstep(.86,1.02,q);
+        // The crust photo again, pulled long from bank to bank, gives the
+        // torn surface real detail: strands, tears and small blisters.
+        vec3 pull=texture2D(skin,vec2(along*.42,cv*.085+.37)).rgb/vec3(.682,.43,.212);
+        vec3 fine=texture2D(skin,vec2(along*1.1+.3,cv*.2+.6)).rgb/vec3(.682,.43,.212);
+        float strand=mix(.5,clamp(dot(pull,vec3(.33))*.65+dot(fine,vec3(.33))*.35-.5,0.,1.),skinned);
+        float ear=open*exp(-(cv-1.18)*(cv-1.18)/.045)*(.45+1.1*n(vec3(along*5.,3.,7.)));
+        textureH+=-.014*(1.-open)*(1.-smoothstep(0.,1.05,q))+.014*ear;
         vec3 normal=normalize(N);
         vec3 u=dFdx(P),v=dFdy(P);
         vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
@@ -138,7 +155,7 @@ export function buildLoaf() {
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.
         toast+=bake*coat.y*glazeDeepen;
-        toast=mix(toast,toast*(.42+.2*pores),inside)+bake*.34*lip;
+        toast+=bake*.55*ear;
         vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
         base=mix(base,dark,smoothstep(.75,1.24,toast));
         // Darker crust detail deepens the colour. Lighter detail is flour
@@ -161,7 +178,20 @@ export function buildLoaf() {
         // A raw cut is a thin moist slit.
         base*=1.-.42*(1.-smoothstep(0.,.95,q))*raw01;
         // Opened in the oven, its walls sit in shade and the crumb is matte.
-        base*=1.-.3*open*inside*smoothstep(.35,1.,q);
+        // The torn surface: pale where it stretched most, golden toward
+        // the banks, browner on the strand tops, matte, and in the shade of
+        // the ear on that side.
+        vec3 torn=mix(raw,vec3(1.1,.9,.6),.5);
+        float bankward=smoothstep(.05,1.,abs(cv));
+        vec3 crumb=mix(torn,crust*1.05,.1+.7*bankward*bankward);
+        crumb*=.62+.8*strand;
+        crumb=mix(crumb,dark,.5*smoothstep(.42,.2,strand));
+        // The floor of the cut dips: shaded under the ear, catching light
+        // on the slope that faces it.
+        crumb*=1.-.5*smoothstep(.35,1.,cv)+.1*smoothstep(-.2,-.8,cv);
+        base=mix(base,crumb,inside*open);
+        // The ear's edge is the crispest, darkest bit of crust.
+        base=mix(base,dark*.95,min(1.,ear*1.6)*.85);
         // Powder: dark ones lie in specks and bake a shade darker, flour and
         // sugar lie in a soft even coat and stay white. A cut that opened in
         // the oven shows fresh dough, so no powder is left inside it.
@@ -173,7 +203,7 @@ export function buildLoaf() {
         // crust photo is darkest.
         veil*=mix(1.,.68+.32*smoothstep(.72,1.02,relief),baked);
         float cover=dust*mix(.25+.72*speck,veil,pale);
-        cover*=1.-open*max(inside,.7*min(1.,lip));
+        cover*=1.-open*max(inside,min(1.,ear*2.2));
         vec3 dustc=powder*mix(vec3(1.-.22*bake),mix(vec3(1.),vec3(1.,.965,.9),bake),pale);
         base=mix(base,dustc*(.95+.1*crumbs),cover);
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
@@ -181,7 +211,7 @@ export function buildLoaf() {
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
         c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
-        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
+        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*inside*open)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
         c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
