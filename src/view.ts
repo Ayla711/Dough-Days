@@ -180,7 +180,7 @@ export function guidance(stage: Step, live: boolean) {
   if (stage === 'photo')
     moves =
       document.body.dataset.topping === 'true'
-        ? [['Drag', 'Drag', 'Spread on the cut bread']]
+        ? [['Drag', 'Drag', 'Spread or lay fruit on the cut bread']]
         : live
           ? [['🖐️🖐️', 'Turn palms', 'Rotate']]
           : [['Drag', 'Drag', 'Rotate']]

@@ -133,3 +133,14 @@ test('every spread has a name, a swatch and a colour within range', async () => 
     assert.ok(s.colour.every((k) => k >= 0 && k <= 1))
   }
 })
+
+test('every fruit has a name, a swatch, a size and some pieces', async () => {
+  const { fruits, spreads } = await import('../src/topping.ts')
+  assert.deepEqual(Object.keys(fruits), ['strawberry', 'blueberry', 'kiwi'])
+  for (const [k, f] of Object.entries(fruits)) {
+    assert.ok(f.name && /^#[0-9a-f]{6}$/.test(f.swatch))
+    assert.ok(f.size > 0.1 && f.size < 0.8 && f.pieces >= 1)
+    // Spreads and fruit share one row of swatches.
+    assert.ok(!(k in spreads))
+  }
+})
