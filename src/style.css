@@ -389,6 +389,20 @@ nav,
   height: 29px;
   background: var(--cream);
 }
+/* Gesture 2.0 (?g2): what the game takes the hands to be doing. */
+#seen {
+  position: fixed;
+  top: 92px;
+  left: 20px;
+  z-index: 5;
+  padding: 8px 14px;
+  font-weight: 700;
+  white-space: pre-line;
+  pointer-events: none;
+}
+#seen::first-line {
+  font-size: 19px;
+}
 #camInfo {
   text-align: center;
   display: block;

@@ -119,6 +119,29 @@ test('flattening lowers and spreads the dough while staying above the floor', ()
   assert.ok(minY(tools.rest) >= FLOOR)
 })
 
+test('a move with a set force presses that hard however long the stroke has run', () => {
+  const top = (force, moves) => {
+    const { tools, camera } = setup()
+    const [x, y] = screen(camera, 0, 0.8, 5)
+    assert.ok(tools.begin(1, 'flatten', x, y))
+    const from = bounds(tools.rest).max.y
+    const steps = []
+    for (let s = 0; s < moves; s++) {
+      tools.move(1, x, y, false, 1, force)
+      steps.push(bounds(tools.rest).max.y)
+    }
+    return { from, steps }
+  }
+  // Each of many equal pushes lowers the dough by about the same share.
+  const { from, steps } = top(0.05, 12)
+  const first = 1 - steps[0] / from,
+    last = 1 - steps[11] / steps[10]
+  assert.ok(first > 0.01, `first push lowers it by ${first}`)
+  assert.ok(Math.abs(last - first) < first * 0.5, `first ${first}, twelfth ${last}`)
+  // A harder push goes further.
+  assert.ok(top(0.1, 1).steps[0] < top(0.05, 1).steps[0])
+})
+
 test('two hands pulling apart stretch both sides independently', () => {
   const { tools, camera } = setup()
   const before = bounds(tools.rest)

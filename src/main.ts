@@ -5,6 +5,7 @@ import { secondDough } from './second'
 import { sculpt, type Tool } from './sculpt'
 import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
+import { Gesture2, label, type Reading } from './gesture2'
 import {
   mount,
   el,
@@ -335,6 +336,7 @@ const remembered = () => {
   }
 }
 let full = asked.has('full') || (!asked.has('quick') && remembered() !== 'quick')
+const g2 = asked.has('g2')
 // Stretch: the dough pressed flat and pulled out into a sheet.
 const sheet = stretching(dough, clay, camera, scene, renderer, shadows, report)
 let sheetDone = false
@@ -918,6 +920,7 @@ canvas.onlostpointercapture = (e) => {
 }
 let prev = 0
 function animate(t: number) {
+  draws++
   const dt = Math.min(0.05, (t - prev) * 0.001)
   prev = t
   update(t, dt)
@@ -988,16 +991,20 @@ function cursor(id: number, x: number, y: number) {
 }
 
 const recognizers = [new Gesture(), new Gesture()]
+// Gesture 2.0, tried with ?g2 in the address: a hand hovers until it comes
+// down on the dough, and a hand lost for a moment keeps what it was doing.
+const readers = [new Gesture2(), new Gesture2()]
 let angle: number | undefined
-function onHands(h: Map<number, Hand>) {
+function onHands(h: Map<number, Hand>, time = performance.now()) {
   dirty = true
-  const info = h.size ? 'Point or pinch' : 'Raise your hand'
+  const info = h.size ? (g2 ? 'Open hand hovers' : 'Point or pinch') : 'Raise your hand'
   if (el('camInfo').textContent !== info) el('camInfo').textContent = info
   if (el('modal').hasAttribute('open')) h = new Map()
   const actions = recognizers.map((recognizer, id) => {
     const hand = h.get(id)
     cursors[id].visible = false
-    if (!hand) {
+    const seen = g2 ? readers[id].read(hand, time) : hand && recognizer.read(hand)
+    if (!seen) {
       recognizers[id] = new Gesture()
       clay.end(-1 - id)
       cutEnd(-1 - id)
@@ -1007,17 +1014,29 @@ function onHands(h: Map<number, Hand>) {
       shaper.end(-1 - id)
       return
     }
-    const action = recognizer.read(hand)
-    cursor(id, action.x, action.y)
-    cursors[id].material.color.setHex(action.tool ? 0xed6328 : 0xffb348)
-    return action
+    if ('aim' in seen) {
+      // The cursor stays where the hand aimed while it comes down; its ring
+      // closes in as the hand nears the dough.
+      const kneading = stage === 'knead'
+      cursor(id, seen.aim.x, kneading ? seen.aim.y : seen.y)
+      cursors[id].material.color.setHex(seen.touching ? 0xed6328 : 0xffb348)
+      const ring = cursors[id].children[0] as (typeof cursors)[number]
+      ring.scale.setScalar(kneading ? 1 + 1.5 * seen.height : 1)
+      ring.material.opacity = kneading ? 1 - 0.55 * seen.height : 1
+      return seen
+    }
+    cursor(id, seen.x, seen.y)
+    cursors[id].material.color.setHex(seen.tool ? 0xed6328 : 0xffb348)
+    return seen
   })
+  if (g2) seenAs(actions, time)
   const [a, b] = actions
   if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill' && stage !== 'fold' && stage !== 'shape') {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
-    if (angle !== undefined && !halved) loaf.rotation.y += turn(angle, next) * 1.8
+    // With gesture 2.0 the dough turns as far as the hands do.
+    if (angle !== undefined && !halved) loaf.rotation.y += turn(angle, next) * (g2 ? 1 : 1.8)
     angle = next
     return
   }
@@ -1026,6 +1045,9 @@ function onHands(h: Map<number, Hand>) {
     if (!action) return
     const { x, y } = action,
       id = -1 - i
+    // A hand out of sight for a moment keeps hold of what it had.
+    if ('lost' in action && action.lost) return
+    if ('aim' in action && stage === 'knead') return kneadHand(id, action)
     if (stage === 'score' && mode === 'cut') {
       clay.end(id)
       if (!['pinch', 'point'].includes(action.pose)) cutEnd(id)
@@ -1079,7 +1101,9 @@ function onHands(h: Map<number, Hand>) {
     shaper.end(id)
     const tool: Tool | undefined =
       stage === 'knead'
-        ? action.tool
+        ? 'tool' in action
+          ? action.tool
+          : undefined
         : stage === 'score' && ['pinch', 'point', 'fist'].includes(action.pose)
           ? mode === 'glaze'
             ? 'glaze'
@@ -1096,6 +1120,68 @@ function onHands(h: Map<number, Hand>) {
       clay.move(id, x, y)
     }
   })
+}
+
+/** Kneading with gesture 2.0. A flat palm pressed down flattens the dough as
+ *  far as the hand goes down and stops when it lifts; a pointing finger or a
+ *  fist does nothing until it dips, then leaves one pit; a pinch takes hold
+ *  and the dough follows it up and sideways. */
+const pressed = new Map<number, number>()
+function kneadHand(id: number, r: Reading) {
+  const { x, y } = r.aim
+  const tool = clay.strokes.get(id)?.tool
+  if (r.pose === 'pinch') {
+    if (tool !== 'pull') {
+      clay.end(id)
+      begin(id, 'pull', r.x, r.y)
+    } else clay.move(id, r.x, r.y)
+    return
+  }
+  if (r.pose === 'flat' && r.touching) {
+    if (tool !== 'flatten') {
+      clay.end(id)
+      begin(id, 'flatten', x, y)
+    } else {
+      // Only going further down presses further.
+      const more = r.drop - (pressed.get(id) ?? r.drop)
+      if (more > 0) clay.move(id, x, y, false, 1, Math.min(0.15, more * 1.7))
+    }
+    pressed.set(id, r.drop)
+    return
+  }
+  clay.end(id)
+  if (!r.dip || (r.pose !== 'point' && r.pose !== 'fist')) return
+  const punch = r.pose === 'fist'
+  begin(id, punch ? 'press' : 'poke', x, y)
+  clay.move(id, x, y, false, 1, punch ? 0.3 : Math.min(0.2, r.dip * 0.3))
+  clay.end(id)
+  // A punch lets the air out: the whole dough sinks a little.
+  if (punch && clay.begin(id, 'flatten', x, y)) clay.end(id)
+}
+/** With ?g2 a label in the corner says what the game takes each hand to be
+ *  doing, how many times a second the hands are read and the screen drawn. */
+const tag = document.createElement('div')
+tag.id = 'seen'
+tag.className = 'paper'
+tag.hidden = true
+if (g2) document.body.append(tag)
+let reads = 0,
+  draws = 0,
+  counted = 0,
+  rates = ''
+function seenAs(hands: ({ pose: string } | undefined)[], time: number) {
+  reads++
+  if (!counted) counted = time
+  if (time - counted >= 1000) {
+    rates = `hands ${Math.round((reads * 1000) / (time - counted))} fps · screen ${Math.round((draws * 1000) / (time - counted))} fps`
+    reads = draws = 0
+    counted = time
+  }
+  const names = hands.flatMap((r) => (r && 'aim' in r ? [label(r as Reading)] : []))
+  const two = names.length === 2 && hands.every((r) => r?.pose === 'open')
+  const text = (two ? 'Turn' : names.join(' · ') || 'No hand') + '\n' + rates
+  if (tag.textContent !== text) tag.textContent = text
+  tag.hidden = camState !== 'on'
 }
 
 const { bowl, fabric, drape } = proofBowl(scene)
@@ -1476,18 +1562,28 @@ function setCam(s: string, reason?: string) {
       ? 'Cancel camera startup'
       : 'Use your hands'
   button('cam').classList.toggle('live', live)
-  guidance(stage, live)
+  guidance(stage, live, g2)
   if (reason) toast(reason, 5500)
   el('hint').querySelector('span')!.textContent = live
-    ? 'Point to press'
+    ? g2
+      ? 'Palm down, push down'
+      : 'Point to press'
     : 'Drag to knead'
-  if (live) toast('Raise your hand, then point at the dough to press it.', 5200)
+  if (live)
+    toast(
+      g2
+        ? 'Raise your hand. An open hand only moves the cursor: turn your palm down and push down to press the dough.'
+        : 'Raise your hand, then point at the dough to press it.',
+      g2 ? 7000 : 5200,
+    )
+  else tag.hidden = true
 }
 const webcam = cameraInput(
   document.querySelector('video')!,
   el('overlay') as HTMLCanvasElement,
   setCam,
   onHands,
+  g2 ? 300 : 0,
 )
 setCam('off')
 button('cam').onclick = () => {
@@ -1610,7 +1706,7 @@ function view() {
     icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 21)
   document.body.dataset.stage = stage
   document.body.dataset.topping = String(topped)
-  guidance(stage, camState === 'on')
+  guidance(stage, camState === 'on', g2)
 }
 // What the Next button says when it leads to each step.
 const nextLabel: Partial<Record<Step, string>> = {
@@ -1886,7 +1982,7 @@ for (const f of Object.keys(flavours) as Flavour[])
   button('f-' + f).onclick = () => selectDough(f)
 button('toggle').onclick = () => {
   el('controls').classList.toggle('closed')
-  guidance(stage, camState === 'on')
+  guidance(stage, camState === 'on', g2)
 }
 button('undo').onclick = undo
 button('reset').onclick = () => confirmReset()
@@ -1895,7 +1991,11 @@ button('help').onclick = () =>
     'How to play',
     `
 <p>Pick bread or a muffin, and a dough flavour. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
-<p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.</p>
+<p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. ${
+      g2
+        ? 'An open hand only moves the cursor. Turn your palm down and push down to flatten, point and tap down to poke, pinch and lift to pull, or punch down with a fist.'
+        : 'Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.'
+    }</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
 <p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, <b>Cut in half</b> and drag across the bake to see inside; <b>Slice it</b>, pick a spread and drag it over a slice; and save a photo.</p>`,
     'Got it',
@@ -2135,7 +2235,7 @@ function compact() {
 
   el('controls').classList.toggle('closed', narrow.matches)
   el('phone').hidden = !narrow.matches || innerWidth > 680
-  guidance(stage, camState === 'on')
+  guidance(stage, camState === 'on', g2)
 }
 compact()
 narrow.addEventListener('change', compact)
