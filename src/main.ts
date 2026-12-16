@@ -865,8 +865,9 @@ function go(next: number) {
   el('toast').hidden = true
   bowl.visible = stage === 'rise'
   // Filling and folding aren't built yet, so for now the stretched sheet
-  // is gathered back into the kneaded ball before it rises.
-  if (stage === 'rise' && arrived && steps[at - 1] === 'stretch' && snapshots.knead)
+  // is gathered back into the kneaded ball before it rises: also when Back
+  // from the next step replays the rise.
+  if (stage === 'rise' && steps[at - 1] === 'stretch' && snapshots.knead)
     restore(snapshots.knead)
   told = ''
   sheetDone = false
