@@ -115,13 +115,14 @@ const dish = plate(scene, () => (dirty = true))
 // bake at the Finish step: a thin dark line where it touches, shade under
 // its overhang, and a soft, light shadow falling toward the front and
 // right, away from the window, like the kitchen's own.
-const touch = shadow(2, 2, 0, 0, 0.6, 0.92)
+const touch = shadow(2, 2, 0, 0, 0.45, 0.92)
 const onDish = shadow(2, 2, 0, 0, 0.14, 0.5)
-const cast = shadow(2, 2, 0, 0, 0.32, 0.72)
-// The plate's own shadows on the table, drawn under it: dark and close
-// under its rim, and a soft one falling the same way as the bake's.
-const underDish = shadow(2, 2, 0, 0, 0.5, 0.93)
-const dishCast = shadow(2, 2, 0, 0, 0.4, 0.85)
+const cast = shadow(2, 2, 0, 0, 0.3, 0.74)
+// The plate's own shadows on the table, drawn under it. They match the
+// bake's: the same darkness, softness and direction, only shorter, since
+// the plate is low.
+const underDish = shadow(2, 2, 0, 0, 0.45, 0.93)
+const dishCast = shadow(2, 2, 0, 0, 0.3, 0.8)
 for (const s of [underDish, dishCast]) s.renderOrder = -2
 const served = [touch, onDish, cast, underDish, dishCast]
 for (const s of served) s.visible = false
@@ -680,8 +681,8 @@ function go(next: number) {
     dish.scale.set(r, 1, r)
     underDish.scale.set(r * 1.012, r * 1.012, 1)
     underDish.position.set(0.008 * r, 0.0012, 0.012 * r)
-    dishCast.scale.set(r * 1.01, r * 1.01, 1)
-    dishCast.position.set(0.04 * r, 0.001, 0.045 * r)
+    dishCast.scale.set(r * 1.025, r * 1.025, 1)
+    dishCast.position.set(0.06 * r, 0.001, 0.051 * r)
     loaf.position.y = well - sit.sink * size
     dough.material.uniforms.under.value = sit.sink
     const foot = sit.foot * size,
@@ -689,9 +690,9 @@ function go(next: number) {
     touch.scale.set(foot * 1.025, foot * 1.025, 1)
     touch.position.set(0.008 * foot, well + 0.003, 0.012 * foot)
     onDish.scale.set(wide * 1.12, wide * 1.12, 1)
-    onDish.position.set(0.1 * wide, well + 0.002, 0.09 * wide)
+    onDish.position.set(0.1 * wide, well + 0.002, 0.085 * wide)
     cast.scale.set(wide * 1.02, wide * 1.02, 1)
-    cast.position.set(0.13 * wide, well + 0.001, 0.11 * wide)
+    cast.position.set(0.12 * wide, well + 0.001, 0.102 * wide)
   }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)

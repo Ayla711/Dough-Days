@@ -196,9 +196,12 @@ export function buildLoaf() {
         float hemi=normal.y*.5+.5;
         float side=dot(normal,normalize(vec3(-1.,.42,.38)));
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
-        // Darker toward whatever the dough stands on: the counter, or the
-        // plate it is seated in.
-        float ao=smoothstep(-.045,.58,P.y-max(under,0.));
+        // Darker toward whatever the dough stands on. On the counter that
+        // is deep; seated in its pale plate, which throws light back up, the
+        // shade is slight and the side away from the window is lifted too.
+        float seated=step(-1.,under);
+        lit+=seated*.09*(1.-smoothstep(-.18,.78,key));
+        float ao=smoothstep(-.045,mix(.58,.34,seated),P.y-max(under,0.));
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
         // Glazes brown the crust further; the crumb showing in an opened cut
         // stays paler than the crust and its lip catches more heat.
@@ -256,7 +259,7 @@ export function buildLoaf() {
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
-        c*=mix(vec3(.48,.32,.20),vec3(1.),ao);
+        c*=mix(mix(vec3(.48,.32,.20),vec3(.8,.7,.6),seated),vec3(1.),ao);
         c+=fire*vec3(.13,.022,-.064);
         gl_FragColor=vec4(c,1.);
       }`,
