@@ -56,6 +56,14 @@ const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.01, 100)
 
 const dough = buildLoaf()
+new T.TextureLoader().load('./crust.webp', (skin) => {
+  skin.wrapS = skin.wrapT = T.RepeatWrapping
+  skin.colorSpace = T.NoColorSpace
+  skin.anisotropy = 4
+  dough.material.uniforms.skin.value = skin
+  dough.material.uniforms.skinned.value = 1
+  dirty = true
+})
 const { loaf, shape } = dough
 scene.add(loaf)
 function shadow(w: number, d: number, x: number, z: number, opacity: number) {
