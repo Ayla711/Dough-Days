@@ -225,7 +225,8 @@ function frontView(stay: boolean) {
       // its own shade.
       light(on) {
         const u = dough.material.uniforms
-        u.sunk.value = on ? Math.max(0, u.under.value) + 0.42 : 0
+        u.sunk.value = on ? Math.max(0, u.under.value) + 0.3 : 0
+        u.shade.value = on ? 0.45 : 1
       },
     },
   )

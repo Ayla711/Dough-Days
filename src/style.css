@@ -1481,13 +1481,13 @@ body[data-stage='bake'] #progress {
 #card .cast {
   background: radial-gradient(
     closest-side,
-    rgba(58, 30, 10, 0.66) 36%,
-    rgba(58, 30, 10, 0.34) 50%,
-    rgba(58, 30, 10, 0.09) 72%,
+    rgba(58, 30, 10, 0.36) 36%,
+    rgba(58, 30, 10, 0.18) 50%,
+    rgba(58, 30, 10, 0.05) 72%,
     rgba(58, 30, 10, 0)
   );
 }
 #card .touch {
-  background: radial-gradient(closest-side, rgba(46, 22, 6, 0.78) 90%, rgba(46, 22, 6, 0));
+  background: radial-gradient(closest-side, rgba(46, 22, 6, 0.42) 90%, rgba(46, 22, 6, 0));
   filter: blur(1.5px);
 }

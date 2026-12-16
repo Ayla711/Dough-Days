@@ -187,12 +187,12 @@ export function closeUp(
       ctx.scale(w / 2, h / 2)
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
       if (soft) {
-        g.addColorStop(0.36, 'rgba(58,30,10,.66)')
-        g.addColorStop(0.5, 'rgba(58,30,10,.34)')
-        g.addColorStop(0.72, 'rgba(58,30,10,.09)')
+        g.addColorStop(0.36, 'rgba(58,30,10,.36)')
+        g.addColorStop(0.5, 'rgba(58,30,10,.18)')
+        g.addColorStop(0.72, 'rgba(58,30,10,.05)')
         g.addColorStop(1, 'rgba(58,30,10,0)')
       } else {
-        g.addColorStop(0.9, 'rgba(46,22,6,.78)')
+        g.addColorStop(0.9, 'rgba(46,22,6,.42)')
         g.addColorStop(1, 'rgba(46,22,6,0)')
       }
       ctx.fillStyle = g
