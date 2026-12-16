@@ -206,7 +206,14 @@ export function buildLoaf() {
         // The rim is thin because it is the rim, not because it was pulled.
         float within=smoothstep(.55,.97,inner);
         float sheerness=sheet*facing*within*(1.-smoothstep(wear.x,max(wear.y,1e-3),thick));
-        if(facing*within>.5&&thick<wear.x*(.7+.6*n(Q*11.)))discard;
+        // A hole opens only where the dough is torn right through, which is
+        // where the survey counts one. Its edge is ragged and thins away
+        // rather than ending sharp. The hole is still drawn (clear, see the
+        // end) and not discarded: the table's shadow patch lies under the
+        // dough, and left to show it would fill the hole with the dark shade
+        // the sheet throws instead of the lit table.
+        float rip=wear.x*(.5+.5*n(Q*11.));
+        float gap=sheet*step(.5,facing*within)*(1.-smoothstep(rip*.72,rip,thick));
         float grain=n(Q*115.);
         float crumbs=n(Q*58.);
         float pores=n(Q*24.);
@@ -337,8 +344,10 @@ export function buildLoaf() {
         // Sheer dough glows a little with the light coming through it, and
         // lets the table behind it show.
         c=mix(c,c*vec3(1.07,1.02,.92)+vec3(.03,.018,0.),sheerness);
-        float solid=1.-.42*sheerness;
-        gl_FragColor=vec4(c*solid,solid);
+        float solid=(1.-.42*sheerness)*(1.-gap);
+        // In a hole the table is seen, a little shaded by the dough round it.
+        float pit=.07*gap;
+        gl_FragColor=vec4(c*solid+vec3(.4,.21,.08)*pit,solid+pit);
       }`,
   })
   const loaf = new T.Mesh(geo, material)
