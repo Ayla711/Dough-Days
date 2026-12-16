@@ -58,7 +58,7 @@ const field = `
           // from the line the blade drew.
           float stray=bs*.42*(n(vec3(u*1.3,r3*20.,7.))-.5);
           float wob=1.+wide*(stray+.42*(n(vec3(u*1.9,bs*3.+5.,r3*9.))-.5)+.3*(n(vec3(u*4.,2.+bs,1.))-.5)+.16*(n(vec3(u*13.,2.,4.+bs))-.5));
-          float w=mix(.026,.25*cutBig[c]*mix(.8,1.22,r4),wide)*(.2+.8*tp)*wob*mix(.4,1.,smoothstep(0.,.1,min(t,1.-t)));
+          float w=mix(.026,.185*cutBig[c]*mix(.8,1.22,r4),wide)*(.2+.8*tp)*wob*mix(.4,1.,smoothstep(0.,.1,min(t,1.-t)));
           float qq=sqrt(best)/w;
           if(qq<q){q=qq;side=bs;along=u;taper=tp;big=cutBig[c];}
         }
