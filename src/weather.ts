@@ -3,10 +3,15 @@ import type { Background, Sky } from './calendar.ts'
 // Window panes in the source photos. The weather canvas uses the same
 // cover crop as the room, including in the exported bake photo.
 const panes = {
-  december: [
-    [42, 0, 215, 144], [240, 0, 433, 144],
-    [461, 0, 653, 200], [676, 21, 994, 207],
-  ],
+  // The seasonal photos share the two right panes. The left panes
+  // stop short of the fruit, leaves and decorations in each photo.
+  winter: [[51, 0, 215, 145], [249, 0, 432, 132]],
+  easter: [[52, 86, 215, 145], [252, 0, 430, 142]],
+  summer: [[51, 108, 213, 152], [245, 0, 428, 114]],
+  autumn: [[45, 0, 160, 146], [302, 0, 430, 130]],
+  halloween: [[87, 0, 212, 150], [245, 0, 428, 148]],
+  thanksgiving: [[85, 0, 214, 142], [245, 0, 426, 143]],
+  december: [[43, 68, 215, 144], [245, 70, 430, 144]],
   kitchen: [[8, 0, 114, 84], [147, 0, 287, 84], [313, 0, 433, 80], [463, 0, 488, 78]],
   portrait: [[0, 30, 47, 140], [66, 30, 175, 184], [194, 30, 285, 180], [320, 30, 423, 79]],
 }
@@ -30,12 +35,14 @@ export function windowWeather() {
   let last = -Infinity
   let animated = false
   let glass = new Path2D()
+  const mist = document.createElement('canvas')
+  const tint = mist.getContext('2d')!
   let width = 0, height = 0
 
   // A closer view of the window is useful when the HUD covers the panes.
   function sample() {
     if (!panel.open || !photo.complete || !photo.naturalWidth) return
-    const span = room === 'december' ? 1380 : room === 'portrait' ? 675 : 590
+    const span = room === 'kitchen' ? 590 : room === 'portrait' ? 675 : 1500
     const height = span * preview.height / preview.width
     view.drawImage(photo, 0, 0, span, height, 0, 0, preview.width, preview.height)
     if (!layer.hidden)
@@ -51,12 +58,7 @@ export function windowWeather() {
     ctx.clip(glass)
     const rain = sky === 'Rainy'
     const haze = ctx.createLinearGradient(0, 0, 0, height)
-    // Fade along the sill rather than darkening a hard rectangle over leaves.
-    haze.addColorStop(0, rain ? '#20385199' : '#8093a67a')
-    haze.addColorStop(0.65, rain ? '#54788a72' : '#c8d9ed70')
-    haze.addColorStop(1, '#cbd9ec00')
-    ctx.fillStyle = haze
-    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(mist, 0, 0)
     if (sky !== 'Cloudy') {
       ctx.fillStyle = '#fff'
       ctx.strokeStyle = '#edf7ff'
@@ -92,10 +94,24 @@ export function windowWeather() {
     if (room === 'oven' || layer.hidden) return sample()
     layer.width = room === 'portrait' ? 911 : 1672
     layer.height = room === 'portrait' ? 1726 : 941
+    mist.width = layer.width
+    mist.height = layer.height
     glass = new Path2D()
     width = height = 0
-    for (const [x, y, right, bottom] of panes[room]) {
+    const windows = [...panes[room]]
+    if (room !== 'portrait' && room !== 'kitchen')
+      windows.push([470, 0, 645, 198], [680, 21, 990, 201])
+    for (const [x, y, right, bottom] of windows) {
       glass.rect(x, y, right - x, bottom - y)
+      // Each pane ends at a different height behind the bowl or the sill.
+      // Cache the soft fades so only the precipitation changes each frame.
+      const haze = tint.createLinearGradient(0, y, 0, bottom)
+      if (y > 0) haze.addColorStop(0, '#cbd9ec00')
+      haze.addColorStop(y > 0 ? 0.25 : 0, sky === 'Rainy' ? '#20385199' : '#8093a67a')
+      haze.addColorStop(0.55, sky === 'Rainy' ? '#54788a72' : '#c8d9ed70')
+      haze.addColorStop(1, '#cbd9ec00')
+      tint.fillStyle = haze
+      tint.fillRect(x, y, right - x, bottom - y)
       width = Math.max(width, right)
       height = Math.max(height, bottom)
     }

@@ -13,11 +13,16 @@ test('manual and automatic months preserve independent weather choices', () => {
       assert.deepEqual(settings(JSON.stringify({month, sky})), {month, sky})
 })
 
-test('December overrides portrait but the oven always takes precedence', () => {
+test('all months use their seasonal kitchens, with the oven taking precedence', () => {
+  const rooms = [
+    'winter', 'winter', 'kitchen', 'easter', 'kitchen', 'summer',
+    'summer', 'summer', 'autumn', 'halloween', 'thanksgiving', 'december',
+  ]
   for (let month = 1; month <= 12; month++) {
     for (const portrait of [true, false]) {
       assert.equal(background(month, portrait, true), 'oven')
-      assert.equal(background(month, portrait, false), month === 12 ? 'december' : portrait ? 'portrait' : 'kitchen')
+      const room = rooms[month - 1]
+      assert.equal(background(month, portrait, false), portrait && room === 'kitchen' ? 'portrait' : room)
     }
   }
 })

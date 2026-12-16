@@ -33,7 +33,9 @@ The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier s
 
 ## Kitchen scene
 
-Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. December uses the Christmas kitchen (`public/december.png`), while January through November use the original landscape or portrait kitchen. The weather is independent of the month. Choose Sunny for the original image, Cloudy for diffuse window light, or Rainy or Snowy for precipitation outside. Reduced motion keeps rain and snow still. Choices are stored locally if the browser allows it. The oven still takes over during baking.
+Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. January and February use the winter kitchen, March and May the original spring kitchen, June through August the summer kitchen, and September the autumn kitchen. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).
+
+The weather is independent of the month. Choose Sunny for the original image, Cloudy for diffuse window light, or Rainy or Snowy for precipitation outside. Reduced motion keeps rain and snow still. Choices are stored locally if the browser allows it. The oven still takes over during baking.
 
 ## Privacy and fallback
 

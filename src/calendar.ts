@@ -19,9 +19,19 @@ export function settings(saved: string | null): Settings {
   }
 }
 
+const themes = [
+  'winter', 'winter', 'spring', 'easter', 'spring', 'summer',
+  'summer', 'summer', 'autumn', 'halloween', 'thanksgiving', 'december',
+] as const
+
+export function theme(month: number) {
+  return themes[month - 1] ?? 'spring'
+}
+
 export function background(month: number, portrait: boolean, baking: boolean) {
   if (baking) return 'oven'
-  if (month === 12) return 'december'
+  const scene = theme(month)
+  if (scene !== 'spring') return scene
   return portrait ? 'portrait' : 'kitchen'
 }
 export type Background = ReturnType<typeof background>
