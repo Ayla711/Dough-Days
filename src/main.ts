@@ -42,6 +42,7 @@ import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, seat, well } from './plate'
+import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
@@ -169,7 +170,51 @@ function setLid(k: number) {
   dirty = true
 }
 let potR = 2,
-  potFit = 1
+  potFit = 1,
+  potHigh = 1
+// Close-up cards show the dough from the front, near the table's height:
+// when the lid comes off, when the bake is served, and as the Finish
+// step's front view. They draw layer 1: the dough and its shadows on
+// the plate.
+loaf.layers.enable(1)
+for (const s of [touch, onDish, cast]) s.layers.enable(1)
+const card = closeUp(
+  scene,
+  1,
+  (by) => {
+    loaf.rotation.y += by
+    dirty = true
+  },
+  (picture) => download(picture, '-front'),
+)
+// A full turn the card gives the bake when it is served, in radians left.
+let spin = 0
+// Rise and bake wait while a window or card is open over them.
+function pause(is: boolean) {
+  if (is === waiting) return
+  waiting = is
+  if (is) openedAt = performance.now()
+  else {
+    started += performance.now() - openedAt
+    liftedAt += performance.now() - openedAt
+  }
+}
+function download(picture: HTMLCanvasElement, suffix = '') {
+  const a = document.createElement('a')
+  a.download =
+    'dough-days-' + recipeName(recipe).toLowerCase().replace(/ /g, '-') + suffix + '.png'
+  a.href = picture.toDataURL()
+  a.click()
+}
+function frontView(stay: boolean) {
+  card.show(
+    'plate',
+    new T.Vector3(0, well, 0),
+    dish.scale.x,
+    stay ? 'Front view · drag to turn' : 'Fresh from the oven',
+    { stay, ms: 5200, steam: !stay },
+  )
+}
 function liftLid() {
   if (!potted || lifted || progress < 0.5) return
   lifted = true
@@ -178,6 +223,18 @@ function liftLid() {
   fx.steam(0.5, 0.574 - (potR * 0.4 * scale()) / innerHeight, (potR * scale()) / innerWidth)
   toast('Risen and pale. Now it browns in the open oven.')
   view()
+  // Once the lid is on its way up, a look from the front at the dough
+  // standing in the pot; the bake waits meanwhile.
+  setTimeout(() => {
+    if (!potted || !lifted || progress >= 1) return
+    pause(true)
+    const up = Math.min(potDeep * potR, 0.62 * potHigh * loaf.scale.x)
+    card.show('pot', new T.Vector3(0, loaf.position.y + up, 0), potR, 'Lid off: risen, still pale', {
+      steam: true,
+      ms: 3600,
+      done: () => pause(false),
+    })
+  }, 550)
 }
 // Screen pixels per unit of the scene.
 const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
@@ -668,7 +725,7 @@ function view() {
   el('progress').hidden = !timed(stage)
   button('undo').hidden = stage !== 'knead' && stage !== 'score'
   button('undo').disabled = !history.length
-  button('save').hidden = stage !== 'photo'
+  button('save').hidden = button('front').hidden = stage !== 'photo'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
   const lidOn = potted && !lifted
@@ -691,6 +748,8 @@ const nextLabel: Partial<Record<Step, string>> = {
 }
 function go(next: number) {
   if (next === at && next !== 0) return
+  card.close()
+  spin = 0
   clay.strokes.clear()
   if (next < at) {
     const from = snapshotFor(steps, next)
@@ -733,6 +792,7 @@ function go(next: number) {
       size = potSize(wide, high * 1.14)
     potR = size.r
     potFit = size.fit
+    potHigh = high
     loaf.scale.setScalar(1.07 * potFit)
     loaf.position.y = potFloor * potR
     dough.material.uniforms.sunk.value = (potDeep * potR) / (1.14 * potFit)
@@ -804,7 +864,11 @@ function go(next: number) {
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)
-  if (stage === 'photo' && arrived) keep()
+  if (stage === 'photo' && arrived) {
+    keep()
+    spin = 2 * Math.PI
+    frontView(false)
+  }
 }
 function startOver(m = muffin) {
   kept = undefined
@@ -915,26 +979,23 @@ button('shelf').onclick = shelf({
     startOver(r.shape === 'muffin')
   },
   // Rise and bake wait while the window is open.
-  open(is) {
-    waiting = is
-    if (is) openedAt = performance.now()
-    else {
-      started += performance.now() - openedAt
-      liftedAt += performance.now() - openedAt
-    }
-  },
+  open: pause,
 })
 button('save').onclick = () => {
   const out = snap()
   keep()
-  const a = document.createElement('a')
-  a.download =
-    'dough-days-' + recipeName(recipe).toLowerCase().replace(/ /g, '-') + '.png'
-  a.href = out.toDataURL()
-  a.click()
+  download(out)
 }
+button('front').onclick = () => frontView(true)
 function update(t: number, dt: number) {
   fx.draw(t, dt, stage)
+  // Served, the bake makes one slow turn on its card.
+  if (spin > 0 && card.isOpen()) {
+    const by = Math.min(spin, dt * 1.35)
+    spin -= by
+    loaf.rotation.y += by
+    dirty = true
+  }
   // Keep a fully risen dough centred in the bowl if it gets turned.
   if (stage === 'rise' && progress === 1) rise(1)
   if (timed(stage) && progress < 1 && !waiting) {
