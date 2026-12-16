@@ -83,6 +83,7 @@ const drawings = {
   Knead: `<g transform="rotate(-38 22 22)"><rect x="8.5" y="15.5" width="27" height="13" rx="6.5" fill="#e3a44c" stroke="none"/><path d="M12.5 19.7h11" stroke="#f6d79b"/><path d="M1.5 22h4.5m32 0h4.5"/></g>`,
   Stretch: `<rect x="10" y="14.5" width="24" height="15" rx="5.5" fill="#e3a44c" stroke="none"/><path d="M15 19.5h9" stroke="#f6d79b"/><path d="M7 22H2m3-3-3 3 3 3M37 22h5m-3-3 3 3-3 3"/>`,
   Fill: `<rect x="5" y="17" width="34" height="19" rx="6.5" fill="#e3a44c" stroke="none"/><path d="M12 24.5c3-3 6-3 9 0s6 3 9 0" stroke="#f6d79b"/><path d="M14 31h.01M22 30h.01M30 31.5h.01M16 9.5h.01M23 6h.01M29 11h.01"/>`,
+  Fold: `<rect x="5" y="19" width="34" height="17" rx="6" fill="#e3a44c" stroke="none"/><path d="M16 19v17" stroke="#f6d79b"/><path d="M8 13C10 5 22 5 24 12.5m-4.5-1.5 4.5 2 2-4.5"/>`,
   Sprinkle: `<path d="M9 5.5h17c2.5 0 4.5 2 4.5 4.5s-2 4.5-4.5 4.5H9Z" fill="#e3a44c" stroke="none"/><path d="M13 22.5h.01M21 21h.01M28 24h.01M10 31h.01M18 29.5h.01M25 32.5h.01M33 30h.01M15 38h.01M30 38.5h.01"/>`,
   Spread: `<g transform="rotate(-40 22 22)"><ellipse cx="22" cy="11" rx="6.5" ry="8.5" fill="#e3a44c" stroke="none"/><path d="M22 20.5V40"/></g><path d="M5 37.5c5-3.5 9-3.5 13 0"/>`,
   Rise: `<path d="M10.5 21.5c0-5.5 4.7-9 11.5-9s11.5 3.5 11.5 9Z" fill="#f6d79b" stroke="none"/><path d="M6 21.5h32c0 8.7-6.8 15-16 15s-16-6.3-16-15Z" fill="#e3a44c" stroke="none"/><path d="M5 21.5h34M17.5 37.5h9M22 8.5V3.5m-2.5 2L22 3l2.5 2.5"/>`,

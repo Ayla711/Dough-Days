@@ -37,6 +37,9 @@ const drop = 1.5
 
 /** A piece on its way down: how far along it is, 0 to 1. */
 type Fall = { t: number; sway: number }
+/** Where a point of the flat sheet is now (x, y, z), and how much of a
+ *  piece lying there shows, 0 to 1. */
+export type Carried = (x: number, y: number, z: number) => [number, number, number, number]
 
 export function filling(
   dough: ReturnType<typeof buildLoaf>,
@@ -177,6 +180,7 @@ export function filling(
   pieces.visible = false
   scene.add(pieces)
   const falls = new Map<Piece, Fall>()
+  let carried: Carried | undefined
   const right = new T.Vector3(),
     up = new T.Vector3()
   /** Writes one square of a picture, standing to face the camera at `p`. */
@@ -189,7 +193,12 @@ export function filling(
     // middle, ones that stand up nearer their foot.
     const ax = c[0],
       ay = c[1] + (c[4] - c[1]) * (kind.light ? 0.25 : 0.45)
-    const y = heightAt(lay, p.x, p.z) + lift
+    // Folded, a piece goes where its place on the sheet has gone.
+    const to = carried?.(p.x, heightAt(lay, p.x, p.z), p.z),
+      px = to ? to[0] : p.x,
+      pz = to ? to[2] : p.z,
+      y = (to ? to[1] : heightAt(lay, p.x, p.z)) + lift
+    if (to) show *= to[3]
     const cos = Math.cos(p.turn + spin),
       sin = Math.sin(p.turn + spin)
     for (let k = 0; k < 4; k++) {
@@ -201,9 +210,9 @@ export function filling(
         rx = ox * cos - oy * sin + shift,
         ry = ox * sin + oy * cos
       const i = (q * 4 + k) * 3
-      xyz[i] = p.x + right.x * rx + up.x * ry
+      xyz[i] = px + right.x * rx + up.x * ry
       xyz[i + 1] = y + right.y * rx + up.y * ry
-      xyz[i + 2] = p.z + right.z * rx + up.z * ry
+      xyz[i + 2] = pz + right.z * rx + up.z * ry
       const j = (q * 4 + k) * 2
       uv[j] = ((p.cut + cx) * cell) / album.width
       uv[j + 1] = 1 - ((row + cy) * cell) / album.height
@@ -341,9 +350,12 @@ export function filling(
     pasteLook()
     arrange()
   }
-  /** Turns the step on or off. `margin` shows the edge paste keeps clear. */
-  function show(is: boolean, margin = false) {
+  /** Turns the step on or off. `margin` shows the edge paste keeps clear.
+   *  `follow` is given while the sheet is being folded: it says where a
+   *  point of the flat sheet has gone and how much of a piece there shows. */
+  function show(is: boolean, margin = false, follow?: Carried) {
     on = is
+    carried = is ? follow : undefined
     holds.clear()
     pieces.visible = is
     u.fenceShow.value = is && margin ? 1 : 0
@@ -356,6 +368,8 @@ export function filling(
     frame,
     set,
     show,
+    /** Lays the pieces out again after the sheet under them has moved. */
+    arrange,
     holds,
     /** The filling as it is now; `copy` for one that won't change. */
     get now() {

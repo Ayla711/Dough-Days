@@ -6,6 +6,7 @@ const drawing = {
   knead: 'Knead',
   stretch: 'Stretch',
   fill: 'Fill',
+  fold: 'Fold',
   rise: 'Rise',
   score: 'Dust',
   bake: 'Bake',
@@ -152,6 +153,18 @@ export function guidance(stage: Step, live: boolean) {
       : [
           ['Drag', 'Hold and move', 'Sprinkle'],
           ['Drag', 'Drag', 'Spread a paste'],
+        ]
+  if (stage === 'fold')
+    moves = live
+      ? [
+          ['🤏', 'Pinch a side, move across', 'Fold it over'],
+          ['✊', 'Fist on the dough', 'Press it down'],
+          ['🤏', 'Pinch, move toward you', 'Roll it up'],
+        ]
+      : [
+          ['Drag', 'Drag a side across', 'Fold it over'],
+          ['Drag', 'Hold on the dough', 'Press it down'],
+          ['Drag', 'Drag toward you', 'Roll it up'],
         ]
   if (stage === 'score')
     moves = live
