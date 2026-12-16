@@ -95,8 +95,10 @@ function shadow(w: number, d: number, x: number, z: number, opacity: number, cor
       depthWrite: false,
       vertexShader:
         'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      uniforms: { strength: { value: opacity } },
-      fragmentShader: `uniform float strength;varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,strength*(1.-smoothstep(${core.toFixed(3)},1.,length(p))));}`,
+      // Full strength out to `core` of the radius, then fading to the
+      // edge; a `power` above 1 makes it drop off fast and trail away.
+      uniforms: { strength: { value: opacity }, core: { value: core }, power: { value: 1 } },
+      fragmentShader: `uniform float strength,core,power;varying vec2 p; void main(){gl_FragColor=vec4(.234,.092,.025,strength*pow(1.-smoothstep(core,1.,length(p)),power));}`,
     }),
   )
   plane.rotation.x = -Math.PI / 2
@@ -690,12 +692,21 @@ function go(next: number) {
       wide = sit.wide * size
     // A bake that overhangs its foot, like a muffin's cap, shades the
     // plate beneath it and its own stem; a loaf, which hardly does, is
-    // left as it is.
-    const overhang = Math.min(0.5, Math.max(0, (sit.wide - sit.foot) / sit.wide - 0.08))
+    // left as it is. That shade is deepest where the bake touches the
+    // plate and thins out quickly away from it.
+    const overhang = Math.min(0.5, Math.max(0, (sit.wide - sit.foot) / sit.wide - 0.08)),
+      capped = Math.min(1, overhang * 3.6)
     dough.material.uniforms.overhang.value = overhang
     touch.material.uniforms.strength.value = 0.45 + 1.2 * overhang
-    onDish.material.uniforms.strength.value = 0.14 + 1.6 * overhang
-    cast.material.uniforms.strength.value = 0.3 + 0.25 * overhang
+    const pool = onDish.material.uniforms
+    pool.strength.value = 0.14 + 1.5 * overhang
+    pool.core.value = 0.5 + (sit.foot / (sit.wide * 1.12) - 0.5) * capped
+    pool.power.value = 1 + 2 * capped
+    // Under a cap the cast shadow shows too; it thins out from the foot
+    // the same way instead of lying flat and dark.
+    const far = cast.material.uniforms
+    far.core.value = 0.74 + ((0.9 * sit.foot) / sit.wide - 0.74) * capped
+    far.power.value = 1 + 1.2 * capped
     touch.scale.set(foot * 1.025, foot * 1.025, 1)
     touch.position.set(0.008 * foot, well + 0.003, 0.012 * foot)
     onDish.scale.set(wide * 1.12, wide * 1.12, 1)
