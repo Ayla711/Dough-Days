@@ -1,5 +1,6 @@
 export type Point = { x: number; y: number; z: number }
-export type Hand = Point[]
+/** The 21 landmarks of one hand, and which hand the tracker takes it for. */
+export type Hand = Point[] & { side?: 'left' | 'right' }
 export const length = (a: Point, b: Point) =>
   Math.hypot(((a.x - b.x) * 4) / 3, a.y - b.y)
 const bones = [
@@ -33,7 +34,10 @@ export function cameraInput(
   video: HTMLVideoElement,
   overlay: HTMLCanvasElement,
   status: (state: string, reason?: string) => void,
-  onHands: (h: Map<number, Hand>) => void,
+  onHands: (h: Map<number, Hand>, time: number) => void,
+  /** How long (ms) a hand that drops out of sight keeps its id, so that it
+   *  comes back as the same hand. */
+  hold = 0,
 ) {
   let worker: Worker | undefined,
     stream: MediaStream | undefined,
@@ -44,30 +48,34 @@ export function cameraInput(
   const filters = [0, 1].map(() =>
     Array.from({ length: 21 }, () => new Filter()),
   )
-  const previous = new Map<number, Hand>()
+  const previous = new Map<number, Hand>(),
+    seen = [0, 0]
   let time = 0
-  function process(raw: Hand[], t: number) {
+  function process(raw: Hand[], t: number, sides: (string | undefined)[] = []) {
     const next = new Map<number, Hand>()
     const dt = Math.max(0.008, (t - time) / 1000)
-    for (const landmarks of raw) {
+    for (const [n, landmarks] of raw.entries()) {
       const p = { ...landmarks[0], x: 1 - landmarks[0].x }
       const ids = [0, 1].filter((i) => !next.has(i))
       const distance = (i: number) =>
         previous.has(i) ? length(previous.get(i)![0], p) : 0.6
       const id = ids.sort((a, b) => distance(a) - distance(b))[0]
-      next.set(
-        id,
-        landmarks.map((q, k) =>
-          filters[id][k].update(q, dt, dt > 0.3 || distance(id) > 0.35),
-        ),
+      const hand: Hand = landmarks.map((q, k) =>
+        filters[id][k].update(q, dt, dt > 0.3 || distance(id) > 0.35),
       )
+      // The frames go to the tracker unmirrored, so it names the player's
+      // own hand.
+      const side = sides[n]?.toLowerCase()
+      if (side === 'left' || side === 'right') hand.side = side
+      next.set(id, hand)
     }
-    previous.clear()
+    for (const id of [0, 1]) if (t - seen[id] > hold) previous.delete(id)
     time = t
     const { width: w, height: h } = overlay
     ctx.clearRect(0, 0, w, h)
     next.forEach((hand, id) => {
       previous.set(id, hand)
+      seen[id] = t
       ctx.strokeStyle = '#ffe2a6'
       ctx.lineWidth = 4
       for (const line of bones) {
@@ -82,7 +90,7 @@ export function cameraInput(
         ctx.fill()
       }
     })
-    onHands(next)
+    onHands(next, t)
   }
   function stop(reason?: string) {
     ++token
@@ -165,7 +173,7 @@ export function cameraInput(
           sample()
           return
         }
-        process(data.hands, data.time)
+        process(data.hands, data.time, data.sides)
         timer = window.setTimeout(
           sample,
           Math.max(0, 33 - (performance.now() - data.time)),

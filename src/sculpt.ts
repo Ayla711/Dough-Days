@@ -99,6 +99,9 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
     y: number,
     start = false,
     intensity = 1,
+    /** How hard this one move presses, when the caller knows: a hand that
+     *  has come down a known distance. */
+    force?: number,
   ) {
     const s = strokes.get(id)
     if (!s) return
@@ -148,9 +151,10 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
                 ? 0.48
                 : 0.59
     const strength =
+      force ??
       (start ? 0.18 : Math.min(0.092, 0.012 + dist * 0.31)) *
-      intensity *
-      Math.exp(-s.depth * 3)
+        intensity *
+        Math.exp(-s.depth * 3)
     s.depth = Math.max(0, s.depth + strength - dist * 0.2)
     const paint = tool === 'dust' || tool === 'glaze'
     // Flour and sugar fall in an even veil, darker powders in specks.
