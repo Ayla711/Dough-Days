@@ -6,6 +6,7 @@ import { sculpt, type Tool } from './sculpt'
 import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
 import { Gesture2, label, type Reading } from './gesture2'
+import { Grips, Swipe, act, actNames, tips, type Act } from './moves'
 import {
   mount,
   el,
@@ -997,6 +998,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
     const seen = g2 ? readers[id].read(hand, time) : hand && recognizer.read(hand)
     if (!seen) {
       recognizers[id] = new Gesture()
+      handGone(id)
       clay.end(-1 - id)
       cutEnd(-1 - id)
       sheet.end(-1 - id)
@@ -1025,6 +1027,8 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
   if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill' && stage !== 'fold' && stage !== 'shape') {
     clay.end(-1)
     clay.end(-2)
+    handGone(0)
+    handGone(1)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
     // With gesture 2.0 the dough turns as far as the hands do.
     if (angle !== undefined && !halved) loaf.rotation.y += turn(angle, next) * (g2 ? 1 : 1.8)
@@ -1039,6 +1043,9 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
     // A hand out of sight for a moment keeps hold of what it had.
     if ('lost' in action && action.lost) return
     if ('aim' in action && stage === 'knead') return kneadHand(id, action)
+    // The steps after Knead have gestures of their own (moves.ts).
+    const hand = h.get(i)
+    if ('aim' in action && hand) return handMove(i, hand, action, time)
     if (stage === 'score' && mode === 'cut') {
       clay.end(id)
       if (!['pinch', 'point'].includes(action.pose)) cutEnd(id)
@@ -1168,11 +1175,161 @@ function seenAs(hands: ({ pose: string } | undefined)[], time: number) {
     reads = draws = 0
     counted = time
   }
-  const names = hands.flatMap((r) => (r && 'aim' in r ? [label(r as Reading)] : []))
+  // After Knead a hand at work is named by what it does (moves.ts).
+  const names = hands.flatMap((r, i) =>
+    r && 'aim' in r ? [(stage !== 'knead' && working[i].name) || label(r as Reading)] : [],
+  )
   const two = names.length === 2 && hands.every((r) => r?.pose === 'open')
   const text = (two ? 'Turn' : names.join(' · ') || 'No hand') + '\n' + rates
   if (tag.textContent !== text) tag.textContent = text
   tag.hidden = camState !== 'on'
+}
+// Gestures 2.0 for the steps after Knead (moves.ts). An open hand only
+// hovers; a flat hand, a fist or a loosely curled hand works once it has
+// come down on the dough; a pinch takes hold or sprinkles; straight
+// fingers spread; a quick move of a hand on its edge cuts. Each calls the
+// same starts and moves as the pointer.
+const fresh = () => ({
+  grips: new Grips(),
+  swipe: new Swipe(),
+  t: 0,
+  does: undefined as Act | undefined,
+  // How far down the picture the hand has been since it began this.
+  deep: 0,
+  // This slash has made its cut: one cut to a slash.
+  cut: false,
+  // What it is doing, for the label in the corner.
+  name: '',
+})
+const working = [fresh(), fresh()]
+// The brush a pinch takes up at Dust & score when the blade was last in hand.
+let brush: 'dust' | 'glaze' = 'dust'
+/** A hand lets go of whatever it was doing. */
+function letGo(id: number) {
+  clay.end(id)
+  cutEnd(id)
+  sheet.end(id)
+  fill.end(id)
+  folder.end(id)
+  shaper.end(id)
+  if (stroke?.id === id) endStroke()
+  if (spreading.delete(id)) keep()
+}
+/** A hand out of sight, or busy turning the dough, lets go and starts over. */
+function handGone(i: number) {
+  if (!working[i].t) return
+  letGo(-1 - i)
+  working[i] = fresh()
+}
+/** One hand's part in the step. */
+function handMove(i: number, hand: Hand, seen: Reading, time: number) {
+  const r = working[i],
+    id = -1 - i,
+    dt = Math.min(1, Math.max(0.008, (time - r.t) / 1000))
+  r.t = time
+  const grip = r.grips.read(hand, seen.pose, seen.size, dt),
+    [x, y] = grip === 'two' ? tips(hand) : [seen.x, seen.y]
+  const swiping = grip === 'blade' && r.swipe.read(x, y, seen.size, dt)
+  if (grip !== 'blade') r.swipe.reset()
+  if (!swiping) r.cut = false
+  if (stage === 'score' && mode !== 'cut') brush = mode
+  const now = { due: folder.now.log ? undefined : due(folder.now), laid }
+  const does = timed(stage) ? undefined : act(stage, grip, seen.touching, now)
+  if (does !== r.does) {
+    letGo(id)
+    r.does = does
+    r.deep = y
+  }
+  // A hand pushed down stays where it was aimed: from then on, down the
+  // picture is down onto the dough. A hand rolling or drawing the dough
+  // toward the player takes it along, and never back.
+  const top = seen.aim.y,
+    deep = (r.deep = Math.max(r.deep, y))
+  let at: [number, number] = [x, y],
+    name = does ? actNames[does] : grip === 'two' ? 'Two fingers' : '',
+    busy = !!does
+  if (does === 'press') {
+    at = [x, top]
+    if (stage === 'stretch') {
+      if (!sheet.holds.has(id)) stretchStart(id, x, top, 'press')
+      else sheet.move(id, x, top)
+      busy = sheet.holds.has(id)
+    } else {
+      if (!folder.holds.has(id)) foldStart(id, x, top)
+      else folder.move(id, x, top)
+      busy = folder.holds.has(id)
+    }
+  } else if (does === 'pull') {
+    if (!sheet.holds.has(id)) stretchStart(id, x, y, 'grab')
+    else sheet.move(id, x, y)
+    const move = sheet.holds.get(id)?.move
+    name = move === 'mend' ? 'Mend' : move === 'press' ? 'Press' : name
+    busy = !!move
+  } else if (does === 'fold') {
+    if (!folder.holds.has(id)) foldStart(id, x, y)
+    else folder.move(id, x, y)
+    busy = folder.holds.has(id)
+  } else if (does === 'roll' || does === 'tighten') {
+    // It takes hold where it has come down, or failing that where it set off.
+    const part = does === 'roll' ? folder : shaper,
+      start = does === 'roll' ? foldStart : shapeStart
+    at = [x, deep]
+    if (part.holds.has(id)) part.move(id, x, deep)
+    else {
+      start(id, x, y)
+      if (!part.holds.has(id)) start(id, x, top)
+    }
+    busy = part.holds.has(id)
+  } else if (does === 'sprinkle' || does === 'spread') {
+    if (stage === 'photo') {
+      if (settled) spreadAt(id, x * innerWidth, y * innerHeight)
+      busy = spreading.has(id)
+    } else {
+      // The hand's shape picks the tool: no need to press Sprinkle or Spread.
+      if (scoop !== does) setScoop(does)
+      if (!fill.holds.has(id)) fillStart(id, x, y)
+      else fill.move(id, x, y)
+      busy = fill.holds.has(id)
+    }
+  } else if (does === 'dust') {
+    if (mode === 'cut') setMode(brush)
+    const tool: Tool = mode === 'glaze' ? 'glaze' : 'dust'
+    if (!clay.strokes.has(id)) begin(id, tool, x, y)
+    else clay.move(id, x, y)
+    if (tool === 'glaze') name = 'Glaze'
+    busy = clay.strokes.has(id)
+  } else if (does === 'slash') {
+    // Held still the blade only aims; a quick move across the dough cuts.
+    busy = swiping
+    if (!swiping) {
+      cutEnd(id)
+      if (stroke?.id === id) endStroke()
+    } else if (stage === 'score') {
+      if (drawing.has(id)) cutMove(id, x, y)
+      else if (!r.cut) {
+        if (mode !== 'cut') setMode('cut')
+        // From where the hand set off, if that was on the dough already.
+        cutStart(id, ...r.swipe.from)
+        if (!drawing.has(id)) cutStart(id, x, y)
+        if (drawing.has(id)) {
+          r.cut = true
+          cutMove(id, x, y)
+        }
+      }
+    } else if (stroke?.id === id) {
+      stroke.to = [x * innerWidth, y * innerHeight]
+      showStroke()
+    } else if (!r.cut && !stroke && settled && !laid && cuts.length < mostCuts) {
+      r.cut = true
+      const [fx0, fy0] = r.swipe.from
+      stroke = { id, from: [fx0 * innerWidth, fy0 * innerHeight], to: [x * innerWidth, y * innerHeight] }
+      showStroke()
+    }
+  }
+  cursor(i, ...at)
+  cursors[i].material.color.setHex(busy ? 0xed6328 : 0xffb348)
+  // Named only while it is at work; otherwise the label says the pose.
+  r.name = busy || grip === 'two' ? name : ''
 }
 
 const { bowl, fabric, drape } = proofBowl(scene)

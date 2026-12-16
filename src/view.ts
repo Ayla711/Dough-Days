@@ -205,6 +205,39 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
         : live
           ? [['🖐️🖐️', 'Turn palms', 'Rotate']]
           : [['Drag', 'Drag', 'Rotate']]
+  // Gestures 2.0 (?g2): each step after Knead has hand moves of its own.
+  const spreading = document.body.dataset.topping === 'true'
+  const hands: Partial<Record<Step, [string, string, string][]>> = {
+    stretch: [
+      ['🖐️', 'Open hand', 'Only moves the cursor'],
+      ['🫳', 'Palm down, push down', 'Press flat'],
+      ['🫳🫳', 'Both hands', 'Press faster'],
+      ['🤏', 'Pinch the edge, pull out', 'Pull it out'],
+      ['🤏', 'Pinch a thin spot', 'Close it up'],
+    ],
+    fill: [
+      ['🤌', 'Pinched fingertips', 'Sprinkle'],
+      ['☝️', 'One or two straight fingers', 'Spread the paste'],
+    ],
+    fold: [
+      ['🤏', 'Pinch a side, carry it across', 'Fold it over'],
+      ['🫳', 'Palm down, push down', 'Press it down'],
+      ['🫳', 'Push down, draw toward you', 'Roll it up'],
+    ],
+    shape: [['🫳', 'Push down behind the dough, draw toward you', 'Draw it tight']],
+    score: [
+      ['🤌', 'Pinched fingertips', 'Dust or glaze'],
+      ['🫱', 'Hand on its edge, quick swipe', 'Score a cut'],
+      ['🖐️🖐️', 'Turn palms', 'Rotate'],
+    ],
+    photo: spreading
+      ? [['☝️', 'One or two straight fingers', 'Spread on the cut bread']]
+      : [
+          ['🫱', 'Hand on its edge, quick swipe', 'Cut the bake'],
+          ['🖐️🖐️', 'Turn palms', 'Rotate'],
+        ],
+  }
+  if (live && g2) moves = hands[stage] ?? moves
   el('rows').innerHTML = moves
     .map(([tile, name, effect]) => {
       const kind = !/\p{Extended_Pictographic}/u.test(tile) ? 'key' : tile.length > 3 ? 'pair' : ''
