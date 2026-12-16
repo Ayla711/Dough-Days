@@ -111,9 +111,15 @@ const shadows = [
 // The finished bake is served on a plate; its own soft shadow lies on the
 // plate's well rather than the table.
 const dish = plate(scene, () => (dirty = true))
-const onDish = shadow(3.85, 3.61, 0.06, 0.05, 0.72)
+// The bake's shadow on the plate, like the kitchen's own: dark where it
+// touches, and a softer one falling toward the front and right, away from
+// the window.
+const onDish = shadow(3.85, 3.61, 0.06, 0.05, 0.8)
 onDish.position.y = well + 0.002
 onDish.visible = false
+const cast = shadow(5.2, 4.5, 0.5, 0.55, 0.78)
+cast.position.y = well + 0.001
+cast.visible = false
 function resize() {
   dirty = true
   const w = innerWidth,
@@ -642,7 +648,7 @@ function go(next: number) {
     s.scale.setScalar(
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
-  dish.visible = onDish.visible = stage === 'photo'
+  dish.visible = onDish.visible = cast.visible = stage === 'photo'
   // The plate's picture has its own shadow on the table.
   for (const s of shadows) s.visible = stage !== 'photo'
   if (stage === 'photo') {
@@ -650,6 +656,8 @@ function go(next: number) {
     dish.scale.set(r, 1, r)
     loaf.position.y = well
     onDish.scale.setScalar((muffin ? 0.68 : 1) * loaf.scale.x * 0.92)
+    cast.scale.copy(onDish.scale)
+    cast.position.set(0.5 * cast.scale.x, well + 0.001, 0.55 * cast.scale.x)
   }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)

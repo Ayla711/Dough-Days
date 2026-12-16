@@ -5,6 +5,59 @@ import type { Colours } from './flavour.ts'
 import { powders, maxCuts, cutPoints } from './topping.ts'
 const noise = new ImprovedNoise()
 export const floor = 0.015
+// Shared by both shaders: noise, and where the scored cuts are.
+const field = `
+      uniform float bake;
+      uniform vec4 cuts[${maxCuts * cutPoints}];
+      uniform float cutOn[${maxCuts}];
+      float hash(vec3 p){
+        p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+      }
+      float n(vec3 p){
+        vec3 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);
+        vec2 a=vec2(0.,1.);
+        return mix(mix(mix(hash(i),hash(i+a.yxx),f.x),mix(hash(i+a.xyx),hash(i+a.yyx),f.x),f.y),
+          mix(mix(hash(i+a.xxy),hash(i+a.yxy),f.x),mix(hash(i+a.xyy),hash(i+a.yyy),f.x),f.y),f.z);
+      }
+      // How far point p (surface normal up) is from the nearest scored cut,
+      // in half-widths of the cut there: under 1 is inside it. A cut is
+      // widest in the middle and tapers to its ends, bursts wide open as the
+      // loaf bakes, and its edges wander a little. side says which bank of
+      // the cut the point is on, along how far down the cut it is in dough
+      // units, and taper how wide the cut is there, 0 to 1.
+      float score(vec3 p,vec3 up,out float side,out float along,out float taper){
+        float q=9.;side=1.;along=0.;taper=0.;
+        float wide=smoothstep(.1,.95,bake);
+        for(int c=0;c<${maxCuts};c++){
+          float len=cutOn[c];
+          if(len<=0.)continue;
+          for(int i=0;i<${cutPoints - 1};i++){
+            vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
+            vec3 pa=p-a.xyz,ba=b.xyz-a.xyz;
+            float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
+            float t=mix(a.w,b.w,h);
+            vec3 d=pa-ba*h;
+            float sd=dot(cross(ba,up),d)<0.?1.:-1.;
+            float u=t*len+float(c)*3.7;
+            float wob=1.+wide*(.3*(n(vec3(u*4.,2.,1.))-.5)+.14*(n(vec3(u*13.,2.,4.))-.5));
+            float tp=pow(sin(3.1416*t),.75);
+            float w=mix(.026,.25,wide)*(.2+.8*tp)*wob;
+            float qq=length(d)/w;
+            if(qq<q){q=qq;side=sd;along=u;taper=tp;}
+          }
+        }
+        return q;
+      }
+      // Oven spring: how far the surface lifts around an opened cut. The
+      // dough on both banks swells, the ear bank most; between them the
+      // fresh crumb domes up from under the ear.
+      float spring(float q,float cv,float taper){
+        float open=smoothstep(.1,.95,bake);
+        float o=max(q-1.,0.);
+        float banks=.075*exp(-o*o/1.1)+.04*smoothstep(0.,.6,cv)*exp(-o*o/.2);
+        float crumb=mix(.075,.06,cv*.5+.5)+.07*(1.-cv*cv);
+        return open*taper*mix(crumb,banks,smoothstep(.9,1.,q));
+      }`
 export function buildLoaf() {
   const raw = new T.IcosahedronGeometry(1, 37)
   raw.deleteAttribute('uv')
@@ -49,16 +102,23 @@ export function buildLoaf() {
     varying vec2 coat;
     varying vec3 powder;
     varying vec3 N,P,O;
+    ${field}
     void main(){
       N=normalize(mat3(modelMatrix)*normal);
       O=normal;
       P=position;
       coat=seasoning;
       powder=tone;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      // The dough really swells round an opened cut; the colours are still
+      // worked out from where each point was (P).
+      float side,along,taper;
+      float q=score(position,normalize(normal),side,along,taper);
+      vec3 lifted=position+normalize(normal)*spring(q,side*min(q,3.),taper);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(lifted,1.);
     }`,
     fragmentShader: `
-      uniform float bake,fire,specks;
+      uniform float fire,specks;
+      ${field}
       uniform vec3 raw,crust,dark,speck;
       uniform sampler2D skin;
       uniform float skinned;
@@ -75,45 +135,6 @@ export function buildLoaf() {
       varying vec3 powder;
       uniform vec3 glazeTint;
       uniform float glazeDeepen,glazeGloss;
-      uniform vec4 cuts[${maxCuts * cutPoints}];
-      uniform float cutOn[${maxCuts}];
-      float hash(vec3 p){
-        p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
-      }
-      float n(vec3 p){
-        vec3 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);
-        vec2 a=vec2(0.,1.);
-        return mix(mix(mix(hash(i),hash(i+a.yxx),f.x),mix(hash(i+a.xyx),hash(i+a.yyx),f.x),f.y),
-          mix(mix(hash(i+a.xxy),hash(i+a.yxy),f.x),mix(hash(i+a.xyy),hash(i+a.yyy),f.x),f.y),f.z);
-      }
-      // How far this point is from the nearest scored cut, in half-widths
-      // of the cut there: under 1 is inside it. A cut is widest in the
-      // middle and tapers to its ends, opens up as the loaf bakes, and its
-      // edges wander a little. side says which bank of the cut the point is
-      // on, along how far down the cut it is, in dough units.
-      float score(out float side,out float along){
-        float q=9.;side=1.;along=0.;
-        vec3 up=normalize(O);
-        float wide=smoothstep(.1,.95,bake);
-        for(int c=0;c<${maxCuts};c++){
-          float len=cutOn[c];
-          if(len<=0.)continue;
-          for(int i=0;i<${cutPoints - 1};i++){
-            vec4 a=cuts[c*${cutPoints}+i],b=cuts[c*${cutPoints}+i+1];
-            vec3 pa=P-a.xyz,ba=b.xyz-a.xyz;
-            float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.);
-            float t=mix(a.w,b.w,h);
-            vec3 d=pa-ba*h;
-            float sd=dot(cross(ba,up),d)<0.?-1.:1.;
-            float u=t*len+float(c)*3.7;
-            float wob=1.+wide*(.34*(n(vec3(u*6.,sd*2.,1.))-.5)+.16*(n(vec3(u*19.,sd*2.,4.))-.5));
-            float w=mix(.026,.12,wide)*(.22+.78*pow(sin(3.1416*t),.75))*wob;
-            float qq=length(d)/w;
-            if(qq<q){q=qq;side=sd;along=u;}
-          }
-        }
-        return q;
-      }
       void main(){
         float grain=n(P*115.);
         float crumbs=n(P*58.);
@@ -134,13 +155,13 @@ export function buildLoaf() {
         // bank lifts into a crisp ear that overhangs the cut, the other
         // slopes down gently, and the dough between stretches into fine
         // strands running from bank to bank.
-        float bank,along;
-        float q=score(bank,along);
+        float bank,along,taper;
+        float q=score(P,normalize(O),bank,along,taper);
         float cv=bank*min(q,3.);
         float open=smoothstep(.1,.95,bake);
         // Where the photo of a real opened cut shows: from just past the
         // ear on one bank to the foot of the slope on the other.
-        float torn=open*smoothstep(-1.22,-1.,cv)*(1.-smoothstep(1.1,1.28,cv));
+        float torn=open*smoothstep(-1.08,-.82,cv)*(1.-smoothstep(1.1,1.28,cv));
         textureH+=-.014*(1.-open)*(1.-smoothstep(0.,1.05,q));
         vec3 normal=normalize(N);
         vec3 u=dFdx(P),v=dFdy(P);
@@ -180,8 +201,13 @@ export function buildLoaf() {
         // Opened in the oven, the cut is a photo of a real one laid along
         // it: dark ear, torn strands, slope back up to the crust. The photo
         // is taken relative to its own average, so it takes the dough's colour.
-        vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.24,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.5)),vec3(1.22,1.32,1.6)),bloomed);
+        vec3 tear=mix(vec3(1.),min(pow(texture2D(bloom,vec2(along*.55,(1.3-cv)/2.5)).rgb/vec3(.825,.625,.345),vec3(1.4)),vec3(1.14,1.2,1.35)),bloomed);
         base=mix(base,mix(raw,vec3(1.02,.74,.4),.7)*tear,torn);
+        // The lifted ear: a crisp dark edge, the cut in its shade just
+        // beneath, and light on the crown of the crumb.
+        float lee=smoothstep(.45,.97,cv)*(1.-smoothstep(1.02,1.12,cv));
+        base*=1.-open*(.5*lee-.1*exp(-(cv+.15)*(cv+.15)/.2)*step(q,1.));
+        base=mix(base,dark*.75,.85*open*exp(-(cv-1.1)*(cv-1.1)/.008));
         // Powder: dark ones lie in specks and bake a shade darker, flour and
         // sugar lie in a soft even coat and stay white. A cut that opened in
         // the oven shows fresh dough, so no powder is left inside it.
