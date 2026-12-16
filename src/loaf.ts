@@ -23,13 +23,17 @@ export function buildLoaf() {
       dark: { value: new T.Vector3(0.66, 0.241, 0.059) },
       speck: { value: new T.Vector3() },
       specks: { value: 0 },
+      // A photo of real crust, wrapped round the baked loaf; main.ts loads it.
+      skin: { value: null as T.Texture | null },
+      skinned: { value: 0 },
     },
     vertexShader: `
     attribute vec2 seasoning;
     varying vec2 coat;
-    varying vec3 N,P;
+    varying vec3 N,P,O;
     void main(){
       N=normalize(mat3(modelMatrix)*normal);
+      O=normal;
       P=position;
       coat=seasoning;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -37,7 +41,15 @@ export function buildLoaf() {
     fragmentShader: `
       uniform float bake,fire,specks;
       uniform vec3 raw,crust,dark,speck;
-      varying vec3 N,P;
+      uniform sampler2D skin;
+      uniform float skinned;
+      varying vec3 N,P,O;
+      // The crust photo seen from three sides and blended by which way the
+      // surface faces, so it wraps any shape without stretching.
+      vec3 wrap(vec3 p){
+        vec3 w=pow(abs(normalize(O)),vec3(4.));w/=w.x+w.y+w.z;
+        return texture2D(skin,p.zy).rgb*w.x+texture2D(skin,p.xz).rgb*w.y+texture2D(skin,p.xy).rgb*w.z;
+      }
       varying vec2 coat;
       float hash(vec3 p){
         p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
@@ -55,6 +67,15 @@ export function buildLoaf() {
         float coarse=n(P*6.);
         float pattern=n(P*2.7)*.5+coarse*.3+pores*.2;
         float textureH=(crumbs-.5)*.001+(pores-.5)*.002+max(0.,pores-.65)*-.010+(coarse-.5)*.012;
+        // Crust detail relative to the photo's average colour: blisters,
+        // crackle and flour, in whatever colour the flavour bakes to.
+        float baked=skinned*smoothstep(.25,.9,bake);
+        vec3 detail=mix(vec3(1.),wrap(P*.56)/vec3(.682,.43,.212),baked);
+        // Mottling on a green crust reads as mould, so greener doughs get a
+        // calmer, cleaner skin.
+        detail=mix(detail,vec3(1.),.55*clamp((crust.g-crust.r*.7)*4.,0.,1.));
+        float relief=dot(detail,vec3(.33));
+        textureH=mix(textureH,(coarse-.5)*.012+(relief-1.)*.005,baked);
         vec3 normal=normalize(N);
         vec3 u=dFdx(P),v=dFdy(P);
         vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
@@ -68,6 +89,13 @@ export function buildLoaf() {
         float toast=bake*(.87+.29*(pattern-.5)+.17*(1.-normal.y)+.07*grain);
         vec3 base=mix(raw,crust,smoothstep(.03,.82,toast));
         base=mix(base,dark,smoothstep(.75,1.24,toast));
+        // Darker crust detail deepens the colour. Lighter detail is flour
+        // and blister tops: on greenish doughs those would turn minty, so
+        // there they lean to a warm cream instead of a brighter green.
+        float green=clamp((base.g-base.r*.7)*4.,0.,1.);
+        vec3 lift=max(detail-1.,0.);
+        base*=mix(vec3(1.),min(detail,vec3(1.)),.85);
+        base+=mix(.85,.6,green)*lift*mix(base,vec3(.86,.74,.52)*dot(lift,vec3(.33))/max(lift,vec3(.001)),green);
         float seed=n(P*vec3(64.,71.,66.)+17.);
         base=mix(base,speck,specks*smoothstep(.79,.86,seed));
         // Raw dough: uneven mixing shows as soft lighter and deeper patches,
@@ -84,7 +112,7 @@ export function buildLoaf() {
         vec3 c=base*vec3(lit,lit*.99,lit*.96);
         c+=vec3(.032,.026,.012)*(pattern-.5)*3.;
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
-        c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake);
+        c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*.3+.08*bake)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);

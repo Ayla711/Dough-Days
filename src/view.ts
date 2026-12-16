@@ -31,7 +31,7 @@ export function mount() {
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div>
     <div id="flavours" class="paper" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Cinnamon', 'Butter')}</div>
-    <div class="tools">${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
+    <div class="tools"><button id="shelf" class="round paper" title="My Bakery">${icon('Store', 21)}<span>My Bakery</span></button>${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
   </header>
   <div id="hint"><span>Drag to knead</span><svg viewBox="0 0 78 55" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M4 15Q45-8 52 13C58 30 30 22 41 13Q55 3 65 46m-10-9 10 10 7-13"/></svg></div>
   <div class="paper" id="progress" hidden><span></span><div><i></i></div></div>
