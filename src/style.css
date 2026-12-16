@@ -1073,3 +1073,222 @@ nav .step.ahead .art {
     top: 24%;
   }
 }
+/* My Bakery: the header button, the wall of bakes, and one bake up close */
+#shelf {
+  width: auto;
+  padding: 0 17px 0 14px;
+  gap: 8px;
+  font-size: 15px;
+}
+#bakery {
+  width: min(980px, 94vw);
+  max-width: none;
+  padding: 30px 32px 28px;
+  overflow: auto;
+  user-select: text;
+}
+#shut {
+  position: absolute;
+  right: 15px;
+  top: 14px;
+  width: 36px;
+  height: 36px;
+}
+#bakery .note {
+  margin: -6px 0 20px;
+  font-size: 14px;
+  color: #8b6a55;
+}
+#bakery .note b {
+  color: var(--ink);
+  font-weight: 800;
+}
+#full {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--gold-soft);
+  font-weight: 750;
+}
+#none {
+  margin: 44px 0 52px;
+  text-align: center;
+  font: 600 25px Caveat, cursive;
+  color: #8b6a55;
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 18px;
+}
+.bake {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  padding: 8px 8px 11px;
+  border-radius: 18px;
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 1px #ead9bf;
+  text-align: left;
+}
+.bake:hover {
+  box-shadow: inset 0 0 0 2px var(--gold);
+  transform: translateY(-2px);
+}
+.bake img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 7px;
+}
+.bake b {
+  padding: 0 5px;
+  font: 700 17px/1.2 Fraunces, serif;
+  overflow-wrap: anywhere;
+}
+.bake small,
+#date {
+  padding: 0 5px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #8b6a55;
+}
+#toWall {
+  height: 36px;
+  padding: 0 14px 0 10px;
+  margin: -6px 0 16px -6px;
+  border-radius: 80px;
+  font-size: 15px;
+  gap: 6px;
+}
+#toWall:hover,
+#get:hover,
+#bin:hover,
+#keep:hover {
+  background: var(--gold-soft);
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(230px, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+#big {
+  width: 100%;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px #ead9bf;
+}
+.side {
+  display: grid;
+  gap: 6px;
+}
+#title {
+  width: 100%;
+  padding: 5px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: 700 26px/1.2 Fraunces, serif;
+  box-shadow: inset 0 -2px 0 #ead9bf;
+}
+#title:hover,
+#title:focus {
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 2px var(--gold);
+  outline: none;
+}
+#date {
+  padding: 0;
+}
+#card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 16px;
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 1px #ead9bf;
+  font-size: 15px;
+}
+#card dt {
+  color: #8b6a55;
+  font-weight: 650;
+}
+#card dd {
+  margin: 0;
+  font-weight: 800;
+}
+#again {
+  height: 48px;
+  border-radius: 80px;
+  background: #8a4a1b;
+  box-shadow:
+    0 4px 0 #5f3110,
+    0 7px 18px #5f311040;
+  color: #fff9ed;
+  font-size: 16px;
+  font-weight: 850;
+}
+#again:hover {
+  background: #7a4016;
+  transform: translateY(-2px);
+}
+#bakery .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+#get,
+#bin,
+#keep,
+#gone {
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 80px;
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1px #ead9bf;
+}
+#bin {
+  color: #a5422a;
+}
+#sure span {
+  flex: 1 1 100%;
+  font-weight: 750;
+}
+#gone {
+  background: #a5422a;
+  color: #fff9ed;
+  box-shadow: none;
+}
+@media (max-width: 1030px) {
+  #shelf {
+    width: 42px;
+    padding: 0;
+  }
+  #shelf span {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #bakery {
+    padding: 22px 18px;
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  #grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+  }
+}
+@media (max-width: 330px) {
+  #shelf {
+    width: 31px;
+  }
+}

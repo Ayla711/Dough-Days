@@ -30,6 +30,8 @@ import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, well } from './plate'
+import { add, put, thumbCrop, type Bake } from './bakery.ts'
+import { shelf } from './shelf'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 if (
@@ -472,6 +474,7 @@ function go(next: number) {
   }
   if (next > at && !timed(stage)) snapshots[stage] = snapshot()
   if (next > at && stage === 'score') recipe.toppings = toppingsUsed()
+  const arrived = next > at
   at = next
   stage = steps[at]
   started = performance.now()
@@ -509,8 +512,10 @@ function go(next: number) {
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)
+  if (stage === 'photo' && arrived) keep()
 }
 function startOver(m = muffin) {
+  kept = undefined
   touched = false
   at = 0
   stage = steps[0]
@@ -559,7 +564,8 @@ button('help').onclick = () =>
     'Got it',
     () => {},
   )
-button('save').onclick = () => {
+/** The kitchen and the bake as one picture, without the buttons. */
+function snap() {
   const out = document.createElement('canvas')
   out.width = canvas.width
   out.height = canvas.height
@@ -578,6 +584,53 @@ button('save').onclick = () => {
   ctx.drawImage(fx.sheet, 0, 0, w, h)
   cursors.forEach((c, i) => (c.visible = visible[i]))
   dirty = true
+  return out
+}
+// Every finished bake goes into My Bakery by itself. `kept` is this bake's
+// entry, so saving a photo after turning the loaf updates it rather than
+// adding a second one.
+let kept: Bake | undefined
+const jpeg = (c: HTMLCanvasElement) =>
+  new Promise<Blob>((done, fail) =>
+    c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', 0.9),
+  )
+async function keep() {
+  const shot = snap(),
+    crop = thumbCrop(shot.width, shot.height),
+    small = document.createElement('canvas')
+  small.width = 480
+  small.height = 360
+  small.getContext('2d')!.drawImage(shot, crop.x, crop.y, crop.w, crop.h, 0, 0, 480, 360)
+  try {
+    const photo = await jpeg(shot),
+      thumb = await jpeg(small)
+    if (kept) return await put(Object.assign(kept, { photo, thumb }))
+    const bake = { at: Date.now(), name: recipeName(recipe), recipe: { ...recipe }, photo, thumb }
+    const id = await add(bake)
+    if (id === undefined)
+      return toast('My Bakery is full. Delete a bake there to keep new ones.', 6000)
+    kept = { ...bake, id }
+  } catch {
+    toast("This browser wouldn't keep the bake in My Bakery.", 5000)
+  }
+}
+let openedAt = 0,
+  waiting = false
+button('shelf').onclick = shelf({
+  again(r) {
+    selectDough(r.flavour)
+    startOver(r.shape === 'muffin')
+  },
+  // Rise and bake wait while the window is open.
+  open(is) {
+    waiting = is
+    if (is) openedAt = performance.now()
+    else started += performance.now() - openedAt
+  },
+})
+button('save').onclick = () => {
+  const out = snap()
+  keep()
   const a = document.createElement('a')
   a.download =
     'dough-days-' + recipeName(recipe).toLowerCase().replace(/ /g, '-') + '.png'
@@ -588,7 +641,7 @@ function update(t: number, dt: number) {
   fx.draw(t, dt, stage)
   // Keep a fully risen dough centred in the bowl if it gets turned.
   if (stage === 'rise' && progress === 1) rise(1)
-  if (timed(stage) && progress < 1) {
+  if (timed(stage) && progress < 1 && !waiting) {
     dirty = true
     progress = Math.min(
       1,

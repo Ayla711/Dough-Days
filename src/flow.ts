@@ -103,7 +103,7 @@ export const newRecipe = (shape: Recipe['shape'] = 'bread'): Recipe => ({
   quick: true,
 })
 
-const flavourName: Record<Flavour, string> = {
+export const flavourName: Record<Flavour, string> = {
   plain: '',
   rose: 'Rose',
   cocoa: 'Cocoa',

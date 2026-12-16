@@ -24,6 +24,8 @@ import {
   Rotate3D,
   Expand,
   LoaderCircle,
+  Store,
+  Trash2,
   type IconNode,
 } from 'lucide'
 export const glyph = {
@@ -52,6 +54,8 @@ export const glyph = {
   Rotate3D,
   Expand,
   LoaderCircle,
+  Store,
+  Trash2,
 }
 export function icon(name: keyof typeof glyph, size = 21) {
   const paths: IconNode = glyph[name]
