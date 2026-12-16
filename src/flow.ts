@@ -2,6 +2,7 @@
 // what went into a bake. Pure data and rules, so tests can load it.
 
 import { powders, glazes, type Powder, type Glaze } from './topping.ts'
+import type { Filler } from './fill.ts'
 
 export type Step =
   | 'knead'
@@ -49,6 +50,8 @@ export const fullFlow: readonly Step[] = [
 // Steps that exist in the game so far. A flow only shows the built ones.
 export const built: ReadonlySet<Step> = new Set<Step>([
   'knead',
+  'stretch',
+  'fill',
   'rise',
   'score',
   'bake',
@@ -94,6 +97,8 @@ export type Recipe = {
   flavour: Flavour
   shape: 'bread' | 'muffin'
   toppings: Topping[]
+  /** What was sprinkled and spread on the sheet before it was folded. */
+  fillings?: Filler[]
   /** How many cuts were scored. Bakes saved before scoring existed have none. */
   cuts?: number
   quick: boolean

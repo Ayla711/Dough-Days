@@ -35,17 +35,17 @@ import {
   resample,
   pathLength,
   cutVerdict,
-  spreads,
+  spreads as toppings,
   type Powder,
   type Glaze,
-  type Spread,
+  type Spread as Topping,
 } from './topping.ts'
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, seat, well } from './plate'
 import { board } from './board'
-import { sheet, type Sheet } from './sheet'
+import { daub, type Daub } from './daub'
 import {
   cutAlong,
   outline,
@@ -64,6 +64,19 @@ import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
+import { stretching, type Move, type Report } from './stretch'
+import { filling } from './filling'
+import {
+  sprinkles,
+  spreads,
+  fillers,
+  mayAdd,
+  maxSprinkles,
+  noFilling,
+  type Filling,
+  type Sprinkle,
+  type Spread,
+} from './fill'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 if (
@@ -305,8 +318,20 @@ const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
 const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
+// The 2.0 steps that come before the first rise are still being built: add
+// ?full to the address to play the ones that exist so far.
+const full = new URLSearchParams(location.search).has('full')
+// Stretch: the dough pressed flat and pulled out into a sheet.
+const sheet = stretching(dough, clay, camera, scene, renderer, shadows, report)
+let sheetDone = false
+// Fill: sprinkles and one paste put on the sheet. Which of the two is in
+// hand, and the kinds picked for them.
+const fill = filling(dough, scene, camera, () => sheet.look())
+let scoop: 'sprinkle' | 'spread' = 'sprinkle',
+  sprinkle: Sprinkle = 'petals',
+  spread: Spread = 'jam'
 let muffin = false,
-  steps = flow(),
+  steps = flow(!full),
   at = 0,
   stage: Step = steps[0],
   recipe = newRecipe()
@@ -382,7 +407,7 @@ type Face = ReturnType<typeof outline> & { d: number; high: number }
 type Pose = { p: T.Vector3; q: T.Quaternion }
 // A piece lies between two cut faces (an end piece has one), may have
 // something spread on either, and moves from one pose to another.
-type Piece = { lo: Face | null; hi: Face | null; sheets: [Sheet | null, Sheet | null]; from: Pose; to: Pose }
+type Piece = { lo: Face | null; hi: Face | null; sheets: [Daub | null, Daub | null]; from: Pose; to: Pose }
 let halved: Cut | undefined,
   // The cuts in order across the bake, and the pieces between them.
   cuts: Face[] = [],
@@ -399,7 +424,7 @@ let halved: Cut | undefined,
   moveFor = 1,
   settled = true,
   // Five cuts made: lay the pieces out as soon as they have parted.
-  full = false,
+  fifth = false,
   // The knife is in hand at the Finish step, and the drag it is making.
   knife = false,
   stroke: { id: number; from: [number, number]; to: [number, number] } | undefined
@@ -445,15 +470,15 @@ parts.forEach((mesh, i) => {
 })
 // What is in hand to spread on a cut face, photos of the real spreads to
 // paint with, and the drags spreading right now.
-let spread: Spread = 'jam'
+let topping: Topping = 'jam'
 const photos = Object.fromEntries(
-  Object.keys(spreads).map((k) => {
+  Object.keys(toppings).map((k) => {
     const photo = new Image()
     photo.src = './spreads/' + k + '.webp'
     return [k, photo]
   }),
-) as Record<Spread, HTMLImageElement>
-const spreading = new Map<number, { on: Sheet; u: number; v: number }>()
+) as Record<Topping, HTMLImageElement>
+const spreading = new Map<number, { on: Daub; u: number; v: number }>()
 /** The cut face under a point of the screen, and where on it. */
 function onFace(x: number, y: number) {
   if (!halved) return
@@ -487,7 +512,7 @@ function spreadAt(id: number, x: number, y: number) {
   const at = onFace(x, y),
     from = spreading.get(id)
   if (!at) return spreading.delete(id)
-  const on = (at.piece.sheets[at.k] ??= sheet(at.face.step * (bins - 1), at.face.high - low()))
+  const on = (at.piece.sheets[at.k] ??= daub(at.face.step * (bins - 1), at.face.high - low()))
   const size = loaf.scale.x
   // Fill in between this point and the last, so a quick drag leaves no gaps.
   const steps =
@@ -500,8 +525,8 @@ function spreadAt(id: number, x: number, y: number) {
       from && steps > 1 ? from.u + (at.u - from.u) * k : at.u,
       from && steps > 1 ? from.v + (at.v - from.v) * k : at.v,
       0.21 / size,
-      photos[spread],
-      spreads[spread].colour,
+      photos[topping],
+      toppings[topping].colour,
     )
   }
   spreading.set(id, { on, u: at.u, v: at.v })
@@ -565,7 +590,7 @@ function part(fresh: number) {
 function layOut() {
   if (!halved || laid || !settled) return
   laid = true
-  full = false
+  fifth = false
   knife = false
   const n = cuts.length,
     size = loaf.scale.x,
@@ -700,7 +725,7 @@ function slice(cut: Cut) {
     face: Face = { ...o, d: cut.d, high: Math.max(...o.tops) }
   cuts.push(face)
   cuts.sort((p, q) => p.d - q.d)
-  full = cuts.length === mostCuts
+  fifth = cuts.length === mostCuts
   part(cuts.indexOf(face))
   view()
 }
@@ -713,7 +738,7 @@ function mend(show = true) {
   spreading.clear()
   halved = undefined
   settled = true
-  laid = full = false
+  laid = fifth = false
   dough.material.side = T.FrontSide
   dough.material.needsUpdate = true
   plank.visible = false
@@ -807,6 +832,16 @@ canvas.onpointerdown = (e) => {
   }
   const x = e.clientX / innerWidth,
     y = e.clientY / innerHeight
+  if (stage === 'stretch') {
+    // A sheet stays square to the table, so it isn't turned.
+    if (e.button !== 2)
+      stretchStart(e.pointerId, x, y, e.shiftKey ? 'mend' : e.altKey ? 'pull' : undefined)
+    return
+  }
+  if (stage === 'fill') {
+    if (e.button !== 2) fillStart(e.pointerId, x, y)
+    return
+  }
   if (stage === 'score' && mode === 'cut' && e.button !== 2)
     return cutStart(e.pointerId, x, y)
   begin(e.pointerId, pointerTool(e), x, y)
@@ -825,6 +860,11 @@ canvas.onpointermove = (e) => {
     dirty = true
     clay.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
+  if (sheet.holds.has(e.pointerId)) {
+    dirty = true
+    sheet.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
+  }
+  fill.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
 }
 canvas.onlostpointercapture = (e) => {
   if (lifting?.id === e.pointerId) {
@@ -833,9 +873,11 @@ canvas.onlostpointercapture = (e) => {
     if (lidOff > 0.12) liftLid()
     else setLid(0)
   }
+  sheet.end(e.pointerId)
   if (stroke?.id === e.pointerId) endStroke()
   // A finished stroke of spread goes into the bake's picture in My Bakery.
   if (spreading.delete(e.pointerId)) keep()
+  fill.end(e.pointerId)
   cutEnd(e.pointerId)
   clay.end(e.pointerId)
 }
@@ -844,7 +886,10 @@ function animate(t: number) {
   const dt = Math.min(0.05, (t - prev) * 0.001)
   prev = t
   update(t, dt)
-  const changed = clay.step(dt) || dirty
+  const moved = clay.step(dt)
+  sheet.frame(dt, moved)
+  const filled = fill.frame(dt)
+  const changed = moved || filled || dirty
   const breathing = breathe(t, stage, changed)
   if (!changed && !breathing) return
   if (!changed) {
@@ -919,6 +964,8 @@ function onHands(h: Map<number, Hand>) {
       recognizers[id] = new Gesture()
       clay.end(-1 - id)
       cutEnd(-1 - id)
+      sheet.end(-1 - id)
+      fill.end(-1 - id)
       return
     }
     const action = recognizer.read(hand)
@@ -927,7 +974,7 @@ function onHands(h: Map<number, Hand>) {
     return action
   })
   const [a, b] = actions
-  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage)) {
+  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill') {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
@@ -948,6 +995,31 @@ function onHands(h: Map<number, Hand>) {
       return
     }
     cutEnd(id)
+    if (stage === 'stretch') {
+      // A fist or a pointing finger presses; a pinch takes hold of the
+      // dough to pull it, or to close a thin spot.
+      const want: Move | 'grab' | undefined =
+        action.pose === 'pinch'
+          ? 'grab'
+          : action.pose === 'fist' || action.pose === 'point'
+            ? 'press'
+            : undefined
+      const held = sheet.holds.get(id)
+      if (held && (!want || (want === 'press') !== (held.move === 'press'))) sheet.end(id)
+      if (want && !sheet.holds.has(id)) stretchStart(id, x, y, want)
+      else if (want) sheet.move(id, x, y)
+      return
+    }
+    sheet.end(id)
+    if (stage === 'fill') {
+      // A pinch or a pointing finger over the sheet sprinkles or spreads.
+      const down = action.pose === 'pinch' || action.pose === 'point'
+      if (!down) fill.end(id)
+      else if (!fill.holds.has(id)) fillStart(id, x, y)
+      else fill.move(id, x, y)
+      return
+    }
+    fill.end(id)
     const tool: Tool | undefined =
       stage === 'knead'
         ? action.tool
@@ -1032,6 +1104,7 @@ type Snapshot = {
   coat: Float32Array
   tone: Float32Array
   finish: Finish
+  fill: Filling
   rot: number
 }
 const snapshots: Partial<Record<Step, Snapshot>> = {},
@@ -1052,11 +1125,14 @@ function snapshot() {
     coat: dough.seasoning.array.slice() as Float32Array,
     tone: dough.tone.array.slice() as Float32Array,
     finish: { ...finish, powders: [...finish.powders], cuts: [...finish.cuts] },
+    fill: fill.copy(),
     rot: loaf.rotation.y,
   }
 }
 function restore(s: Snapshot) {
   clay.restore(s.xyz)
+  if (stage === 'stretch') sheet.show(true)
+  fill.set(s.fill)
   dough.seasoning.array.set(s.coat)
   dough.tone.array.set(s.tone)
   dough.seasoning.needsUpdate = dough.tone.needsUpdate = true
@@ -1064,7 +1140,7 @@ function restore(s: Snapshot) {
   drawing.clear()
   showFinish()
   loaf.rotation.y = s.rot
-  if (stage === 'score') kinds()
+  if (stage === 'score' || stage === 'fill') kinds()
   dirty = true
 }
 /** Keeps the dough as it was before a stroke, for Undo. */
@@ -1090,6 +1166,50 @@ function begin(id: number, tool: Tool, x: number, y: number) {
       showFinish()
     }
     remember(save)
+  }
+}
+// Stretching: a drag presses the dough flat, pulls it out or pinches a thin
+// spot shut, depending on where it starts.
+function stretchStart(id: number, x: number, y: number, want?: Move | 'grab') {
+  const save = snapshot()
+  if (!sheet.begin(id, x, y, want)) return
+  remember(save)
+  fx.dust(x, y)
+}
+// Filling: a drag lets the chosen sprinkles fall, or spreads the chosen
+// paste, where it goes over the sheet.
+function fillStart(id: number, x: number, y: number) {
+  if (scoop === 'sprinkle' && !mayAdd(fill.now, sprinkle)) {
+    toast(
+      fill.now.pieces.length < 100
+        ? 'Two kinds of sprinkles is plenty. Pick one already on the dough.'
+        : 'The sheet is full. Any more would fall out when it is rolled.',
+    )
+    return
+  }
+  const save = snapshot()
+  if (!fill.begin(id, x, y, scoop === 'sprinkle' ? { sprinkle } : { spread })) return
+  remember(save)
+  kinds()
+}
+let told = ''
+/** Says how the sheet is coming along, and unlocks the next step. */
+function report(r: Report) {
+  if (stage !== 'stretch') return
+  const words = r.holes
+    ? 'It tore! Drag over the hole to pinch it shut'
+    : r.sheer
+      ? 'Getting thin there. Pull gently'
+      : r.done >= 1
+        ? 'A fine sheet!'
+        : !r.flat
+          ? 'Press the dough flat'
+          : 'Pull the edges out to the dashed line'
+  if (words !== told) el('progress').querySelector('span')!.textContent = told = words
+  el('progress').querySelector('i')!.style.width = r.done * 100 + '%'
+  if (sheetDone !== r.done >= 1) {
+    sheetDone = r.done >= 1
+    button('next').disabled = !sheetDone
   }
 }
 // Scoring: a drag across the dough with the blade is one cut. It follows the
@@ -1194,8 +1314,40 @@ function setMode(m: Mode) {
   canvas.classList.toggle('blade', m === 'cut' && stage === 'score')
   kinds()
 }
-/** Fills the row of powders or glazes, or the cut counter, for the mode. */
+function setScoop(m: typeof scoop) {
+  scoop = m
+  for (const [id, is] of [['Sprinkle', 'sprinkle'], ['Spread', 'spread']])
+    button(id).setAttribute('aria-pressed', String(is === m))
+  fill.show(stage === 'fill', m === 'spread')
+  kinds()
+}
+/** Fills the row of powders or glazes, or the cut counter, for the mode;
+ *  at the Fill step, the sprinkles or pastes. */
 function kinds() {
+  if (stage === 'fill') {
+    const sprinkling = scoop === 'sprinkle'
+    drawKinds(
+      sprinkling ? sprinkles : spreads,
+      sprinkling ? sprinkle : spread,
+      0,
+      0,
+      (k) => {
+        if (sprinkling) sprinkle = k as Sprinkle
+        else {
+          // One paste to a sheet: what is already spread changes with it.
+          spread = k as Spread
+          if (fill.now.strokes.length) {
+            remember(snapshot())
+            fill.set({ ...fill.now, spread })
+          }
+        }
+        kinds()
+      },
+      // A third kind of sprinkle can't go on.
+      (k) => sprinkling && !mayAdd(fill.now, k as Sprinkle) && fill.now.pieces.length < 100,
+    )
+    return
+  }
   drawKinds(
     mode === 'dust' ? powders : mode === 'glaze' ? glazes : null,
     mode === 'dust' ? powder : glaze,
@@ -1214,11 +1366,12 @@ function view() {
   dirty = true
   el('pick').hidden = el('flavours').hidden = stage !== 'knead'
   el('season').hidden = stage !== 'score'
-  const topping = stage === 'photo' && laid && settled
-  el('kinds').hidden = stage !== 'score' && !topping
-  if (topping)
-    drawKinds(spreads, spread, 0, 0, (k) => {
-      spread = k as Spread
+  const topped = stage === 'photo' && laid && settled
+  el('fillTools').hidden = stage !== 'fill'
+  el('kinds').hidden = stage !== 'score' && stage !== 'fill' && !topped
+  if (topped)
+    drawKinds(toppings, topping, 0, 0, (k) => {
+      topping = k as Topping
       view()
     })
   button('slices').hidden = stage !== 'photo' || !halved || laid
@@ -1239,26 +1392,28 @@ function view() {
       'aria-pressed',
       String((name === 'Muffin') === muffin),
     )
-  el('progress').hidden = !timed(stage)
-  button('undo').hidden = stage !== 'knead' && stage !== 'score'
+  el('progress').hidden = !timed(stage) && stage !== 'stretch'
+  button('undo').hidden = stage !== 'knead' && stage !== 'score' && stage !== 'stretch' && stage !== 'fill'
   button('undo').disabled = !history.length
   button('save').hidden = button('front').hidden = stage !== 'photo'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
   const lidOn = potted && !lifted
   const waiting = timed(stage) && progress < (lidOn ? 0.5 : 1)
-  button('next').disabled = waiting
+  button('next').disabled = waiting || (stage === 'stretch' && !sheetDone)
   canvas.classList.toggle('lid', lidOn && !waiting)
   const last = at === steps.length - 1
   button('next').innerHTML =
     (last ? 'Bake again' : lidOn ? 'Lift the lid' : nextLabel[steps[at + 1]]) +
     icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 21)
   document.body.dataset.stage = stage
-  document.body.dataset.topping = String(topping)
+  document.body.dataset.topping = String(topped)
   guidance(stage, camState === 'on')
 }
 // What the Next button says when it leads to each step.
 const nextLabel: Partial<Record<Step, string>> = {
+  stretch: 'Stretch it',
+  fill: 'Fill it',
   rise: 'Let it rise',
   score: 'Dust & score',
   bake: 'Bake',
@@ -1280,6 +1435,7 @@ function go(next: number) {
   }
   if (next > at && !timed(stage)) snapshots[stage] = snapshot()
   for (const id of [...drawing.keys()]) cutEnd(id)
+  if (next > at && stage === 'fill') recipe.fillings = fillers(fill.now)
   if (next > at && stage === 'score') {
     recipe.toppings = toppingsUsed()
     recipe.cuts = finish.cuts.length
@@ -1292,6 +1448,20 @@ function go(next: number) {
   history.length = 0
   el('toast').hidden = true
   bowl.visible = stage === 'rise'
+  // Filling and folding aren't built yet, so for now the stretched sheet
+  // is gathered back into the kneaded ball before it rises: also when Back
+  // from the next step replays the rise.
+  if (stage === 'rise' && (steps[at - 1] === 'stretch' || steps[at - 1] === 'fill') && snapshots.knead)
+    restore(snapshots.knead)
+  told = ''
+  sheetDone = false
+  // At the Fill step the sheet lies as it was stretched. Coming on from
+  // Stretch it keeps its surface; coming back to it, it is laid out anew.
+  if (stage === 'fill') sheet.show(true, !arrived, false)
+  else sheet.show(stage === 'stretch', true)
+  // Coming back to it the filling is as it was left; otherwise there is none.
+  fill.set(stage === 'fill' && !arrived ? fill.now : noFilling())
+  fill.show(stage === 'fill', scoop === 'spread')
   updateKitchen()
   dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value =
     stage === 'photo' ? 1 : 0
@@ -1385,6 +1555,11 @@ function go(next: number) {
     setMode(mode)
     toast('Dust it, brush on a glaze, or score it with the blade.')
   }
+  if (stage === 'stretch') toast('Press the dough flat, then pull its edges out into a sheet.', 5000)
+  if (stage === 'fill') {
+    setScoop(scoop)
+    toast('Sprinkle or spread a filling: one paste and two kinds of sprinkles at most.', 5000)
+  }
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)
@@ -1418,6 +1593,8 @@ button('Bread').onclick = () => {
 button('Muffin').onclick = () => {
   if (!muffin) confirmReset(true)
 }
+button('Sprinkle').onclick = () => setScoop('sprinkle')
+button('Spread').onclick = () => setScoop('spread')
 button('Dust').onclick = () => setMode('dust')
 button('Glaze').onclick = () => setMode('glaze')
 button('Score').onclick = () => setMode('cut')
@@ -1543,7 +1720,7 @@ function update(t: number, dt: number) {
     dirty = true
     if (k === 1) {
       settled = true
-      if (full) layOut()
+      if (fifth) layOut()
       else {
         view()
         if (laid)

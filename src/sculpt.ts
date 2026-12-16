@@ -258,5 +258,9 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
     active = 0.05
     strokes.clear()
   }
-  return { begin, move, end, step, restore, cast, rest, strokes, smooth, powder }
+  /** Something else moved the dough's points: ease the shown dough to them. */
+  function wake() {
+    active = 0.6
+  }
+  return { begin, move, end, step, restore, cast, rest, strokes, smooth, powder, wake }
 }

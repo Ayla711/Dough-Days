@@ -4,6 +4,8 @@ import { flavours } from './flavour'
 type Glyph = keyof typeof glyph
 const drawing = {
   knead: 'Knead',
+  stretch: 'Stretch',
+  fill: 'Fill',
   rise: 'Rise',
   score: 'Dust',
   bake: 'Bake',
@@ -13,7 +15,7 @@ export const el = (id: string) => document.getElementById(id)!
 export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
   `<button id="${id}" class="round paper" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
-function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score')[]) {
+function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread')[]) {
   return names.map((n) => `<button id="${n}">${art(n)}${n}</button>`).join('')
 }
 function flavourPicker() {
@@ -31,6 +33,7 @@ export function mount() {
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div>
     <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
+    <div id="fillTools" class="paper switch" hidden>${choices('Sprinkle', 'Spread')}</div>
     <div id="kinds" class="paper swatches" role="group" aria-label="What to put on" hidden></div>
     <div class="tools"><button id="shelf" class="round paper" title="My Bakery">${icon('Store', 21)}<span>My Bakery</span></button>${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
   </header>
@@ -74,6 +77,8 @@ export function drawKinds(
   cuts: number,
   most: number,
   pick: (kind: string) => void,
+  /** Kinds that can't be used just now. */
+  off: (kind: string) => boolean = () => false,
 ) {
   const row = el('kinds')
   if (!kinds) {
@@ -87,7 +92,7 @@ export function drawKinds(
     Object.entries(kinds)
       .map(
         ([k, v]) =>
-          `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"><i style="background:${v.swatch}"></i></button>`,
+          `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"${off(k) ? ' class="off"' : ''}><i style="background:${v.swatch}"></i></button>`,
       )
       .join('')
   row.querySelectorAll('button').forEach((b) => (b.onclick = () => pick(b.dataset.kind!)))
@@ -126,6 +131,28 @@ export function guidance(stage: Step, live: boolean) {
         ['⇧ Drag', 'Shift + drag', 'Smooth'],
         ['Right drag', 'Right-drag', 'Rotate'],
       ]
+  if (stage === 'stretch')
+    moves = live
+      ? [
+          ['✊', 'Fist', 'Press flat'],
+          ['🤏', 'Pinch the edge', 'Pull it out'],
+          ['🤏', 'Pinch a thin spot', 'Close it up'],
+        ]
+      : [
+          ['Drag', 'Drag the middle', 'Press flat'],
+          ['Drag', 'Drag from the edge', 'Pull it out'],
+          ['Drag', 'Drag a thin spot', 'Close it up'],
+        ]
+  if (stage === 'fill')
+    moves = live
+      ? [
+          ['🤏', 'Pinch over the dough', 'Sprinkle or spread'],
+          ['☝️', 'Point', 'Sprinkle or spread'],
+        ]
+      : [
+          ['Drag', 'Hold and move', 'Sprinkle'],
+          ['Drag', 'Drag', 'Spread a paste'],
+        ]
   if (stage === 'score')
     moves = live
       ? [

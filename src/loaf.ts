@@ -88,6 +88,14 @@ export function buildLoaf() {
   // much glaze; `tone` is the colour of that powder.
   const tone = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
   geo.setAttribute('tone', tone)
+  // Where each point was when the dough began to be stretched into a sheet,
+  // so its flour and marbling stretch with it instead of sliding over it.
+  const home = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  geo.setAttribute('home', home)
+  // How much of the sheet's thickness each point has: 1 across it, falling
+  // to 0 round its rim, where the dough rolls over to the table.
+  const lip = new T.BufferAttribute(new Float32Array(pos.count).fill(1), 1)
+  geo.setAttribute('lip', lip)
   const material = new T.ShaderMaterial({
     uniforms: {
       bake: { value: 0 },
@@ -140,7 +148,7 @@ export function buildLoaf() {
       // cut, from rimAt.x in steps of rimAt.y. The crust follows it.
       rim: { value: new Array<number>(bins).fill(0) },
       rimAt: { value: new T.Vector2(0, 1) },
-      // What has been spread on that face (sheet.ts), if anything, and
+      // What has been spread on that face (daub.ts), if anything, and
       // the face's width and height in the room, which the sheet covers.
       spread: { value: null as T.Texture | null },
       spreadOn: { value: 0 },
@@ -154,6 +162,26 @@ export function buildLoaf() {
       // How far the seated bake overhangs its own foot, beyond what a
       // plain loaf does: 0 to .5.
       overhang: { value: 0 },
+      // How high up its side the dough is shaded by the table it stands on:
+      // less for a flat sheet than for a ball.
+      band: { value: 0.58 },
+      // Set while the dough is a sheet being stretched: thinner than y the
+      // table shows through it, thinner than x it is torn. 0 otherwise.
+      wear: { value: new T.Vector2() },
+      // A paste spread on the sheet (filling.ts): `smear` is where it lies,
+      // drawn from above over the whole table, `smearArt` a photo of the
+      // paste, `fenceMap` how far inside the sheet's edge each spot is (.5 at
+      // the margin the paste keeps clear). `smearLook` is on (0 or 1), gloss,
+      // how much dough shows through thin paste, and how dark its rim is;
+      // `fenceShow` draws the margin as a dashed line.
+      smear: { value: null as T.Texture | null },
+      smearArt: { value: null as T.Texture | null },
+      fenceMap: { value: null as T.Texture | null },
+      smearLook: { value: new T.Vector4() },
+      // How many times finer the paste's photo is laid, and how much light
+      // a clear paste holds within.
+      smearTone: { value: new T.Vector2(1, 0) },
+      fenceShow: { value: 0 },
       // The glaze brushed on (one kind per loaf), from topping.ts
       glazeTint: { value: new T.Vector3(1.1, 0.76, 0.28) },
       glazeDeepen: { value: 0 },
@@ -168,14 +196,20 @@ export function buildLoaf() {
     vertexShader: `
     attribute vec2 seasoning;
     attribute vec3 tone;
+    attribute vec3 home;
+    attribute float lip;
+    varying float inner;
     varying vec2 coat;
     varying vec3 powder;
-    varying vec3 N,P,O;
+    varying vec3 N,P,O,M,W;
     ${field}
     void main(){
       N=normalize(mat3(modelMatrix)*normal);
       O=normal;
       P=position;
+      M=home;
+      W=(modelMatrix*vec4(position,1.)).xyz;
+      inner=lip;
       coat=seasoning;
       powder=tone;
       // The dough really swells round an opened cut; the colours are still
@@ -193,8 +227,9 @@ export function buildLoaf() {
       uniform float skinned;
       uniform sampler2D bloom;
       uniform float bloomed;
-      uniform float under,overhang,sunk,shade;
+      uniform float under,overhang,sunk,shade,band;
       uniform vec3 glow;
+      uniform vec2 wear;
       uniform vec4 slab;
       uniform float keep,softened,nearer,spreadOn;
       uniform vec3 eye,face,foot,crumb,nigh,away;
@@ -206,7 +241,12 @@ export function buildLoaf() {
         float a=texture2D(spread,q).a;
         return smoothstep(.1,.95,a);
       }
-      varying vec3 N,P,O;
+      varying vec3 N,P,O,M,W;
+      uniform sampler2D smear,smearArt,fenceMap;
+      uniform vec4 smearLook;
+      uniform vec2 smearTone;
+      uniform float fenceShow;
+      varying float inner;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
       vec3 wrap(vec3 p){
@@ -326,12 +366,31 @@ export function buildLoaf() {
             return;
           }
         }
-        float grain=n(P*115.);
-        float crumbs=n(P*58.);
-        float pores=n(P*24.);
-        float coarse=n(P*6.);
-        float pattern=n(P*2.7)*.5+coarse*.3+pores*.2;
+        // A sheet pulled too thin: sheer first, then a ragged hole.
+        float thick=P.y-${floor};
+        float facing=smoothstep(.35,.8,normalize(O).y);
+        float sheet=step(1e-4,wear.y);
+        // The look of a sheet's surface belongs to the dough, not the table.
+        vec3 Q=mix(P,M,sheet);
+        // The rim is thin because it is the rim, not because it was pulled.
+        float within=smoothstep(.55,.97,inner);
+        float sheerness=sheet*facing*within*(1.-smoothstep(wear.x,max(wear.y,1e-3),thick));
+        // A hole opens only where the dough is torn right through, which is
+        // where the survey counts one. Its edge is ragged and thins away
+        // rather than ending sharp. The hole is still drawn (clear, see the
+        // end) and not discarded: the table's shadow patch lies under the
+        // dough, and left to show it would fill the hole with the dark shade
+        // the sheet throws instead of the lit table.
+        float rip=wear.x*(.5+.5*n(Q*11.));
+        float gap=sheet*step(.5,facing*within)*(1.-smoothstep(rip*.72,rip,thick));
+        float grain=n(Q*115.);
+        float crumbs=n(Q*58.);
+        float pores=n(Q*24.);
+        float coarse=n(Q*6.);
+        float pattern=n(Q*2.7)*.5+coarse*.3+pores*.2;
         float textureH=(crumbs-.5)*.001+(pores-.5)*.002+max(0.,pores-.65)*-.010+(coarse-.5)*.012;
+        // A sheet shows the soft marks of the hands that pressed it.
+        float marks=sheet*((n(Q*2.3+9.)-.5)*.045+(n(Q*5.1+31.)-.5)*.014);
         // Crust detail relative to the photo's average colour: blisters,
         // crackle and flour, in whatever colour the flavour bakes to.
         float baked=skinned*smoothstep(.25,.9,bake);
@@ -362,13 +421,19 @@ export function buildLoaf() {
         float hemi=normal.y*.5+.5;
         float side=dot(normal,normalize(vec3(-1.,.42,.38)));
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
+        // A flat sheet lies square to the room, so it takes the window's
+        // low light across it: every rise and dip in it shows, and it is
+        // not as bright as the crown of a ball.
+        // Only its broad shape is lit this way; its fine grain would glitter.
+        vec3 broad=normalize(normalize(N)-vec3(dFdx(marks)/max(.0001,length(u)),dFdy(marks)/max(.0001,length(v))*.86,-dFdy(marks)/max(.0001,length(v))*.5));
+        lit+=sheet*(.62*clamp(dot(broad,vec3(-.45,0.,-.8)),-.2,.3)-.11*smoothstep(.6,1.,broad.y));
         // Darker toward whatever the dough stands on. On the counter that
         // is deep; seated in its pale plate, which throws light back up, the
         // shade is slight and the side away from the window is lifted too.
         // A cap that overhangs, like a muffin's, keeps its stem in deep shade.
         float seated=step(-1.,under),capped=clamp(overhang*3.6,0.,1.);
         lit+=seated*.09*(1.-smoothstep(-.18,.78,key));
-        float ao=smoothstep(-.045,mix(.58,mix(.34,.58,capped),seated),P.y-max(under,0.));
+        float ao=smoothstep(-.045,mix(band,mix(.34,.58,capped),seated),P.y-max(under,0.));
         // The crown, nearest the heat, toasts deepest; the colour pales
         // gently down the sides.
         // How far up the bake a point is, 0 at the foot to 1 on top, judged
@@ -393,14 +458,14 @@ export function buildLoaf() {
         vec3 lift=max(detail-1.,0.);
         base*=mix(vec3(1.),min(detail,vec3(1.)),.85);
         base+=mix(.85,.6,green)*lift*mix(base,vec3(.86,.74,.52)*dot(lift,vec3(.33))/max(lift,vec3(.001)),green);
-        float seed=n(P*vec3(64.,71.,66.)+17.);
+        float seed=n(Q*vec3(64.,71.,66.)+17.);
         base=mix(base,speck,specks*smoothstep(.79,.86,seed));
         // Raw dough: uneven mixing shows as soft lighter and deeper patches,
         // and bench flour clings in a thin haze on the upward faces.
         float raw01=1.-smoothstep(0.,.35,bake);
-        float marble=n(P*vec3(3.3,5.1,3.7)+41.)*.6+n(P*9.+7.)*.4;
+        float marble=n(Q*vec3(3.3,5.1,3.7)+41.)*.6+n(Q*9.+7.)*.4;
         base*=1.+raw01*(marble-.5)*.09;
-        float haze=smoothstep(.42,.78,n(P*4.3+23.)*.55+n(P*15.+3.)*.45);
+        float haze=smoothstep(.42,.78,n(Q*4.3+23.)*.55+n(Q*15.+3.)*.45);
         base=mix(base,vec3(1.09,1.04,.95),raw01*haze*(.04+.1*max(0.,normal.y)));
         base=mix(base,glazeTint,coat.y*.55*(1.-bake));
         // A raw cut is a thin moist slit.
@@ -439,12 +504,52 @@ export function buildLoaf() {
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
         c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
         c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
-        c*=mix(mix(vec3(.48,.32,.20),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
+        // The low edge of a sheet catches light thrown back up by the table.
+        c*=mix(mix(mix(vec3(.48,.32,.20),vec3(.66,.5,.36),sheet),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
+        // A paste spread on the sheet. It is a photo of the real thing, as
+        // thick as the spoon left it: its edge wanders, the side of it that
+        // faces the window catches light and the far side is in its own
+        // shade, with a little shadow on the dough beside it.
+        if(smearLook.x+fenceShow>0.){
+          vec2 at=(W.xz+vec2(3.4,2.6))/vec2(6.8,5.2);
+          float room=texture2D(fenceMap,at).r,up=step(.3,normal.y);
+          if(smearLook.x>0.){
+            vec2 px=vec2(2.5/680.,2.5/520.);
+            float t=texture2D(smear,at).r;
+            vec2 rise=vec2(texture2D(smear,at+vec2(px.x,0.)).r-texture2D(smear,at-vec2(px.x,0.)).r,texture2D(smear,at+vec2(0.,px.y)).r-texture2D(smear,at-vec2(0.,px.y)).r);
+            float bevel=clamp(dot(rise,vec2(.45,.8))*6.,-1.,1.);
+            float ragged=n(W*6.)*.6+n(W*17.)*.4;
+            float laid=t+(ragged-.5)*.2;
+            float on=smoothstep(.36,.47,laid)*smoothstep(.44,.56,room)*up;
+            float thick=smoothstep(.45,.95,t);
+            vec3 photo=texture2D(smearArt,W.xz*.19*smearTone.x+.5).rgb*vec3(1.05,1.,.93);
+            // A clear jam holds the light: brighter and richer than its
+            // photo, most of all at its thin edge.
+            photo=mix(photo,pow(photo,vec3(.86))*1.1,smearTone.y);
+            float brink=1.-smoothstep(.47,.7,laid);
+            photo*=1.+.22*smearTone.y*brink;
+            vec3 paste=photo*(1.+.34*bevel*(1.-.5*thick));
+            paste+=(.1+.35*smearLook.y)*smoothstep(.2,.8,bevel)*brink;
+            paste=mix(paste,c*photo*1.7,smearLook.z*(1.-thick));
+            paste*=1.-smearLook.w*brink*smoothstep(-.1,.6,-bevel);
+            c*=1.-.3*smoothstep(.1,.36,laid)*(1.-on)*smoothstep(0.,.5,-bevel)*up;
+            c=mix(c,paste,on);
+          }
+          // The margin to keep clear, as faint dashes.
+          float dash=step(.5,fract(atan(W.z,W.x*.8)*9.));
+          c*=1.-.1*fenceShow*up*dash*(1.-smoothstep(.03,.06,abs(room-.5)));
+        }
         // Down in a pot its walls keep the light off the dough's sides.
         c*=mix(vec3(1.),mix(mix(vec3(1.),vec3(.44,.34,.27),shade),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
         c*=glow;
         c+=fire*vec3(.13,.022,-.064);
-        gl_FragColor=vec4(c,1.);
+        // Sheer dough glows a little with the light coming through it, and
+        // lets the table behind it show.
+        c=mix(c,c*vec3(1.07,1.02,.92)+vec3(.03,.018,0.),sheerness);
+        float solid=(1.-.42*sheerness)*(1.-gap);
+        // In a hole the table is seen, a little shaded by the dough round it.
+        float pit=.07*gap;
+        gl_FragColor=vec4(c*solid+vec3(.4,.21,.08)*pit,solid+pit);
       }`,
   })
   const loaf = new T.Mesh(geo, material)
@@ -491,5 +596,5 @@ export function buildLoaf() {
     geo.computeBoundingSphere()
   }
   shape()
-  return { loaf, shape, tint, pos, seasoning, tone, geo, material }
+  return { loaf, shape, tint, pos, seasoning, tone, home, lip, unit, geo, material }
 }
