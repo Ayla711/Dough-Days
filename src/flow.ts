@@ -52,6 +52,7 @@ export const built: ReadonlySet<Step> = new Set<Step>([
   'knead',
   'stretch',
   'fill',
+  'fold',
   'rise',
   'score',
   'bake',

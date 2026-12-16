@@ -308,5 +308,12 @@ export function stretching(
       blobs.forEach((b, i) => (b.material.uniforms.strength.value = full[i]))
     }
   }
-  return { begin, move: work, end, frame, show, look, holds }
+  /** For dough that is neither the ball nor the flat sheet, as when it is
+   *  folded and rolled: its shadow is the one worked out from its shape. */
+  function own() {
+    shade.strength = 1
+    blobs.forEach((b) => (b.material.uniforms.strength.value = 0))
+    rebake = true
+  }
+  return { begin, move: work, end, frame, show, look, own, holds }
 }

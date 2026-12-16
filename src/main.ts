@@ -66,6 +66,8 @@ import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 import { stretching, type Move, type Report } from './stretch'
 import { filling } from './filling'
+import { folding, type Folded } from './folding'
+import { due } from './fold'
 import {
   sprinkles,
   spreads,
@@ -327,6 +329,8 @@ let sheetDone = false
 // Fill: sprinkles and one paste put on the sheet. Which of the two is in
 // hand, and the kinds picked for them.
 const fill = filling(dough, scene, camera, () => sheet.look())
+// Fold & roll: the filled sheet folded in three, pressed and rolled up.
+const folder = folding(dough, clay, camera, folded)
 let scoop: 'sprinkle' | 'spread' = 'sprinkle',
   sprinkle: Sprinkle = 'petals',
   spread: Spread = 'jam'
@@ -842,6 +846,10 @@ canvas.onpointerdown = (e) => {
     if (e.button !== 2) fillStart(e.pointerId, x, y)
     return
   }
+  if (stage === 'fold') {
+    if (e.button !== 2) foldStart(e.pointerId, x, y)
+    return
+  }
   if (stage === 'score' && mode === 'cut' && e.button !== 2)
     return cutStart(e.pointerId, x, y)
   begin(e.pointerId, pointerTool(e), x, y)
@@ -865,6 +873,7 @@ canvas.onpointermove = (e) => {
     sheet.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
   fill.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
+  folder.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
 }
 canvas.onlostpointercapture = (e) => {
   if (lifting?.id === e.pointerId) {
@@ -878,6 +887,7 @@ canvas.onlostpointercapture = (e) => {
   // A finished stroke of spread goes into the bake's picture in My Bakery.
   if (spreading.delete(e.pointerId)) keep()
   fill.end(e.pointerId)
+  folder.end(e.pointerId)
   cutEnd(e.pointerId)
   clay.end(e.pointerId)
 }
@@ -886,6 +896,7 @@ function animate(t: number) {
   const dt = Math.min(0.05, (t - prev) * 0.001)
   prev = t
   update(t, dt)
+  folder.frame(dt)
   const moved = clay.step(dt)
   sheet.frame(dt, moved)
   const filled = fill.frame(dt)
@@ -966,6 +977,7 @@ function onHands(h: Map<number, Hand>) {
       cutEnd(-1 - id)
       sheet.end(-1 - id)
       fill.end(-1 - id)
+      folder.end(-1 - id)
       return
     }
     const action = recognizer.read(hand)
@@ -974,7 +986,7 @@ function onHands(h: Map<number, Hand>) {
     return action
   })
   const [a, b] = actions
-  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill') {
+  if (a?.pose === 'open' && b?.pose === 'open' && !timed(stage) && stage !== 'stretch' && stage !== 'fill' && stage !== 'fold') {
     clay.end(-1)
     clay.end(-2)
     const next = Math.atan2((b.y - a.y) * innerHeight, (b.x - a.x) * innerWidth)
@@ -1020,6 +1032,15 @@ function onHands(h: Map<number, Hand>) {
       return
     }
     fill.end(id)
+    if (stage === 'fold') {
+      // A pinch, a fist or a pointing finger takes hold of the dough.
+      const down = ['pinch', 'point', 'fist'].includes(action.pose)
+      if (!down) folder.end(id)
+      else if (!folder.holds.has(id)) foldStart(id, x, y)
+      else folder.move(id, x, y)
+      return
+    }
+    folder.end(id)
     const tool: Tool | undefined =
       stage === 'knead'
         ? action.tool
@@ -1042,6 +1063,35 @@ function onHands(h: Map<number, Hand>) {
 }
 
 const { bowl, fabric, drape } = proofBowl(scene)
+/** The rolled-up log, put in the bowl to rise, relaxes into a round of
+ *  dough about the size the kneaded ball was. */
+function relax() {
+  const xyz = clay.rest,
+    cos = Math.cos(loaf.rotation.y),
+    sin = Math.sin(loaf.rotation.y)
+  const lo = [9, 9, 9],
+    hi = [-9, -9, -9]
+  for (let i = 0; i < xyz.length; i += 3) {
+    // Square to the table: the log lies across it whichever way the dough
+    // had been turned.
+    const x = xyz[i] * cos + xyz[i + 2] * sin,
+      z = -xyz[i] * sin + xyz[i + 2] * cos
+    xyz[i] = x
+    xyz[i + 2] = z
+    for (let k = 0; k < 3; k++) {
+      lo[k] = Math.min(lo[k], xyz[i + k])
+      hi[k] = Math.max(hi[k], xyz[i + k])
+    }
+  }
+  const want = [3.1, 1.6, 2.9]
+  for (let i = 0; i < xyz.length; i += 3) {
+    xyz[i] = ((xyz[i] - (lo[0] + hi[0]) / 2) * want[0]) / (hi[0] - lo[0])
+    xyz[i + 1] = lo[1] + ((xyz[i + 1] - lo[1]) * want[1]) / (hi[1] - lo[1])
+    xyz[i + 2] = ((xyz[i + 2] - (lo[2] + hi[2]) / 2) * want[2]) / (hi[2] - lo[2])
+  }
+  loaf.rotation.y = 0
+  clay.restore(xyz)
+}
 const riseFrom: [number, number] = [0.81, 0.72],
   riseTo: [number, number] = [1.06, 1.11]
 let riseFit = 1
@@ -1105,6 +1155,7 @@ type Snapshot = {
   tone: Float32Array
   finish: Finish
   fill: Filling
+  fold: Folded
   rot: number
 }
 const snapshots: Partial<Record<Step, Snapshot>> = {},
@@ -1126,6 +1177,7 @@ function snapshot() {
     tone: dough.tone.array.slice() as Float32Array,
     finish: { ...finish, powders: [...finish.powders], cuts: [...finish.cuts] },
     fill: fill.copy(),
+    fold: folder.copy(),
     rot: loaf.rotation.y,
   }
 }
@@ -1133,6 +1185,7 @@ function restore(s: Snapshot) {
   clay.restore(s.xyz)
   if (stage === 'stretch') sheet.show(true)
   fill.set(s.fill)
+  folder.set(s.fold)
   dough.seasoning.array.set(s.coat)
   dough.tone.array.set(s.tone)
   dough.seasoning.needsUpdate = dough.tone.needsUpdate = true
@@ -1191,6 +1244,36 @@ function fillStart(id: number, x: number, y: number) {
   if (!fill.begin(id, x, y, scoop === 'sprinkle' ? { sprinkle } : { spread })) return
   remember(save)
   kinds()
+}
+// Folding: a drag makes whichever move is due, in order: the left third
+// over the middle, the right third over that, a press, the roll.
+function foldStart(id: number, x: number, y: number) {
+  const save = snapshot()
+  if (!folder.begin(id, x, y)) return
+  remember(save)
+}
+const foldWords: Record<string, string> = {
+  left: 'Fold the left side over the middle',
+  right: 'Now fold the right side over',
+  press: 'Press it down',
+  roll: 'Roll it up toward you',
+}
+/** Says how the folding is coming along, takes the filling with the dough,
+ *  and unlocks the next step once the roll is tucked. */
+function folded(f: Folded, tucked: boolean) {
+  if (stage !== 'fold') return
+  dirty = true
+  // Inside the finished roll nothing of the filling shows.
+  fill.show(!f.log, false, folder.place)
+  fill.arrange()
+  const words = f.log ? 'A neat roll!' : foldWords[due(f) ?? 'roll']
+  if (words !== told) el('progress').querySelector('span')!.textContent = told = words
+  el('progress').querySelector('i')!.style.width = (f.left + f.right + f.press + f.roll) * 25 + '%'
+  button('next').disabled = !f.log
+  if (tucked) {
+    const at = new T.Vector3(folder.middle, 0.5, 0).project(camera)
+    fx.dust(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5)
+  }
 }
 let told = ''
 /** Says how the sheet is coming along, and unlocks the next step. */
@@ -1392,15 +1475,16 @@ function view() {
       'aria-pressed',
       String((name === 'Muffin') === muffin),
     )
-  el('progress').hidden = !timed(stage) && stage !== 'stretch'
-  button('undo').hidden = stage !== 'knead' && stage !== 'score' && stage !== 'stretch' && stage !== 'fill'
+  el('progress').hidden = !timed(stage) && stage !== 'stretch' && stage !== 'fold'
+  button('undo').hidden = !['knead', 'score', 'stretch', 'fill', 'fold'].includes(stage)
   button('undo').disabled = !history.length
   button('save').hidden = button('front').hidden = stage !== 'photo'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
   const lidOn = potted && !lifted
   const waiting = timed(stage) && progress < (lidOn ? 0.5 : 1)
-  button('next').disabled = waiting || (stage === 'stretch' && !sheetDone)
+  button('next').disabled =
+    waiting || (stage === 'stretch' && !sheetDone) || (stage === 'fold' && !folder.now.log)
   canvas.classList.toggle('lid', lidOn && !waiting)
   const last = at === steps.length - 1
   button('next').innerHTML =
@@ -1414,6 +1498,7 @@ function view() {
 const nextLabel: Partial<Record<Step, string>> = {
   stretch: 'Stretch it',
   fill: 'Fill it',
+  fold: 'Fold it',
   rise: 'Let it rise',
   score: 'Dust & score',
   bake: 'Bake',
@@ -1448,20 +1533,29 @@ function go(next: number) {
   history.length = 0
   el('toast').hidden = true
   bowl.visible = stage === 'rise'
-  // Filling and folding aren't built yet, so for now the stretched sheet
-  // is gathered back into the kneaded ball before it rises: also when Back
-  // from the next step replays the rise.
-  if (stage === 'rise' && (steps[at - 1] === 'stretch' || steps[at - 1] === 'fill') && snapshots.knead)
-    restore(snapshots.knead)
+  // The rolled dough goes into the bowl, where it relaxes into a round:
+  // also when Back from the next step replays the rise.
+  if (stage === 'rise' && steps[at - 1] === 'fold') relax()
   told = ''
   sheetDone = false
   // At the Fill step the sheet lies as it was stretched. Coming on from
   // Stretch it keeps its surface; coming back to it, it is laid out anew.
   if (stage === 'fill') sheet.show(true, !arrived, false)
-  else sheet.show(stage === 'stretch', true)
-  // Coming back to it the filling is as it was left; otherwise there is none.
-  fill.set(stage === 'fill' && !arrived ? fill.now : noFilling())
+  else if (stage === 'fold') {
+    // Folded dough keeps the sheet's surface, and has the shadow of
+    // whatever shape it is in.
+    sheet.show(true, false, false)
+    sheet.own()
+  } else sheet.show(stage === 'stretch', true)
+  // Coming back to it the filling is as it was left, and it goes on into
+  // the folding; otherwise there is none.
+  fill.set((stage === 'fill' && !arrived) || stage === 'fold' ? fill.now : noFilling())
   fill.show(stage === 'fill', scoop === 'spread')
+  folder.show(stage === 'fold')
+  if (stage === 'fold') {
+    if (arrived) folder.start()
+    folded(folder.now, false)
+  }
   updateKitchen()
   dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value =
     stage === 'photo' ? 1 : 0
@@ -1560,6 +1654,7 @@ function go(next: number) {
     setScoop(scoop)
     toast('Sprinkle or spread a filling: one paste and two kinds of sprinkles at most.', 5000)
   }
+  if (stage === 'fold') toast('Fold it in three like a letter, press it down, then roll it up.', 5000)
   if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)

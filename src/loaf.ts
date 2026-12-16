@@ -96,6 +96,12 @@ export function buildLoaf() {
   // to 0 round its rim, where the dough rolls over to the table.
   const lip = new T.BufferAttribute(new Float32Array(pos.count).fill(1), 1)
   geo.setAttribute('lip', lip)
+  // Where each point lay on the flat sheet when folding began (x, z), and
+  // whether it is on the sheet's top face: the paste spread there goes
+  // with the dough as it is folded.
+  // (`flat` is a reserved word in the shader language.)
+  const laid = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  geo.setAttribute('laid', laid)
   const material = new T.ShaderMaterial({
     uniforms: {
       bake: { value: 0 },
@@ -182,6 +188,18 @@ export function buildLoaf() {
       // a clear paste holds within.
       smearTone: { value: new T.Vector2(1, 0) },
       fenceShow: { value: 0 },
+      // While the sheet is folded and rolled (folding.ts) the paste stays
+      // where it was put: with `smearFlat` on, it is looked up by the `laid`
+      // attribute (where each point lay on the flat sheet, and whether it is
+      // on the sheet's top face) rather than by where the point is now.
+      smearFlat: { value: 0 },
+      // The two thirds as they fold over: the lines they fold on (x), and
+      // how far each has turned, in radians; `flapReach` is how long they
+      // are. What lies under a flap is in its shade.
+      flaps: { value: new T.Vector4() },
+      flapReach: { value: 0 },
+      // How much of each third's length its bend takes up, per radian turned.
+      flapBend: { value: new T.Vector2() },
       // The glaze brushed on (one kind per loaf), from topping.ts
       glazeTint: { value: new T.Vector3(1.1, 0.76, 0.28) },
       glazeDeepen: { value: 0 },
@@ -201,7 +219,8 @@ export function buildLoaf() {
     varying float inner;
     varying vec2 coat;
     varying vec3 powder;
-    varying vec3 N,P,O,M,W;
+    attribute vec3 laid;
+    varying vec3 N,P,O,M,W,F;
     ${field}
     void main(){
       N=normalize(mat3(modelMatrix)*normal);
@@ -209,6 +228,7 @@ export function buildLoaf() {
       P=position;
       M=home;
       W=(modelMatrix*vec4(position,1.)).xyz;
+      F=laid;
       inner=lip;
       coat=seasoning;
       powder=tone;
@@ -241,7 +261,10 @@ export function buildLoaf() {
         float a=texture2D(spread,q).a;
         return smoothstep(.1,.95,a);
       }
-      varying vec3 N,P,O,M,W;
+      varying vec3 N,P,O,M,W,F;
+      uniform float smearFlat,flapReach;
+      uniform vec2 flapBend;
+      uniform vec4 flaps;
       uniform sampler2D smear,smearArt,fenceMap;
       uniform vec4 smearLook;
       uniform vec2 smearTone;
@@ -257,6 +280,13 @@ export function buildLoaf() {
       varying vec3 powder;
       uniform vec3 glazeTint;
       uniform float glazeDeepen,glazeGloss;
+      // How surely the flat sheet reached the table point p: its outline,
+      // from the fence map, softened over a few taps.
+      float sheetAt(vec2 p){
+        vec2 at=(p+vec2(3.4,2.6))/vec2(6.8,5.2),o=vec2(.09/6.8,.09/5.2);
+        float r=texture2D(fenceMap,at).r*2.+texture2D(fenceMap,at+o).r+texture2D(fenceMap,at-o).r+texture2D(fenceMap,at+o*vec2(1.,-1.)).r+texture2D(fenceMap,at+o*vec2(-1.,1.)).r;
+        return smoothstep(.03,.42,r/6.);
+      }
       void main(){
         gl_FragDepth=gl_FragCoord.z;
         float low=max(under,0.);
@@ -467,6 +497,12 @@ export function buildLoaf() {
         base*=1.+raw01*(marble-.5)*.09;
         float haze=smoothstep(.42,.78,n(Q*4.3+23.)*.55+n(Q*15.+3.)*.45);
         base=mix(base,vec3(1.09,1.04,.95),raw01*haze*(.04+.1*max(0.,normal.y)));
+        // What lay on the floured table comes up dusted with it when a third
+        // is folded over: patchy flour, and the fine pocks of the table side.
+        float belly=smearFlat*(1.-F.z)*raw01;
+        float dusted=smoothstep(.28,.72,n(Q*3.1+9.)*.5+n(Q*11.+2.)*.3+n(Q*37.)*.2);
+        base=mix(base,vec3(1.1,1.06,.98),belly*(.1+.42*dusted));
+        base*=1.-belly*.07*smoothstep(.62,.8,n(Q*52.+5.))*(1.-dusted);
         base=mix(base,glazeTint,coat.y*.55*(1.-bake));
         // A raw cut is a thin moist slit.
         base*=1.-.42*(1.-smoothstep(0.,.95,q))*raw01;
@@ -511,18 +547,19 @@ export function buildLoaf() {
         // faces the window catches light and the far side is in its own
         // shade, with a little shadow on the dough beside it.
         if(smearLook.x+fenceShow>0.){
-          vec2 at=(W.xz+vec2(3.4,2.6))/vec2(6.8,5.2);
-          float room=texture2D(fenceMap,at).r,up=step(.3,normal.y);
+          vec2 spot=mix(W.xz,F.xy,smearFlat);
+          vec2 at=(spot+vec2(3.4,2.6))/vec2(6.8,5.2);
+          float room=texture2D(fenceMap,at).r,up=mix(step(.3,normal.y),F.z,smearFlat);
           if(smearLook.x>0.){
             vec2 px=vec2(2.5/680.,2.5/520.);
             float t=texture2D(smear,at).r;
             vec2 rise=vec2(texture2D(smear,at+vec2(px.x,0.)).r-texture2D(smear,at-vec2(px.x,0.)).r,texture2D(smear,at+vec2(0.,px.y)).r-texture2D(smear,at-vec2(0.,px.y)).r);
             float bevel=clamp(dot(rise,vec2(.45,.8))*6.,-1.,1.);
-            float ragged=n(W*6.)*.6+n(W*17.)*.4;
+            float ragged=n(vec3(spot,0.).xzy*6.)*.6+n(vec3(spot,0.).xzy*17.)*.4;
             float laid=t+(ragged-.5)*.2;
             float on=smoothstep(.36,.47,laid)*smoothstep(.44,.56,room)*up;
             float thick=smoothstep(.45,.95,t);
-            vec3 photo=texture2D(smearArt,W.xz*.19*smearTone.x+.5).rgb*vec3(1.05,1.,.93);
+            vec3 photo=texture2D(smearArt,spot*.19*smearTone.x+.5).rgb*vec3(1.05,1.,.93);
             // A clear jam holds the light: brighter and richer than its
             // photo, most of all at its thin edge.
             photo=mix(photo,pow(photo,vec3(.86))*1.1,smearTone.y);
@@ -535,9 +572,36 @@ export function buildLoaf() {
             c*=1.-.3*smoothstep(.1,.36,laid)*(1.-on)*smoothstep(0.,.5,-bevel)*up;
             c=mix(c,paste,on);
           }
+          // (Folded, the paste keeps the light it had lying flat.)
           // The margin to keep clear, as faint dashes.
-          float dash=step(.5,fract(atan(W.z,W.x*.8)*9.));
+          float dash=step(.5,fract(atan(spot.y,spot.x*.8)*9.));
           c*=1.-.1*fenceShow*up*dash*(1.-smoothstep(.03,.06,abs(room-.5)));
+        }
+        // A third of the sheet folding over shades what it comes down on:
+        // deep where the two are about to touch, slight while it is high.
+        if(flapReach>0.){
+          float over=0.;
+          // The window is behind and to the left, so shade falls to the
+          // right and forward of whatever throws it. For a point of the
+          // sheet, the point of the folding third that stands between it
+          // and the window is found, and whether the sheet reaches that far
+          // (the fence map knows the sheet's outline).
+          float den=.4*sin(flaps.z)-cos(flaps.z);
+          if(den>.05&&F.x>=flaps.x-.001&&F.x<=flaps.y+.001){
+            float e=F.x-flaps.x,d=e/den,h=d*sin(flaps.z);
+            // Only the sheet's top face lies under it.
+            over=max(over,sheetAt(vec2(flaps.x-d-flapBend.x*flaps.z+.13,F.y-.8*h))*F.z*(.12+.42*exp(-2.4*h)));
+          }
+          den=-.4*sin(flaps.w)-cos(flaps.w);
+          if(den>.05&&F.x<=flaps.y+.001){
+            // Under it are the back of the left third, which lies folded
+            // over the middle, and what is left of the middle's top.
+            float e=flaps.y-(F.x<flaps.x?2.*flaps.x-F.x-flapBend.x*flaps.z:F.x),d=e/den,h=d*sin(flaps.w);
+            over=max(over,sheetAt(vec2(flaps.y+d+flapBend.y*flaps.w-.13,F.y-.8*h))*step(0.,e)*(F.x<flaps.x?1.-F.z:F.z)*(.12+.42*exp(-2.4*h)));
+          }
+          // The inside of a fold is closed in as its third comes down.
+          over=max(over,F.z*.54*(step(F.x,flaps.x)*smoothstep(1.7,3.,flaps.z)+step(flaps.y,F.x)*smoothstep(1.7,3.,flaps.w)));
+          c*=1.-over*smoothstep(-.2,.3,normal.y)*vec3(.8,.9,1.);
         }
         // Down in a pot its walls keep the light off the dough's sides.
         c*=mix(vec3(1.),mix(mix(vec3(1.),vec3(.44,.34,.27),shade),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
@@ -596,5 +660,5 @@ export function buildLoaf() {
     geo.computeBoundingSphere()
   }
   shape()
-  return { loaf, shape, tint, pos, seasoning, tone, home, lip, unit, geo, material }
+  return { loaf, shape, tint, pos, seasoning, tone, home, lip, laid, unit, geo, material }
 }
