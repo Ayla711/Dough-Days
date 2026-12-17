@@ -12,8 +12,7 @@ const panes = {
   halloween: [[87, 0, 212, 150], [245, 0, 428, 148]],
   thanksgiving: [[85, 0, 214, 142], [245, 0, 426, 143]],
   december: [[43, 68, 215, 144], [245, 70, 430, 144]],
-  kitchen: [[8, 0, 114, 84], [147, 0, 287, 84], [313, 0, 433, 80], [463, 0, 488, 78]],
-  portrait: [[0, 30, 47, 140], [66, 30, 175, 184], [194, 30, 285, 180], [320, 30, 423, 79]],
+  spring: [[52, 97, 215, 139], [252, 0, 430, 135]],
 }
 
 export function windowWeather() {
@@ -24,7 +23,7 @@ export function windowWeather() {
   const ctx = layer.getContext('2d')!
   const preview = document.querySelector<HTMLCanvasElement>('#kView')!
   const view = preview.getContext('2d')!
-  const photo = document.querySelector<HTMLImageElement>('#room')!
+  const photo = document.querySelector<HTMLCanvasElement>('#room')!
   const panel = document.querySelector<HTMLDialogElement>('#kitchenPicker')!
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const drops = Array.from({ length: 210 }, () => ({
@@ -41,14 +40,14 @@ export function windowWeather() {
 
   // A closer view of the window is useful when the HUD covers the panes.
   function sample() {
-    if (!panel.open || !photo.complete || !photo.naturalWidth) return
-    const span = room === 'kitchen' ? 590 : room === 'portrait' ? 675 : 1500
+    if (!panel.open || !photo.width) return
+    const span = 1070
     const height = span * preview.height / preview.width
     view.drawImage(photo, 0, 0, span, height, 0, 0, preview.width, preview.height)
     if (!layer.hidden)
       view.drawImage(layer, 0, 0, span, height, 0, 0, preview.width, preview.height)
   }
-  photo.addEventListener('load', sample)
+
 
   function draw(t: number, force = false) {
     if (layer.hidden || (!force && (!animated || t - last < 32))) return
@@ -92,15 +91,13 @@ export function windowWeather() {
     animated = !reduced.matches && (sky === 'Rainy' || sky === 'Snowy')
     layer.hidden = room === 'oven' || sky === 'Sunny'
     if (room === 'oven' || layer.hidden) return sample()
-    layer.width = room === 'portrait' ? 911 : 1672
-    layer.height = room === 'portrait' ? 1726 : 941
+    layer.width = 1672
+    layer.height = 941
     mist.width = layer.width
     mist.height = layer.height
     glass = new Path2D()
     width = height = 0
-    const windows = [...panes[room]]
-    if (room !== 'portrait' && room !== 'kitchen')
-      windows.push([470, 0, 645, 198], [680, 21, 990, 201])
+    const windows = [...panes[room], [470, 0, 645, 198], [680, 21, 990, 201]]
     for (const [x, y, right, bottom] of windows) {
       glass.rect(x, y, right - x, bottom - y)
       // Each pane ends at a different height behind the bowl or the sill.

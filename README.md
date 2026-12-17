@@ -40,7 +40,9 @@ At Finish, select **Cut it** and drag across the bake. Repeat for parallel slice
 
 ## Kitchen scene
 
-Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. January and February use the winter kitchen, March and May the original spring kitchen, June through August the summer kitchen, and September the autumn kitchen. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).
+Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. January and February use the winter kitchen, March and May the spring kitchen, June through August the summer kitchen, and September the autumn kitchen. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).
+
+The kitchens use the same camera framing across months. Each backdrop is shown at its native proportions with one shared cover crop. A single rolling pin rests at the lower left across seasons.
 
 The weather is independent of the month. Choose Sunny for the original image, Cloudy for diffuse window light, or Rainy or Snowy for precipitation outside. Reduced motion keeps rain and snow still. Choices are stored locally if the browser allows it. The oven still takes over during baking.
 

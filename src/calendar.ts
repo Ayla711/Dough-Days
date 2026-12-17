@@ -30,8 +30,6 @@ export function theme(month: number) {
 
 export function background(month: number, portrait: boolean, baking: boolean) {
   if (baking) return 'oven'
-  const scene = theme(month)
-  if (scene !== 'spring') return scene
-  return portrait ? 'portrait' : 'kitchen'
+  return theme(month)
 }
 export type Background = ReturnType<typeof background>
