@@ -1,5 +1,6 @@
+import { frameKitchen, ovenCorner } from './framing'
 import './style.css'
-import { background, theme } from './calendar.ts'
+import { background } from './calendar.ts'
 import { kitchenPicker } from './kitchen'
 import { windowWeather } from './weather'
 import * as T from 'three'
@@ -976,15 +977,15 @@ function animate(t: number) {
   const filled = fill.frame(dt)
   const changed = moved || filled || dirty
   weather.draw(t)
-  const breathing = breathe(t, stage, changed, theme(picker.month()) === 'spring')
+  const breathing = breathe(t, stage, changed, displayed)
   if (!changed && !breathing) return
   if (!changed) {
     const k = Math.max(innerWidth / 1672, innerHeight / 941)
     renderer.setScissor(
-      innerWidth / 2 - 722 * k,
-      innerHeight / 2 + 211 * k,
-      339 * k,
-      157 * k,
+      innerWidth / 2 - 760 * k,
+      innerHeight / 2 + 152 * k,
+      404 * k,
+      192 * k,
     )
     renderer.setScissorTest(true)
   }
@@ -1490,61 +1491,11 @@ const portraitRoom = matchMedia('(max-width:680px) and (min-height:541px)')
 const picker = kitchenPicker(updateKitchen, pause)
 const weather = windowWeather()
 const fx = effects()
-const room = el('room') as HTMLImageElement
-/** Which painting is behind the dough: the oven, or the kitchen of the
- *  month, as a wide or a tall picture. */
+const room = el('room') as HTMLCanvasElement
 const backdrop = () => background(picker.month(), portraitRoom.matches, stage === 'bake')
-const paintingFile = (url: string) => (url === 'december' ? 'december.png' : url + '.webp')
-// Each painting, loaded once and kept, for saved pictures: #room itself
-// may be between two of them.
-const paintings: Record<string, HTMLImageElement> = {}
-function painted(url: string) {
-  if (!paintings[url]) {
-    paintings[url] = new Image()
-    paintings[url].src = './' + paintingFile(url)
-  }
-  return paintings[url]
-}
-painted(backdrop())
-// Cover the static pin with bare wood before rendering the movable one.
-const bare = el('bare') as HTMLCanvasElement
-const wood = new Image()
-wood.src = './props/kitchen-no-pin.webp'
-let covered = ''
-function coverPin(url: string) {
-  bare.hidden = !kit || (url !== 'portrait' && url !== 'kitchen')
-  if (bare.hidden || covered === url) return
-  const source = url === 'portrait' ? painted(url) : wood
-  if (!source.naturalWidth) {
-    bare.hidden = true
-    source.onload = updateKitchen
-    return
-  }
-  covered = url
-  bare.width = source.naturalWidth
-  bare.height = source.naturalHeight
-  const ctx = bare.getContext('2d')!
-  if (url === 'kitchen') {
-    ctx.drawImage(source, 0, 0)
-    return
-  }
-  // The portrait painting has its own pin. Reflect the adjacent clear
-  // strip of tabletop, fading the join into the surrounding grain.
-  ctx.translate(622, 0)
-  ctx.scale(-1, 1)
-  ctx.drawImage(source, 311, 1160, 311, 566, 311, 1160, 311, 566)
-  ctx.resetTransform()
-  ctx.globalCompositeOperation = 'destination-in'
-  ctx.filter = 'blur(12px)'
-  ctx.beginPath()
-  ctx.moveTo(-30,1160)
-  ctx.lineTo(5,1160)
-  ctx.lineTo(292,1540)
-  ctx.lineTo(292,1690)
-  ctx.lineTo(-30,1690)
-  ctx.closePath()
-  ctx.fill()
-}
+let ready = Promise.resolve()
+let requested = ''
+let displayed = ''
 let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined,
   roll: ReturnType<typeof rolling> | undefined,
   inHand: 'pin' | 'hands' = 'hands'
@@ -1553,8 +1504,11 @@ import('./props').then(async ({ props }) => {
   kit = await props(renderer)
   roll = rolling(dough, clay, camera, kit, () => remember(snapshot()))
   button('Roll').disabled = false
-  updateKitchen()
+  dirty = true
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
+const trim = new Image()
+trim.src = './props/oven-corner.webp'
+const corner = trim.decode().then(() => ovenCorner(trim)).catch(() => undefined)
 const oven = new Image()
 oven.src = './oven.webp'
 let started = 0,
@@ -2370,16 +2324,10 @@ function snap() {
   // Never a see-through picture: as a JPEG it would come out black.
   ctx.fillStyle = '#c99a63'
   ctx.fillRect(0, 0, w, h)
-  // Coming from the oven, #room is still loading the kitchen: draw the
-  // painting kept ready instead.
-  const back = painted(backdrop()),
-    wall = back.complete && back.naturalWidth ? back : room
-  const k = Math.max(w / (wall.naturalWidth || 1), h / (wall.naturalHeight || 1))
-  const rw = k * wall.naturalWidth,
-    rh = k * wall.naturalHeight
+  const k = Math.max(w / room.width, h / room.height)
+  const rw = k * room.width, rh = k * room.height
   const left = (w - rw) * roomPosition()
-  if (wall.naturalWidth) ctx.drawImage(wall, left, (h - rh) / 2, rw, rh)
-  if (!bare.hidden) ctx.drawImage(bare, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  ctx.drawImage(room, left, (h - rh) / 2, rw, rh)
   if (!weather.layer.hidden) ctx.drawImage(weather.layer, left, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
@@ -2401,9 +2349,7 @@ const jpeg = (c: HTMLCanvasElement) =>
 async function keep() {
   // The picture waits for the kitchen painting, or the bake would be kept
   // on an empty, black background.
-  await painted(backdrop())
-    .decode()
-    .catch(() => {})
+  await ready
   if (stage !== 'photo') return
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
@@ -2594,21 +2540,32 @@ window.addEventListener('keydown', (e) => {
   }
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
-// Keep the edge of the seasonal bowl in view on phones, or the tree in December.
+// Use one crop across all months, including the phone view.
 function roomPosition() {
-  if (!portraitRoom.matches || stage === 'bake') return 0.5
-  const scene = theme(picker.month())
-  if (scene === 'december') return 0.6
-  return scene === 'spring' ? 0.5 : 0.25
+  return portraitRoom.matches && stage !== 'bake' ? 0.32 : 0.5
 }
 function updateKitchen() {
   const url = backdrop()
-  const file = paintingFile(url)
-  if (!room.src.endsWith('/' + file)) room.src = './' + file
   room.style.objectPosition = weather.layer.style.objectPosition = roomPosition() * 100 + '% 50%'
-  weather.show(url, picker.sky())
   button('kitchen').disabled = stage === 'bake'
-  coverPin(url)
+  if (requested === url) {
+    if (displayed === url) weather.show(url, picker.sky())
+    return
+  }
+  requested = url
+  const photo = url === 'oven' ? oven : new Image()
+  if (photo !== oven) photo.src = './' + url + (url === 'december' ? '.png' : '.webp')
+  ready = Promise.all([photo.decode(), url === 'oven' ? undefined : corner]).then(([, edge]) => {
+    if (url !== requested) return
+    frameKitchen(room, photo, edge)
+    displayed = url
+    weather.show(url, picker.sky())
+    dirty = true
+  }).catch(() => {
+    if (url !== requested) return
+    requested = ''
+    toast('Kitchen unavailable. Try selecting the month again.')
+  })
   dirty = true
 }
 function compact() {

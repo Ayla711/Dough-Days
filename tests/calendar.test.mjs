@@ -15,14 +15,37 @@ test('manual and automatic months preserve independent weather choices', () => {
 
 test('all months use their seasonal kitchens, with the oven taking precedence', () => {
   const rooms = [
-    'winter', 'winter', 'kitchen', 'easter', 'kitchen', 'summer',
+    'winter', 'winter', 'spring', 'easter', 'spring', 'summer',
     'summer', 'summer', 'autumn', 'halloween', 'thanksgiving', 'december',
   ]
   for (let month = 1; month <= 12; month++) {
     for (const portrait of [true, false]) {
       assert.equal(background(month, portrait, true), 'oven')
       const room = rooms[month - 1]
-      assert.equal(background(month, portrait, false), portrait && room === 'kitchen' ? 'portrait' : room)
+      assert.equal(background(month, portrait, false), room)
     }
   }
+})
+
+test('the whole photograph is drawn once at native scale for every kitchen', async () => {
+  const { frameKitchen } = await import('../src/framing.ts')
+  for (let month = 1; month <= 12; month++) {
+    const photo = { name: background(month, false, false), naturalWidth: 1672, naturalHeight: 941 }
+    const draws = []
+    const canvas = { getContext: () => ({ drawImage: (...args) => draws.push(args) }) }
+    frameKitchen(canvas, photo)
+    assert.deepEqual([canvas.width, canvas.height], [1672, 941])
+    assert.deepEqual(draws, [[photo, 0, 0]])
+  }
+})
+
+test('the rear corner is a separate native-scale layer behind the butter dish', async () => {
+  const { frameKitchen } = await import('../src/framing.ts')
+  const photo = { naturalWidth: 1672, naturalHeight: 941 }
+  const corner = { width: 204, height: 70 }
+  const draws = []
+  const canvas = { getContext: () => ({ drawImage: (...args) => draws.push(args) }) }
+  frameKitchen(canvas, photo, corner)
+  assert.deepEqual(draws, [[photo, 0, 0], [corner, 1468, 204]])
+  assert.equal(draws[1][1] + corner.width, photo.naturalWidth)
 })

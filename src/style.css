@@ -9,15 +9,13 @@ body {
 #studio,
 #ui,
 #scene,
-#room,
-#bare {
+#room {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-#room,
-#bare {
+#room {
   object-fit: cover;
 }
 #scene {
@@ -636,9 +634,18 @@ h1 {
     transparent
   );
   mix-blend-mode: screen;
-  animation: glimmer 1.74s infinite alternate;
+  /* The hearth follows the same cover crop as the kitchen photo. */
+  background-size: max(100vw, 177.683vh) max(100vh, 56.28vw);
+  background-position: center;
+  animation: hearth 2.8s ease-in-out infinite alternate;
+}
+@keyframes hearth {
+  0%, 60% { opacity: 0.44; }
+  26%, 84% { opacity: 0.83; }
+  43%, 100% { opacity: 0.65; }
 }
 body[data-stage='bake'] #glow {
+  animation: glimmer 1.74s infinite alternate;
   background:
     radial-gradient(ellipse 70% 52% at 10% 14%, #ff872d9c, transparent),
     linear-gradient(

@@ -1,6 +1,11 @@
 import type { Step } from './flow'
 import * as T from 'three'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
+// Measurements in the 1672 × 941 photographs. The Christmas bowl is
+// wider and its near lip sits higher than the green spring bowl.
+const spring = { x: 265, y: 303, width: 163, height: 129, rim: [264, 222, 190, 79] }
+const december = { x: 276, y: 286, width: 182, height: 125, rim: [275, 215, 197, 68] }
+
 // A second, gently proofing dough cap. The bowl lip masks its front edge.
 export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
   const geo = new T.SphereGeometry(1, 96, 56)
@@ -19,13 +24,15 @@ export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
   }
   geo.computeVertexNormals()
   const material = new T.ShaderMaterial({
-    uniforms: { rise: { value: 1 } },
+    uniforms: { cap: { value: new T.Vector4() }, lip: { value: new T.Vector4() } },
     vertexShader: `varying vec3 n,q;
    void main(){n=normal;q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 n,q;uniform float rise;
+    fragmentShader: `varying vec3 n,q;uniform vec4 cap,lip;
    void main(){
-     float rim=174.+76.*sqrt(max(0.,1.-pow(abs((q.x*161.+4.)/182.),2.)));
-     float gap=rim-(247.-q.y*rise*124.);
+     vec2 pixel=cap.xy+vec2(q.x,-q.y)*cap.zw;
+     float dx=(pixel.x-lip.x)/lip.z;
+     float rim=lip.y+lip.w*sqrt(max(0.,1.-dx*dx));
+     float gap=rim-pixel.y;
      if(gap<0.) discard;
      float key=dot(normalize(n),normalize(vec3(-.8,.9,.2)));
      float light=.8+.245*key+.07*q.y;
@@ -43,26 +50,34 @@ export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
   scene.add(ball)
   let last = -1000
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  return function breathe(t: number, stage: Step, force: boolean, originalKitchen: boolean) {
-    const w = innerWidth,
-      h = innerHeight,
-      k = Math.max(w / 1672, h / 941)
+  return function breathe(
+    t: number,
+    stage: Step,
+    force: boolean,
+    room: string,
+    w = innerWidth,
+    h = innerHeight,
+  ) {
+    const k = Math.max(w / 1672, h / 941)
+    const bowl = room === 'spring' ? spring : room === 'december' ? december : null
     const visible =
-      originalKitchen && stage !== 'bake' && (w > 680 || h <= 540) && w / h > 1.12 && w / h < 2.4
+      bowl && stage !== 'bake' && (w > 680 || h <= 540) && w / h > 1.12 && w / h < 2.4
     if (!visible) {
       ball.visible = false
       return false
     }
-    if (!force && (t - last < 100 || reduce.matches)) return false
+    if (!force && (t - last < 1000 / 24 || reduce.matches)) return false
     last = t
     const s = (k * (camera.right - camera.left)) / w
-    const lift = reduce.matches ? 1 : 1.035 + 0.027 * Math.sin(t * 0.00125)
-    material.uniforms.rise.value = lift
+    const lift = reduce.matches ? 1 : 1.043 + 0.035 * Math.sin(t * 0.00125)
+    const { x, y, width, height, rim } = bowl
+    material.uniforms.cap.value.set(x, y, width, height * lift)
+    material.uniforms.lip.value.fromArray(rim)
     ball.visible = true
     ball.position
-      .set(((282 - 836) * k * 2) / w, ((470.5 - 247) * k * 2) / h, -0.57)
+      .set(((x - 836) * k * 2) / w, ((470.5 - y) * k * 2) / h, -0.57)
       .unproject(camera)
-    ball.scale.set(161 * s, 124 * s * lift, 130 * s)
+    ball.scale.set(width * s, height * s * lift, 130 * s)
     return true
   }
 }
