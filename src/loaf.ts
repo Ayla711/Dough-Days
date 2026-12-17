@@ -3,7 +3,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
 import type { Colours } from './flavour.ts'
 import { powders, maxCuts, cutPoints } from './topping.ts'
-import { bins } from './slice.ts'
+import { well } from './plate.ts'
 const noise = new ImprovedNoise()
 export const floor = 0.015
 // Shared by both shaders: noise, and where the scored cuts are.
@@ -145,30 +145,14 @@ export function buildLoaf() {
       // A cut bake (slice.ts). Every piece is one drawing of the same
       // dough, kept between two upright planes that share the normal in
       // slab.xyz; main.ts sets these just before each piece is drawn.
-      // `keep` is 1 while the bake is cut. `nigh` is the plane whose cut
-      // face looks toward the camera and `away` the other: each is
-      // (k, d, spare), and the piece keeps k * (n . P - d) + spare > 0, so
-      // (0, 0, 1000) is no plane at all. `eye` is which way the camera
-      // looks, in the dough's space; `face` and `foot` are the normals of
-      // the cut face and of the underside, in the room.
+      // The shell keeps the slab between the lower and upper cut.
+      // The two cut surfaces are separate displaced meshes.
       slab: { value: new T.Vector4(1, 0, 0, 0) },
       keep: { value: 0 },
-      nigh: { value: new T.Vector3(0, 0, 1000) },
-      away: { value: new T.Vector3(0, 0, 1000) },
+      bounds: { value: new T.Vector2(-1000, 1000) },
       eye: { value: new T.Vector3(0, -1, 0) },
-      face: { value: new T.Vector3(0, 0, 1) },
       foot: { value: new T.Vector3(0, -1, 0) },
-      // How much nearer in depth one step toward the camera is.
-      nearer: { value: 0 },
-      // The top of the cut face: its height at `bins` points along the
-      // cut, from rimAt.x in steps of rimAt.y. The crust follows it.
-      rim: { value: new Array<number>(bins).fill(0) },
-      rimAt: { value: new T.Vector2(0, 1) },
-      // What has been spread on that face (daub.ts), if anything, and
-      // the face's width and height in the room, which the sheet covers.
-      spread: { value: null as T.Texture | null },
-      spreadOn: { value: 0 },
-      sheet: { value: new T.Vector2(1, 1) },
+      localEye: { value: new T.Vector3() },
       // A photo of real crumb for the cut face; main.ts loads it.
       soft: { value: null as T.Texture | null },
       softened: { value: 0 },
@@ -222,6 +206,9 @@ export function buildLoaf() {
       cutBig: { value: new Array<number>(maxCuts).fill(1) },
     },
     vertexShader: `
+    uniform vec2 bounds;
+    uniform vec4 slab;
+    uniform float keep;
     attribute vec2 seasoning;
     attribute vec3 tone;
     attribute vec3 home;
@@ -230,7 +217,7 @@ export function buildLoaf() {
     varying vec2 coat;
     varying vec3 powder;
     attribute vec3 laid;
-    varying vec3 N,P,O,M,W,F;
+    varying vec3 N,P,O,M,W,F,surface;
     ${field}
     void main(){
       N=normalize(mat3(modelMatrix)*normal);
@@ -247,9 +234,18 @@ export function buildLoaf() {
       float side,along,taper,big;
       float q=score(position,normalize(normal),side,along,taper,big);
       vec3 lifted=position+normalize(normal)*spring(q,side*min(q,3.),taper)*big;
+      // Clip the scored crust where it actually renders. Its material
+      // coordinates P predate the oven spring and can cross the next slice.
+      // Keep the knife edge registered with the CPU intersection contour.
+      if(keep>.5){
+        float d=dot(position,slab.xyz);
+        lifted=mix(position,lifted,smoothstep(.12,.25,min(d-bounds.x,bounds.y-d)));
+      }
+      surface=lifted;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(lifted,1.);
     }`,
     fragmentShader: `
+      uniform mat4 modelMatrix;
       uniform float fire,specks;
       ${field}
       uniform vec3 raw,crust,dark,inside,speck;
@@ -263,17 +259,12 @@ export function buildLoaf() {
       uniform vec3 glow;
       uniform vec2 wear;
       uniform vec4 slab;
-      uniform float keep,softened,nearer,spreadOn;
-      uniform vec3 eye,face,foot,crumb,nigh,away;
-      uniform float rim[${bins}];
-      uniform vec2 rimAt,sheet;
-      uniform sampler2D soft,spread;
-      // How high the spread stands at a point of the face's sheet.
-      float stands(vec2 q){
-        float a=texture2D(spread,q).a;
-        return smoothstep(.1,.95,a);
-      }
-      varying vec3 N,P,O,M,W,F;
+      uniform float keep;
+      uniform mat4 projectionMatrix;
+      uniform vec3 localEye;
+      uniform vec3 eye,foot;
+      uniform vec2 bounds;
+      varying vec3 N,P,O,M,W,F,surface;
       uniform float smearFlat,flapReach;
       uniform vec2 flapBend;
       uniform vec4 flaps;
@@ -299,114 +290,52 @@ export function buildLoaf() {
         float r=texture2D(fenceMap,at).r*2.+texture2D(fenceMap,at+o).r+texture2D(fenceMap,at-o).r+texture2D(fenceMap,at+o*vec2(1.,-1.)).r+texture2D(fenceMap,at+o*vec2(-1.,1.)).r;
         return smoothstep(.03,.42,r/6.);
       }
+      float bench(vec3 p, float low){
+        float u=dot(p.xz,vec2(-slab.z,slab.x));
+        float d=dot(p,slab.xyz);
+        float edge=min(d-bounds.x,bounds.y-d);
+        return low+.008+.009*sin(6.*u)+.004*sin(19.*u+1.)+.024*(1.-smoothstep(0.,.065,edge));
+      }
       void main(){
         gl_FragDepth=gl_FragCoord.z;
         float low=max(under,0.);
         if(keep==0.){if(P.y<under)discard;}
         else{
           // A piece of a cut bake: what lies beyond its two planes is gone.
-          float along=dot(slab.xyz,P),turned=dot(slab.xyz,eye);
-          float g1=nigh.x*(along-nigh.y)+nigh.z,g2=away.x*(along-away.y)+away.z;
-          if(gl_FrontFacing){
-            if(P.y<low){
-              // Seen from below (a slice leaning back shows its foot):
-              // the underside is flat where the bake stood, a little
-              // further along the line of sight.
-              if(eye.y<1e-4)discard;
-              float far=(low-P.y)/eye.y;
-              vec3 Y=P+eye*far;
-              float by=dot(slab.xyz,Y);
-              if(nigh.x*(by-nigh.y)+nigh.z<0.||away.x*(by-away.y)+away.z<0.)discard;
-              gl_FragDepth=gl_FragCoord.z+far*nearer;
-              vec3 c=mix(crust,dark,.3)*(.8+.16*n(Y*9.)+.1*n(Y*37.));
-              // Bench flour clings to the underside.
-              c=mix(c,vec3(.93,.88,.78),.3*smoothstep(.35,.8,n(Y*5.+3.)));
-              c*=.8+.14*dot(foot,normalize(vec3(-1.,.42,.38)));
-              gl_FragColor=vec4(c*glow,1.);
-              return;
-            }
-            if(g1<0.||g2<0.)discard;
-          }else{
-            // The inside of the crust, seen through a cut: step back along
-            // the line of sight to where it came in through the cut face
-            // that looks at the camera, and show the crumb there. It came
-            // in there only if that is nearer the eye than where it would
-            // leave the piece again, by the other plane or the underside.
-            float out1=nigh.x*turned;
-            if(out1<1e-4)discard;
-            float tau=g1/out1;
-            float least=0.;
-            float in2=-away.x*turned;
-            if(in2>1e-4)least=max(least,-g2/in2);
-            else if(g2<0.)discard;
-            float g3=P.y-low;
-            if(eye.y>1e-4){if(g3/eye.y<tau)discard;}
-            else if(eye.y<-1e-4)least=max(least,g3/eye.y);
-            else if(g3<0.)discard;
-            if(tau<least)discard;
-            vec3 X=P-eye*tau;
-            // The face is nearer than the crust it was found through.
-            gl_FragDepth=gl_FragCoord.z-tau*nearer;
-            vec2 at=vec2(dot(X,vec3(-slab.z,0.,slab.x)),X.y);
-            if(at.y<low-.002)discard;
-            // Only inside the face's outline: beyond it the line of sight
-            // met the plane in thin air, before reaching the crust.
-            float fi=(at.x-rimAt.x)/rimAt.y;
-            if(fi<0.||fi>${bins - 1}.)discard;
-            int i0=int(min(floor(fi),${bins - 2}.));
-            if(at.y>mix(rim[i0],rim[i0+1],fi-float(i0))+.004)discard;
-            // How far in from the crust: the top outline, and the base.
-            float dc=(at.y-low)*1.7;
-            for(int i=0;i<${bins - 1};i++){
-              vec2 a=vec2(rimAt.x+rimAt.y*float(i),rim[i]),b=vec2(rimAt.x+rimAt.y*float(i+1),rim[i+1]);
-              vec2 pa=at-a,ba=b-a;
-              dc=min(dc,length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)));
-            }
-            vec3 pores=mix(vec3(1.),texture2D(soft,at*.46).rgb/vec3(.855,.8185,.7263),softened);
-            // Greener crumbs stay calm, as the crust does.
-            pores=mix(pores,vec3(dot(pores,vec3(.333))),.5*clamp((crumb.g-crumb.r*.9)*4.,0.,1.));
-            vec3 c=crumb*vec3(1.03,1.,.94)*pores;
-            c=mix(c,speck,.8*specks*smoothstep(.79,.86,n(X*vec3(64.,71.,66.)+17.)));
-            // The crumb is a little closer and deeper toward the crust,
-            // and the crust itself is a thin baked rind.
-            c*=mix(vec3(.86,.81,.74),vec3(1.),smoothstep(0.,.34,dc));
-            vec3 rind=mix(crust,dark,.6)*(.7+.3*dot(pores,vec3(.333)));
-            c=mix(rind,c,smoothstep(.022,.06,dc+.012*(n(X*31.)-.5)));
-            vec3 sun=normalize(vec3(-.88,.93,-.48));
-            float lit=.86+.07*dot(face,normalize(vec3(-1.,.42,.38)))+.1*smoothstep(-.18,.78,dot(face,sun));
-            c*=vec3(lit,lit*.99,lit*.96);
-            // A little shade where the face meets what it stands on.
-            c*=mix(vec3(.74,.67,.6),vec3(1.),smoothstep(0.,.3,at.y-low));
-            // And the light falls off a little down the face.
-            c*=.94+.07*smoothstep(0.,1.2,at.y-low);
-            if(spreadOn>.5){
-              // What was spread here: a photo of the real thing, painted
-              // into the face's sheet. It stands a little proud of the
-              // crumb, so its edge is lit like a soft relief and catches
-              // the window, and it lies thin at its rim.
-              vec2 q=vec2(at.x-rimAt.x,at.y-low)/sheet;
-              vec4 jam=texture2D(spread,q);
-              float on=smoothstep(.16,.5,jam.a),body=smoothstep(.3,1.,jam.a);
-              vec3 tone=jam.rgb;
-              float shiny=mix(1.,.2,smoothstep(.3,.8,dot(tone,vec3(.333))));
-              vec2 d=3./vec2(1024.,512.);
-              vec2 slope=vec2(stands(q+vec2(d.x,0.))-stands(q-vec2(d.x,0.)),stands(q+vec2(0.,d.y))-stands(q-vec2(0.,d.y)))/(2.*d*sheet)*.075;
-              vec3 lie=normalize(vec3(-slope,1.));
-              vec3 lamp=normalize(vec3(-.5,.62,.6));
-              float soften=dot(lie,lamp)/lamp.z;
-              float shine=pow(max(0.,dot(lie,normalize(lamp+vec3(0.,0.,1.)))),30.);
-              // Its rounded edge turns a little to or from the window; no
-              // bright ring round it.
-              vec3 paste=tone*(.8+.2*clamp(soften,.3,1.25));
-              paste+=shiny*.3*shine*body*vec3(1.,.96,.9);
-              // A soft shade on the crumb just outside the spread's edge.
-              c*=1.-.16*smoothstep(.02,.16,jam.a)*(1.-on);
-              c=mix(c,paste*lit,on);
-            }
-            c*=glow;
-            gl_FragColor=vec4(c,1.);
+          float along=dot(slab.xyz,surface);
+          // Cover the subpixel seam between the shell and the grid.
+          vec2 ends=bounds+vec2(-.005,.005);
+          if(surface.y<bench(surface,low)){
+            // Seen from below (a slice leaning back shows its foot):
+            // Follow the ray to the gently curved bench crust.
+            vec3 ray=isOrthographic ? eye : normalize(surface-localEye);
+            if(ray.y<1e-4)discard;
+            vec3 Y=surface;
+            for(int i=0;i<5;i++) Y+=ray*((bench(Y,low)-Y.y)/ray.y);
+            float by=dot(slab.xyz,Y);
+            if(by<ends.x||by>ends.y)discard;
+            vec4 hit=projectionMatrix*viewMatrix*modelMatrix*vec4(Y,1.);
+            gl_FragDepth=.5+.5*hit.z/hit.w;
+            // The toasted foot becomes the front wall when laid flat.
+            vec3 grain=texture2D(skin,Y.xz*.62).rgb/vec3(.682,.43,.212);
+            float fleck=n(Y*104.);
+            float bakeMark=.75+.23*n(Y*8.)+.14*fleck;
+            vec3 c=mix(crust,dark,.56)*bakeMark*mix(vec3(1.),grain,skinned*.73);
+            c=mix(c,vec3(.93,.84,.69),.17*smoothstep(.57,.84,n(Y*5.+3.)*.7+fleck*.3));
+            float h=(modelMatrix*vec4(Y,1.)).y-${well};
+            vec3 lamp=normalize(vec3(-.88,.93,-.48));
+            float relief=dot(grain,vec3(.003))+.001*fleck;
+            vec3 realNormal=normalize(cross(dFdx((modelMatrix*vec4(Y,1.)).xyz),dFdy((modelMatrix*vec4(Y,1.)).xyz)));
+            vec3 bump=normalize(mix(foot,realNormal,.76)-vec3(dFdx(relief),dFdy(relief)*.86,-dFdy(relief)*.5)/
+              max(.001,length(dFdx(Y))));
+            float rim=min(by-bounds.x,bounds.y-by);
+            float light=.8+.32*dot(bump,lamp);
+            light*=.86+.14*smoothstep(.0,.084,rim);
+            c*=light*(1.-.57*exp(-max(h,0.)*10.));
+            gl_FragColor=vec4(c*glow,1.);
             return;
           }
+          if(along<ends.x||along>ends.y)discard;
         }
         // A sheet pulled too thin: sheer first, then a ragged hole.
         float thick=P.y-${floor};
@@ -476,13 +405,18 @@ export function buildLoaf() {
         float seated=step(-1.,under),capped=clamp(overhang*3.6,0.,1.);
         lit+=seated*.09*(1.-smoothstep(-.18,.78,key));
         float ao=smoothstep(-.045,mix(band,mix(.34,.58,capped),seated),P.y-max(under,0.));
+        if(keep>.5){
+          ao=1.-exp(-max(0.,W.y-${well})*8.);
+          lit-=.09*(1.-smoothstep(-.18,.78,key));
+          lit*=.78+.22*ao;
+        }
         // The crown, nearest the heat, toasts deepest; the colour pales
         // gently down the sides.
         // How far up the bake a point is, 0 at the foot to 1 on top, judged
         // from which way it faces: on a loaf wider than tall the surface
         // turns upward quickly, so the facing is unwound into a height
         // that climbs evenly, and the colour changes all the way up.
-        float up=clamp(normalize(N).y,0.,1.);
+        float up=clamp(normalize(keep>.5?O:N).y,0.,1.);
         float crown=up/sqrt(2.4*(1.-up*up)+up*up);
         float toast=bake*(.69+.29*(pattern-.5)+.33*crown+.07*grain);
         // Glazes brown the crust further; the crumb showing in an opened cut

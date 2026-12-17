@@ -38,6 +38,8 @@ export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
   })
   const ball = new T.Mesh(geo, material)
   ball.quaternion.copy(camera.quaternion)
+  ball.layers.set(3)
+  camera.layers.enable(3)
   scene.add(ball)
   let last = -1000
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')

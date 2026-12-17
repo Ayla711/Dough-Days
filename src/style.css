@@ -1955,3 +1955,42 @@ body[data-stage='bake'] #progress {
     padding-right: 3px;
   }
 }
+
+#slicePicker span {
+  font-size: 14px;
+  margin: 0 6px 0 10px;
+}
+#bakes #slicePicker button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+@media (max-width: 830px), (max-height: 540px) {
+  #bakes #slicePicker button { width: 32px; height: 32px; }
+  #bakes #slicePicker { padding: 3px; }
+}
+body[data-topping='true'] #kinds { top: 60px; }
+@media (max-width: 830px) {
+  body[data-topping='true'] #kinds { top: 104px; }
+}
+@media (max-height: 540px) {
+  body[data-topping='true'] #kinds { top: 44px; }
+}
+@media (max-width: 830px) and (max-height: 540px) {
+  body[data-topping='true'] #kinds { top: 86px; }
+}
+/* The last step has no further progress to show. Leave the front of the
+   board clear when the photo actions wrap above a shallow tablet footer. */
+@media (max-width: 830px) and (min-height: 541px) and (max-height: 760px) {
+  body[data-topping='true'] #steps { display: none; }
+  body[data-topping='true'] .actions { gap: 6px; }
+  body[data-topping='true'] .actions button {
+    height: 40px;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
+@media (min-width: 681px) and (max-width: 830px) and (min-height: 541px) {
+  body[data-topping='true'] #controls { top: 184px; }
+}

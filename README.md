@@ -31,6 +31,12 @@ Enable the camera and allow video when prompted. Move your hands into the light 
 
 The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier steps are clickable. Returning to one restores that step and discards subsequent changes. Save photo downloads a PNG of the scene with no controls or camera preview. Shapes live only in the current tab.
 
+In a full bake, each solid filling keeps its own position and size from folding through shaping and both rises. The simulation estimates motion from dough expansion, gravity, drag and contact between pieces. Density and viscosity are tuned for play. Spreads follow the folded sheet. A cut reveals only the fillings it crosses, with the same pattern on the two matching faces.
+
+## Slice and spread
+
+At Finish, select **Cut it** and drag across the bake. Repeat for parallel slices, then select **Lay it out**. The fifth cut does this automatically. Tap any piece in the back row or choose its number to bring it forward, cut side up. Drag a spread or fruit across the flat slice. Each slice keeps its own toppings when you switch. **Whole again** clears the cuts and toppings.
+
 ## Kitchen scene
 
 Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. January and February use the winter kitchen, March and May the original spring kitchen, June through August the summer kitchen, and September the autumn kitchen. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).

@@ -242,6 +242,7 @@ export function folding(
     frame,
     place,
     holds,
+    get strip() { return m },
     /** The middle of the dough on the table, for the puff of flour. */
     get middle() {
       return (m.xa + m.xb) / 2
