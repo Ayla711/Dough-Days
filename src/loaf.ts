@@ -120,6 +120,11 @@ export function buildLoaf() {
       // window keeps the light off the dough below it, and it is dim down
       // between dough and wall.
       nook: { value: new T.Vector4() },
+      // A rolling pin lying on the dough: its shadow seen from above, the
+      // table point under its middle, how high its underside is, how dark.
+      pinShade: { value: null },
+      pinAt: { value: new T.Vector4() },
+      pinAxis: { value: new T.Vector2(1, 0) },
       // Set once the dough has been turned out of its basket: half the
       // loaf's width and depth, its height, and how much flour (0 to 1)
       // the basket's coiled cane left on it, in rings from its crown.
@@ -255,6 +260,9 @@ export function buildLoaf() {
       uniform float bloomed;
       uniform float under,overhang,sunk,shade,band;
       uniform vec4 nook;
+      uniform sampler2D pinShade;
+      uniform vec4 pinAt;
+      uniform vec2 pinAxis;
       uniform vec4 coil;
       uniform vec3 glow;
       uniform vec2 wear;
@@ -574,6 +582,19 @@ export function buildLoaf() {
           float lost=smoothstep(.62,1.12,pow(pow(through.x,nook.w)+pow(through.y,nook.w),1./nook.w));
           float close=smoothstep(.6,1.,pow(pow(here.x,nook.w)+pow(here.y,nook.w),1./nook.w))*smoothstep(0.,.35,below);
           c*=mix(vec3(1.),vec3(.6,.49,.4),.7*lost)*mix(vec3(1.),vec3(.7,.58,.47),.75*close);
+        }
+        // A rolling pin on the dough keeps the window's light off it: the
+        // shadow worked out for the pin on the table, slid along the light
+        // for dough lower than the pin's underside.
+        if(pinAt.w>0.){
+          float below=max(0.,pinAt.z-W.y);
+          vec2 offset=W.xz-pinAt.xy-vec2(.4,.8)*below;
+          vec2 q=vec2(dot(offset,pinAxis),dot(offset,vec2(-pinAxis.y,pinAxis.x)))/vec2(9.6,4.8);
+          vec2 from=vec2(.5+q.x,.5-q.y),edge=smoothstep(0.,.06,from)*smoothstep(0.,.06,1.-from);
+          // Dough is pale: only the deep of the shadow, close to the pin,
+          // shows on it, or the whole sheet in front would turn grey.
+          float lost=pow(texture2D(pinShade,from,log2(1.+9.*below)).r,1.8)*edge.x*edge.y*pinAt.w/(1.+5.*below);
+          c*=pow(vec3(.5,.41,.33),vec3(lost));
         }
         c*=glow;
         c+=fire*vec3(.13,.022,-.064);

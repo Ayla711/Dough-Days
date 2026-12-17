@@ -213,7 +213,19 @@ test('each step gives each shape one meaning', () => {
       assert.equal(act(step, grip, true), undefined)
 })
 
+test('with the rolling pin out a fist grips it, and a pinch still pulls', () => {
+  for (const touching of [false, true]) {
+    assert.equal(act('stretch', 'fist', touching, { pin: true }), 'pin')
+    assert.equal(act('stretch', 'pinch', touching, { pin: true }), 'pull')
+    // An open or a flat hand leaves the pin where it lies.
+    for (const grip of ['open', 'flat', 'rest', 'point', 'two', 'blade'])
+      assert.equal(act('stretch', grip, touching, { pin: true }), undefined)
+  }
+  // The pin is only out at Stretch.
+  assert.equal(act('shape', 'fist', true, { pin: true }), 'tighten')
+})
+
 test('every move has a name to show', () => {
-  for (const name of ['press', 'pull', 'sprinkle', 'spread', 'fold', 'roll', 'tighten', 'dust', 'slash'])
+  for (const name of ['press', 'pin', 'pull', 'sprinkle', 'spread', 'fold', 'roll', 'tighten', 'dust', 'slash'])
     assert.ok(actNames[name].length > 2)
 })
