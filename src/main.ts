@@ -2440,8 +2440,10 @@ const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 function roomPosition() {
   if (!portraitRoom.matches || stage === 'bake') return 0.5
   const scene = theme(picker.month())
-  if (scene === 'december') return 0.6
-  return scene === 'spring' ? 0.5 : 0.25
+  // The seasonal photos were enlarged to put their table where March's is,
+  // so an upright phone looks a little further left to keep the same things in view.
+  if (scene === 'december') return 0.57
+  return scene === 'spring' ? 0.5 : 0.18
 }
 function updateKitchen() {
   const url = backdrop()

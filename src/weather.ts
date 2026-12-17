@@ -5,13 +5,15 @@ import type { Background, Sky } from './calendar.ts'
 const panes = {
   // The seasonal photos share the two right panes. The left panes
   // stop short of the fruit, leaves and decorations in each photo.
-  winter: [[51, 0, 215, 145], [249, 0, 432, 132]],
-  easter: [[52, 86, 215, 145], [252, 0, 430, 142]],
-  summer: [[51, 108, 213, 152], [245, 0, 428, 114]],
-  autumn: [[45, 0, 160, 146], [302, 0, 430, 130]],
-  halloween: [[87, 0, 212, 150], [245, 0, 428, 148]],
-  thanksgiving: [[85, 0, 214, 142], [245, 0, 426, 143]],
-  december: [[43, 68, 215, 144], [245, 70, 430, 144]],
+  // They are measured on the photos as shipped: enlarged 1.122 times and
+  // moved so the table's back edge is where the March kitchen has it.
+  winter: [[0, 0, 91, 48], [129, 0, 335, 34]],
+  easter: [[0, 0, 91, 48], [133, 0, 332, 45]],
+  summer: [[0, 7, 89, 56], [125, 0, 330, 14]],
+  autumn: [[0, 0, 30, 50], [189, 0, 332, 32]],
+  halloween: [[0, 0, 88, 54], [125, 0, 330, 52]],
+  thanksgiving: [[0, 0, 90, 45], [125, 0, 328, 46]],
+  december: [[0, 0, 91, 47], [125, 0, 332, 47]],
   kitchen: [[8, 0, 114, 84], [147, 0, 287, 84], [313, 0, 433, 80], [463, 0, 488, 78]],
   portrait: [[0, 30, 47, 140], [66, 30, 175, 184], [194, 30, 285, 180], [320, 30, 423, 79]],
 }
@@ -100,7 +102,7 @@ export function windowWeather() {
     width = height = 0
     const windows = [...panes[room]]
     if (room !== 'portrait' && room !== 'kitchen')
-      windows.push([470, 0, 645, 198], [680, 21, 990, 201])
+      windows.push([377, 0, 574, 108], [613, 0, 961, 111])
     for (const [x, y, right, bottom] of windows) {
       glass.rect(x, y, right - x, bottom - y)
       // Each pane ends at a different height behind the bowl or the sill.
