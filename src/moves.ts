@@ -101,6 +101,7 @@ export class Swipe {
 /** What a hand can do to the dough in the steps after Knead. */
 export type Act =
   | 'press'
+  | 'pin'
   | 'pull'
   | 'sprinkle'
   | 'spread'
@@ -112,6 +113,7 @@ export type Act =
 /** The name shown for each while the camera sees it. */
 export const actNames: Record<Act, string> = {
   press: 'Press',
+  pin: 'Roll the pin',
   pull: 'Pull edge',
   sprinkle: 'Sprinkle',
   spread: 'Spread',
@@ -125,15 +127,18 @@ export const actNames: Record<Act, string> = {
  *  only ever hovers. `touching` says the hand has come down on the dough
  *  (gesture2.ts); a flat hand, a fist or a loosely curled hand that has
  *  works it. `due` is the move Fold & roll is waiting for; `laid` says the
- *  cut bake's pieces are laid out on the board. */
+ *  cut bake's pieces are laid out on the board, `pin` that the rolling pin
+ *  is out at Stretch: a fist grips it, wherever the hand is. */
 export function act(
   step: Step,
   grip: Grip,
   touching: boolean,
-  now: { due?: 'left' | 'right' | 'press' | 'roll'; laid?: boolean } = {},
+  now: { due?: 'left' | 'right' | 'press' | 'roll'; laid?: boolean; pin?: boolean } = {},
 ): Act | undefined {
   const pushing = touching && (grip === 'flat' || grip === 'fist' || grip === 'rest'),
     finger = grip === 'two' || grip === 'point'
+  if (step === 'stretch' && now.pin)
+    return grip === 'fist' ? 'pin' : grip === 'pinch' ? 'pull' : undefined
   if (step === 'stretch') return grip === 'pinch' ? 'pull' : pushing ? 'press' : undefined
   if (step === 'fill') return grip === 'pinch' ? 'sprinkle' : finger ? 'spread' : undefined
   if (step === 'fold') {

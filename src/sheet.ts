@@ -91,8 +91,7 @@ export function press(
     // The palm is flat across its middle and rounds off toward its edge.
     // Its rim only rounds over once it is low: a ball has none.
     const edge = lip ? 1 - (1 - lip[i / 3]) * smooth(slab * 4, slab * 1.5, level) : 1
-    const over =
-      xyz[i + 1] - floor - (level - floor) * edge * (1 + marks(level) * uneven(xyz[i], xyz[i + 2]))
+    const over = xyz[i + 1] - floor - (level - floor) * edge * (1 + marks(level) * uneven(xyz[i], xyz[i + 2]))
     if (over > 0) xyz[i + 1] -= over * (1 - smooth(0.45, 1.3, q))
     // It spreads out from its own middle, wherever the palm came down.
     const push = spread * sunk * Math.exp(-1.2 * q)
@@ -109,8 +108,7 @@ function squeeze(xyz: Float32Array, px: number, pz: number, by: number, radius =
     k = 1.2
   let thick = 0
   for (let i = 0; i < xyz.length; i += 3)
-    if ((xyz[i] - px) ** 2 + (xyz[i + 2] - pz) ** 2 < r2 * 0.1)
-      thick = Math.max(thick, xyz[i + 1] - floor)
+    if ((xyz[i] - px) ** 2 + (xyz[i + 2] - pz) ** 2 < r2 * 0.1) thick = Math.max(thick, xyz[i + 1] - floor)
   // It gives less and less as it nears the thinnest a palm can press it.
   const give = Math.min(by, 0.05) * 1.6 * smooth(pressed, pressed + 0.06, thick)
   if (give <= 1e-4) return 0
@@ -268,8 +266,7 @@ export function survey(xyz: Float32Array, index: ArrayLike<number>, turn = 0): S
       for (let dx = -4; dx <= 4; dx++) {
         const qx = x + dx,
           qz = z + dz
-        if (qx < 0 || qz < 0 || qx >= across || qz >= deep || high[qz * across + qx] === 0)
-          return true
+        if (qx < 0 || qz < 0 || qx >= across || qz >= deep || high[qz * across + qx] === 0) return true
       }
     return false
   }
@@ -309,4 +306,225 @@ export function nearEdge(s: Survey, x: number, z: number, reach = 0.5) {
     if (heightAt(s, qx, qz) === 0) return true
   }
   return false
+}
+
+/** The rolling pin: half the length of its barrel, its radius, and the
+ *  thinnest it rolls dough. */
+export const pin = { half: 1.75, radius: 0.386, thin: 0.13 }
+/** How far past the outline rolled dough can spread. */
+const spill = 0.15
+/** How much of the dough a pass squeezes out goes to making it wider. */
+const yieldTo = 0.22
+/** A pass only counts as a new one after this much rolling. */
+const stride = 0.6
+
+/** A pin lying across the dough: where the middle of its barrel is on the
+ *  table, which way its axis runs, how high its underside is above the
+ *  table, and the level this pass presses the dough to. */
+export type Roller = {
+  x: number
+  z: number
+  ax: number
+  az: number
+  level: number
+  pass: number
+  /** Which way it was last rolled, and how far since the pass began. */
+  way: number
+  run: number
+  /** How much of the dough ahead had no room left to go. */
+  held: number
+}
+export const roller = (x = 0, z = 0): Roller => ({
+  x,
+  z,
+  ax: 1,
+  az: 0,
+  level: 0,
+  pass: 0,
+  way: 0,
+  run: 0,
+  held: 0,
+})
+
+/** How far outside the outline, grown by `spill`, the table point (x, z)
+ *  is; negative inside. */
+function outside(x: number, z: number) {
+  const r = board.corner + spill,
+    qx = Math.abs(x) - (board.x + spill - r),
+    qz = Math.abs(z) - (board.z + spill - r)
+  if (qx <= 0 || qz <= 0) return Math.max(qx, qz) - r
+  return Math.sqrt(qx * qx + qz * qz) - r
+}
+/** How freely dough at (x, z) can go the way (ex, ez): 1 with room to
+ *  spare, 0 at the edge of where rolled dough may lie. Going back in is
+ *  always free. */
+function room(x: number, z: number, ex: number, ez: number) {
+  if (Math.abs(x) < 1.95 && Math.abs(z) < 1.2) return 1
+  const here = outside(x, z),
+    there = outside(x + ex * 0.1, z + ez * 0.1)
+  return there <= here ? 1 : clamp(-there / 0.25, 0, 1)
+}
+
+/** How high above the table the pin's underside is when it lies on the
+ *  dough without pressing it; 0 on bare table. Points are in table space
+ *  (see `rollTo`). */
+export function seat(xyz: Float32Array, r: Roller, turn = 0) {
+  const cos = Math.cos(turn),
+    sin = Math.sin(turn),
+    r2 = pin.radius * pin.radius
+  let top = 0
+  for (let i = 0; i < xyz.length; i += 3) {
+    const x = xyz[i] * cos + xyz[i + 2] * sin - r.x,
+      z = -xyz[i] * sin + xyz[i + 2] * cos - r.z,
+      s = x * r.ax + z * r.az
+    if (Math.abs(s) > pin.half) continue
+    const t = z * r.ax - x * r.az
+    if (t * t >= r2) continue
+    const h = xyz[i + 1] - floor - (pin.radius - Math.sqrt(r2 - t * t))
+    if (h > top) top = h
+  }
+  return top
+}
+
+/** The level a pass of the pin presses dough to that stands `high`. */
+export const bite = (high: number) =>
+  Math.min(high, Math.max(pin.thin, high - 0.45 * (high - pin.thin) - 0.02))
+
+/** Lays the pin on the dough where it is: it rests on top, and the next
+ *  roll is a fresh pass. */
+export function settle(xyz: Float32Array, r: Roller, turn = 0) {
+  r.level = seat(xyz, r, turn)
+  r.pass = bite(r.level)
+  r.way = r.run = r.held = 0
+}
+
+/** Rolls the pin to the table point (x, z). What it rolls over is pressed
+ *  down to the pass's level, a share of it each pass and never thinner than
+ *  `pin.thin`; the dough squeezed out goes ahead of the pin while there is
+ *  room inside the outline, and out along the pin where there isn't.
+ *  Sliding the pin along its own axis only levels. `lip` is each point's
+ *  share of the thickness (see `lipAt`), `turn` how far the dough has been
+ *  rotated on the table. Returns how much the dough gave. */
+export function rollTo(xyz: Float32Array, r: Roller, x: number, z: number, lip?: Float32Array, turn = 0) {
+  const cos = Math.cos(turn),
+    sin = Math.sin(turn)
+  // Into table space, where the outline is square to the axes.
+  if (turn)
+    for (let i = 0; i < xyz.length; i += 3) {
+      const px = xyz[i],
+        pz = xyz[i + 2]
+      xyz[i] = px * cos + pz * sin
+      xyz[i + 2] = -px * sin + pz * cos
+    }
+  const far = Math.hypot(x - r.x, z - r.z),
+    steps = Math.max(1, Math.ceil(far / 0.06)),
+    r2 = pin.radius * pin.radius
+  let gave = 0
+  for (let n = 0; n < steps && far > 1e-6; n++) {
+    const mx = (x - r.x) / (steps - n),
+      mz = (z - r.z) / (steps - n)
+    r.x += mx
+    r.z += mz
+    // Rolling is what it travels across its axis.
+    const d = mz * r.ax - mx * r.az,
+      way = Math.sign(d) || r.way || 1,
+      high = seat(xyz, r)
+    if (way !== r.way && r.way && r.run >= stride) {
+      r.pass = bite(Math.min(high, r.level))
+      r.run = 0
+    }
+    r.way = way
+    r.run += Math.abs(d)
+    // It takes a bite out of what it rides up on, and drops onto anything
+    // lower than this pass's level. It climbs and sinks as it goes, never
+    // in a step: that would leave a ridge across the dough.
+    const want = Math.min(high, Math.max(r.pass, bite(high))),
+      slope = 0.3 * Math.hypot(mx, mz) + 1e-3
+    r.level = Math.min(high, r.level + clamp(want - r.level, -slope, slope))
+    // How thick the dough just ahead of the barrel still is.
+    let fresh = 0
+    for (let i = 0; i < xyz.length; i += 3) {
+      const ox = xyz[i] - r.x,
+        oz = xyz[i + 2] - r.z,
+        t = (oz * r.ax - ox * r.az) * way
+      if (t < 0 || t > pin.radius || Math.abs(ox * r.ax + oz * r.az) > pin.half) continue
+      if (xyz[i + 1] - floor > fresh) fresh = xyz[i + 1] - floor
+    }
+    // Even dough rolled thin gives a little more each time.
+    const squeezed = fresh > 1e-4 ? Math.max(1 - r.level / fresh, 0.2) : 0,
+      out = Math.abs(d) * squeezed * yieldTo,
+      ex = -r.az * way,
+      ez = r.ax * way
+    // The dough's middle and reach along the pin, for spreading sideways.
+    let lo = 1e9,
+      hi = -1e9
+    for (let i = 0; i < xyz.length; i += 3) {
+      const s = (xyz[i] - r.x) * r.ax + (xyz[i + 2] - r.z) * r.az
+      if (s < lo) lo = s
+      if (s > hi) hi = s
+    }
+    const mid = (lo + hi) / 2,
+      reach = Math.max(0.5, (hi - lo) / 2),
+      side = out * (0.35 + 0.65 * r.held) * 1.6
+    let blocked = 0,
+      ahead = 0
+    for (let i = 0; i < xyz.length; i += 3) {
+      const ox = xyz[i] - r.x,
+        oz = xyz[i + 2] - r.z,
+        s = ox * r.ax + oz * r.az,
+        t = oz * r.ax - ox * r.az,
+        along = 1 - smooth(pin.half - 0.1, pin.half + 0.5, Math.abs(s))
+      // Under the barrel nothing stands higher than the barrel.
+      if (t * t < r2) {
+        const edge = lip ? 1 - (1 - lip[i / 3]) * smooth(slab * 4, slab * 1.5, r.level) : 1,
+          cap = r.level * edge + pin.radius - Math.sqrt(r2 - t * t),
+          over = xyz[i + 1] - floor - cap
+        if (over > 0) {
+          const w = 1 - smooth(pin.half - 0.05, pin.half + 0.2, Math.abs(s))
+          xyz[i + 1] -= over * w
+          gave += over * w
+        }
+      }
+      if (out <= 0) continue
+      const w = along * smooth(-0.3, 0.3, t * way)
+      if (w > 0) {
+        const free = room(xyz[i], xyz[i + 2], ex, ez)
+        blocked += w * (1 - free)
+        ahead += w
+        xyz[i] += ex * out * w * free
+        xyz[i + 2] += ez * out * w * free
+      }
+      if (side > 0) {
+        const q = clamp((s - mid) / reach, -1, 1),
+          sx = r.ax * Math.sign(q),
+          sz = r.az * Math.sign(q),
+          by = side * Math.abs(q) * room(xyz[i], xyz[i + 2], sx, sz)
+        xyz[i] += sx * by
+        xyz[i + 2] += sz * by
+      }
+    }
+    r.held = ahead > 0 ? blocked / ahead : 0
+  }
+  if (turn)
+    for (let i = 0; i < xyz.length; i += 3) {
+      const px = xyz[i],
+        pz = xyz[i + 2]
+      xyz[i] = px * cos - pz * sin
+      xyz[i + 2] = px * sin + pz * cos
+    }
+  return gave
+}
+
+// The barrel is an unoriented line. Choose the nearer perpendicular so
+// reversing the stroke reverses spin without flipping the handles.
+export function steer(r: Roller, dx: number, dz: number) {
+  const distance = Math.hypot(dx, dz)
+  if (distance < 0.0001) return
+  const sign = dz * r.ax - dx * r.az < 0 ? -1 : 1
+  const ax = (sign * dz) / distance,
+    az = (-sign * dx) / distance
+  const angle = Math.atan2(r.ax * az - r.az * ax, r.ax * ax + r.az * az)
+  const next = Math.atan2(r.az, r.ax) + angle * (1 - Math.exp(-distance / 0.18))
+  r.ax = Math.cos(next)
+  r.az = Math.sin(next)
 }

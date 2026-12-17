@@ -127,8 +127,9 @@ export function stretching(
       material.uniforms.band.value = Math.min(0.58, Math.max(0.05, seen.tall * 0.36))
       guide.material.uniforms.fade.value = seen.cover >= enough ? 0.45 : 1
       // Pressing alone covers some of the board; what counts is the rest.
+      // A thick slab rolled out to the outline is not a sheet yet.
       tell({
-        done: Math.min(1, seen.cover / enough),
+        done: Math.min(flat ? 1 : 0.95, seen.cover / enough),
         flat,
         sheer: seen.sheer > 20,
         holes: seen.holes > 0,
@@ -268,13 +269,14 @@ export function stretching(
     for (let i = 0; i < holes.length; i += 2) xyz[holes[i]] = holes[i + 1]
   }
   /** Once a frame while this step is on. `moved` says the shown dough
-   *  changed shape. A palm held still keeps sinking in. */
-  function frame(dt: number, moved: boolean) {
+   *  changed shape, `busy` that something other than a hand here is still
+   *  working it. A palm held still keeps sinking in. */
+  function frame(dt: number, moved: boolean, busy = false) {
     if (!on && !plain) return
     if (on) {
       for (const h of holds.values())
         if (h.move === 'press' && press(xyz, h.x, h.z, dt * 0.45, lip) > 0) changed()
-      if (stale && (!holds.size || performance.now() - looked > 120)) look()
+      if (stale && ((!holds.size && !busy) || performance.now() - looked > 120)) look()
       // Until it is flat the dough's surface is still taking shape; from
       // then on its flour and marbling belong to the sheet and stretch
       // with it.
@@ -330,5 +332,5 @@ export function stretching(
     blobs.forEach((b) => (b.material.uniforms.strength.value = 0))
     rebake = true
   }
-  return { begin, move: work, end, frame, show, look, own, holds }
+  return { begin, move: work, end, frame, show, look, own, holds, changed }
 }

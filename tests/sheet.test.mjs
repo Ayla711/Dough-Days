@@ -15,6 +15,13 @@ import {
   sheer,
   torn,
   enough,
+  pin,
+  roller,
+  seat,
+  settle,
+  bite,
+  rollTo,
+  lipAt,
 } from '../src/sheet.ts'
 
 const fresh = () => {
@@ -140,4 +147,111 @@ test('dough pulled again and again in one place goes sheer, then tears, and can 
   for (let j = 0; j < base.length; j++)
     if (base[j]) assert.equal(xyz[j * 3 + 1], Math.fround(floor))
   assert.ok(torn < sheer && sheer < slab)
+})
+
+// The rolling pin: laid across the dough, pressed down on the ball as the
+// game does, then rolled away and back.
+function pinned() {
+  const d = buildLoaf(),
+    xyz = d.pos.array,
+    lip = new Float32Array(xyz.length / 3)
+  for (let j = 0; j < lip.length; j++) lip[j] = lipAt(d.unit[j * 3 + 1])
+  const r = roller(0, 0.15)
+  while (seat(xyz, r) > 0.62) press(xyz, 0, 0.15, 0.036, lip)
+  settle(xyz, r)
+  return { xyz, index: d.geo.index.array, lip, r }
+}
+function pass(xyz, r, to, lip, turn = 0) {
+  const from = r.z
+  let gave = 0
+  for (let k = 1; k <= 20; k++) gave += rollTo(xyz, r, r.x, from + ((to - from) * k) / 20, lip, turn)
+  return gave
+}
+
+test('a rolling pin rests on top of the dough, or on the bare table', () => {
+  const { xyz } = fresh()
+  let top = 0
+  for (let i = 1; i < xyz.length; i += 3) top = Math.max(top, xyz[i])
+  const on = seat(xyz, roller(0, 0))
+  assert.ok(on > top - floor - 0.1 && on <= top - floor + 1e-6)
+  assert.equal(seat(xyz, roller(0, 2.6)), 0, 'in front of the dough it lies on the table')
+  const r = roller(0, 0)
+  settle(xyz, r)
+  assert.equal(r.level, on)
+  assert.ok(r.pass < r.level && r.pass >= pin.thin)
+})
+
+test('a pass presses dough part of the way, never thinner than the pin rolls', () => {
+  assert.ok(bite(1) < 1 && bite(1) > 0.4)
+  assert.equal(bite(pin.thin), pin.thin)
+  assert.equal(bite(0.05), 0.05, 'thinner dough is left as it is')
+  assert.equal(bite(0), 0)
+})
+
+test('rolling presses the dough under the pin and never lifts it', () => {
+  const { xyz, lip, r } = pinned(),
+    before = xyz.slice(),
+    was = r.level
+  assert.ok(pass(xyz, r, -1.5, lip) > 0)
+  for (let i = 1; i < xyz.length; i += 3) {
+    assert.ok(xyz[i] <= before[i] + 1e-6)
+    assert.ok(xyz[i] >= Math.fround(floor))
+  }
+  assert.ok(r.level < was - 0.1, 'the pin has sunk into the dough')
+  assert.ok(r.level >= pin.thin)
+  // Nothing under the barrel stands higher than the barrel.
+  assert.ok(seat(xyz, r) <= r.level + 1e-4)
+})
+
+test('a pin held still does nothing', () => {
+  const { xyz, lip, r } = pinned(),
+    before = xyz.slice()
+  assert.equal(rollTo(xyz, r, r.x, r.z, lip), 0)
+  assert.deepEqual(xyz, before)
+})
+
+test('rolling away and back makes a sheet that fills the outline', () => {
+  const { xyz, index, lip, r } = pinned()
+  let passes = 0
+  while (passes < 14 && survey(xyz, index).cover < enough) pass(xyz, r, passes++ % 2 ? 1.65 : -1.5, lip)
+  assert.ok(passes >= 2 && passes <= 8, `took ${passes} passes`)
+  for (let n = 0; n < 6; n++) pass(xyz, r, (passes + n) % 2 ? 1.65 : -1.5, lip)
+  const s = survey(xyz, index)
+  assert.ok(s.cover > 0.95)
+  assert.ok(s.tall < slab + 0.1, 'it is flat')
+  assert.equal(s.holes, 0)
+  assert.equal(s.sheer, 0, 'a pin never rolls dough thin enough to tear')
+  assert.ok(heightAt(s, 0, 0) - floor >= pin.thin - 0.01)
+})
+
+test('rolled dough stays on the floured part of the table', () => {
+  const { xyz, lip, r } = pinned()
+  for (let n = 0; n < 24; n++) pass(xyz, r, n % 2 ? 1.65 : -1.5, lip)
+  for (let i = 0; i < xyz.length; i += 3) {
+    assert.ok(Math.abs(xyz[i]) < board.x + 0.2)
+    assert.ok(Math.abs(xyz[i + 2]) < board.z + 0.2)
+    assert.ok((xyz[i] / 3.15) ** 2 + (xyz[i + 2] / 2.6) ** 2 < 1)
+  }
+})
+
+test('dough turned on the table rolls out square to the table all the same', () => {
+  const { xyz, index, lip, r } = pinned(),
+    turn = 0.7
+  for (let n = 0; n < 12; n++) pass(xyz, r, n % 2 ? 1.65 : -1.5, lip, turn)
+  const s = survey(xyz, index, turn)
+  assert.ok(s.cover > 0.9)
+  assert.ok(s.tall < slab + 0.1)
+})
+
+test('sliding the pin along its own length does not spread the dough', () => {
+  const { xyz, lip, r } = pinned()
+  pass(xyz, r, -1, lip)
+  const wide = () => {
+    let w = 0
+    for (let i = 0; i < xyz.length; i += 3) w = Math.max(w, Math.abs(xyz[i]))
+    return w
+  }
+  const was = wide()
+  for (let k = 1; k <= 10; k++) rollTo(xyz, r, 0.05 * k, r.z, lip)
+  assert.ok(Math.abs(wide() - was) < 1e-3)
 })

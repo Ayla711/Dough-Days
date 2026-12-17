@@ -22,6 +22,7 @@ The game opens in the full bake: knead, stretch the dough into a sheet, fill it,
 | Press | Click or drag | Point with the index finger |
 | Pull | Hold Option on Mac or Alt on Windows and drag | Pinch the surface with thumb and index finger, then move |
 | Smooth | Hold Shift and drag | Gently rub with a closed fist to knead and smooth |
+| Roll out a sheet | At Stretch, pick up the pin at bottom left or choose Rolling pin. Drag in any direction. Choose Hands to put it back. | Select Rolling pin and move a closed fist. |
 | Flatten | Press across the dough | Spread all fingers and move the palm toward the camera |
 | Stretch | Pull opposite sides in turn | Pinch at two points and move the hands apart |
 | Turn | Right-drag, or drag normally after baking | Rotate the line between two open palms |

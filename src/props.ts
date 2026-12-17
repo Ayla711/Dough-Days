@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pin as barrel } from './sheet'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Props are real models lit to sit in the painted kitchen. The numbers below
@@ -32,17 +33,17 @@ function sampleLight(i: number, n: number, out: T.Vector3) {
 
 /** How much of the light each point of the table around `model` loses, as a
  *  texture seen from straight above: x to the right, far side of the table up. */
-function bakeShadow(
-  renderer: T.WebGLRenderer,
-  model: T.Object3D,
-  halfX: number,
-  halfZ: number,
-) {
+function bakeShadow(renderer: T.WebGLRenderer, model: T.Object3D, halfX: number, halfZ: number) {
   const w = 768,
     h = Math.round((w * halfZ) / halfX),
     n = 51 // 255 / 51 is a whole step, so the sum reaches full strength
+  // The blurred copies are for the shadow of a prop held above the table.
   const one = new T.WebGLRenderTarget(w, h, { depthBuffer: false }),
-    sum = new T.WebGLRenderTarget(w, h, { depthBuffer: false })
+    sum = new T.WebGLRenderTarget(w, h, {
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    })
   const above = new T.OrthographicCamera(-halfX, halfX, halfZ, -halfZ, 0, 50)
   above.up.set(0, 0, -1)
   above.position.set(0, 20, 0)
@@ -97,19 +98,29 @@ function bakeShadow(
   return sum.texture
 }
 
+/** Half the width and depth of the patch of table the pin's shadow is worked
+ *  out for, with the pin in its middle. */
+export const shadeHalf = { x: 4.8, z: 2.4 }
+
 /** A patch on the table that darkens it by a baked shadow. The canvas lies
- *  over the painting, so the warm tint is mixed in rather than multiplied. */
+ *  over the painting, so the warm tint is mixed in rather than multiplied.
+ *  `lift` is how far the prop is held above the table: its shadow slides
+ *  away from the window, spreads and pales. */
 function shadowPatch(map: T.Texture, halfX: number, halfZ: number) {
   const patch = new T.Mesh(
     new T.PlaneGeometry(halfX * 2, halfZ * 2),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { map: { value: map } },
+      uniforms: { map: { value: map }, lift: { value: 0 }, axis: { value: new T.Vector2(1, 0) } },
       vertexShader:
         'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D map; varying vec2 at; void main(){
-        float lost = texture2D(map, at).r * 1.2;
+      fragmentShader: `uniform sampler2D map; uniform float lift; uniform vec2 axis; varying vec2 at; void main(){
+        vec2 light = vec2(0.4,0.8);
+        vec2 offset = vec2(dot(light,axis),dot(light,vec2(-axis.y,axis.x)));
+        vec2 from = at - lift * offset / vec2(9.6,-4.8);
+        vec2 rim = smoothstep(0., .06, from) * smoothstep(0., .06, 1. - from);
+        float lost = texture2D(map, from, log2(1. + 9. * lift)).r * 1.2 * rim.x * rim.y / (1. + 1.5 * lift);
         vec3 left = pow(vec3(${contact.join(',')}), vec3(lost));
         float a = 1. - left.b;
         gl_FragColor = vec4(vec3(${table.join(',')}) * (left - left.b) / max(a, 1e-4), a);}`,
@@ -121,7 +132,11 @@ function shadowPatch(map: T.Texture, halfX: number, halfZ: number) {
   return patch
 }
 
-/** The scene of props, drawn over the dough's scene with the same camera. */
+/** The scene of props, drawn over the dough's scene with the same camera.
+ *  The rolling pin lies along the table's width; `lay` puts the middle of it
+ *  over the table point (x, z), its underside `base` above the table, turned
+ *  about its own axis by `spin`. `shade` is its shadow seen from above (see
+ *  `shadeHalf`), for the dough to wear. */
 export async function props(renderer: T.WebGLRenderer) {
   const scene = new T.Scene()
   const window = new T.DirectionalLight(0xffe8cc, 2.7)
@@ -138,14 +153,36 @@ export async function props(renderer: T.WebGLRenderer) {
   pmrem.dispose()
 
   const wood = (await new GLTFLoader().loadAsync('./props/rolling-pin.glb')).scene
-  wood.scale.setScalar(metre * pinScale)
+  const scale = metre * pinScale
+  wood.scale.set(
+    (scale * barrel.half) / 2.03,
+    (scale * barrel.radius) / 0.522,
+    (scale * barrel.radius) / 0.522,
+  )
   wood.traverse((o) => {
     // Lift the beech towards the paler, yellower wood of the painted pin.
     if (o instanceof T.Mesh) o.material.color.setRGB(1.2, 1.9, 3.6)
   })
   wood.updateMatrixWorld(true)
+  const shade = bakeShadow(renderer, wood, shadeHalf.x, shadeHalf.z),
+    patch = shadowPatch(shade, shadeHalf.x, shadeHalf.z)
+  // The model stands on its underside; it turns about the middle of its
+  // thickness.
+  const radius = new T.Box3().setFromObject(wood).max.y / 2,
+    axle = new T.Group()
+  wood.position.y = -radius
+  axle.add(wood)
   const pin = new T.Group()
-  pin.add(wood, shadowPatch(bakeShadow(renderer, wood, 4.8, 1.7), 4.8, 1.7))
+  pin.add(axle, patch)
   scene.add(pin)
-  return { scene, pin }
+  function lay(x: number, z: number, base: number, spin: number, angle = 0) {
+    pin.rotation.y = -angle
+    patch.material.uniforms.axis.value.set(Math.cos(angle), Math.sin(angle))
+    pin.position.set(x, 0, z)
+    axle.position.y = base + radius
+    axle.rotation.x = spin
+    patch.material.uniforms.lift.value = Math.max(0, base)
+  }
+  lay(0, 0, 0, 0)
+  return { scene, pin, lay, shade }
 }
