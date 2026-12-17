@@ -76,6 +76,7 @@ import { filling } from './filling'
 import { folding, type Folded } from './folding'
 import { due } from './fold'
 import { shaping } from './shaping'
+import { rolling } from './rolling'
 import { baskets, form, measures, nest, taut, type Loaf, type Shaped } from './shape'
 import { basket } from './basket'
 import {
@@ -879,8 +880,11 @@ canvas.onpointerdown = (e) => {
     y = e.clientY / innerHeight
   if (stage === 'stretch') {
     // A sheet stays square to the table, so it isn't turned.
-    if (e.button !== 2)
-      stretchStart(e.pointerId, x, y, e.shiftKey ? 'mend' : e.altKey ? 'pull' : undefined)
+    // With the rolling pin out a drag rolls it; Alt or Shift still work
+    // the dough by hand.
+    if (e.button === 2) return
+    if (inHand === 'pin' && !e.shiftKey && !e.altKey) rollStart(e.pointerId, x, y)
+    else stretchStart(e.pointerId, x, y, e.shiftKey ? 'mend' : e.altKey ? 'pull' : undefined)
     return
   }
   if (stage === 'fill') {
@@ -917,6 +921,7 @@ canvas.onpointermove = (e) => {
     dirty = true
     sheet.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   }
+  roll?.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   fill.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   folder.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   shaper.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
@@ -929,6 +934,7 @@ canvas.onlostpointercapture = (e) => {
     else setLid(0)
   }
   sheet.end(e.pointerId)
+  roll?.end(e.pointerId)
   if (stroke?.id === e.pointerId) endStroke()
   // A finished stroke of spread goes into the bake's picture in My Bakery.
   if (spreading.delete(e.pointerId)) keep()
@@ -946,8 +952,15 @@ function animate(t: number) {
   update(t, dt)
   folder.frame(dt)
   if ((stage === 'bake' || stage === 'photo') && loafed()) turnShadows()
+  // The pin rolls first, the dough eases toward what that left, and what
+  // is shown of it is kept under the barrel.
+  const rolled = !!roll?.frame(dt)
+  if (roll?.rolled()) sheet.changed()
   const moved = clay.step(dt)
-  sheet.frame(dt, moved)
+  roll?.fit()
+  if (rolled) dirty = true
+  if (!!roll?.busy() !== pinOut) updateKitchen()
+  sheet.frame(dt, moved, !!roll?.holds.size)
   const filled = fill.frame(dt)
   const changed = moved || filled || dirty
   weather.draw(t)
@@ -1092,13 +1105,21 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
           : action.pose === 'fist' || action.pose === 'point'
             ? 'press'
             : undefined
+      // With the rolling pin out, a fist takes hold of it.
+      const rolls = inHand === 'pin' && action.pose === 'fist'
+      if (!rolls) roll?.end(id)
+      else if (!roll?.holds.has(id)) rollStart(id, x, y)
+      else roll.move(id, x, y)
       const held = sheet.holds.get(id)
-      if (held && (!want || (want === 'press') !== (held.move === 'press'))) sheet.end(id)
+      if (held && (rolls || !want || (want === 'press') !== (held.move === 'press')))
+        sheet.end(id)
+      if (rolls || (inHand === 'pin' && want === 'press')) return
       if (want && !sheet.holds.has(id)) stretchStart(id, x, y, want)
       else if (want) sheet.move(id, x, y)
       return
     }
     sheet.end(id)
+    roll?.end(id)
     if (stage === 'fill') {
       // A pinch or a pointing finger over the sheet sprinkles or spreads.
       const down = action.pose === 'pinch' || action.pose === 'point'
@@ -1240,6 +1261,7 @@ function letGo(id: number) {
   clay.end(id)
   cutEnd(id)
   sheet.end(id)
+  roll?.end(id)
   fill.end(id)
   folder.end(id)
   shaper.end(id)
@@ -1267,7 +1289,7 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
     r.swept = undefined
   }
   if (stage === 'score' && mode !== 'cut') brush = mode
-  const now = { due: folder.now.log ? undefined : due(folder.now), laid }
+  const now = { due: folder.now.log ? undefined : due(folder.now), laid, pin: inHand === 'pin' }
   const does = timed(stage) ? undefined : act(stage, grip, seen.touching, now)
   if (does !== r.does) {
     letGo(id)
@@ -1293,6 +1315,11 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
       else folder.move(id, x, top)
       busy = folder.holds.has(id)
     }
+  } else if (does === 'pin') {
+    // A fist grips the pin; it goes away and back with the hand.
+    if (!roll?.holds.has(id)) rollStart(id, x, y)
+    else roll.move(id, x, y)
+    busy = !!roll?.holds.has(id)
   } else if (does === 'pull') {
     if (!sheet.holds.has(id)) stretchStart(id, x, y, 'grab')
     else sheet.move(id, x, y)
@@ -1459,16 +1486,18 @@ function painted(url: string) {
 painted(backdrop())
 // The table where the painted rolling pin lay, shown while the pin is in use.
 const bare = el('bare') as HTMLImageElement
-// Preview of the 2.0 props: add ?props to the address to put the rolling pin
-// on the table. Nothing loads without it.
-let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined
-if (new URLSearchParams(location.search).has('props'))
-  import('./props').then(async ({ props }) => {
-    kit = await props(renderer)
-    kit.pin.position.z = 2.75
-    bare.src = './props/kitchen-no-pin.webp'
-    updateKitchen()
-  })
+// The rolling pin (props.ts, rolling.ts) is brought onto the table at the
+// Stretch step. `inHand` is what works the dough there: the pin or the hands.
+let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined,
+  roll: ReturnType<typeof rolling> | undefined,
+  inHand: 'pin' | 'hands' = 'pin',
+  pinOut = false
+import('./props').then(async ({ props }) => {
+  kit = await props(renderer)
+  roll = rolling(dough, clay, camera, kit)
+  bare.src = './props/kitchen-no-pin.webp'
+  if (stage === 'stretch' && inHand === 'pin') roll.take()
+})
 const oven = new Image()
 oven.src = './oven.webp'
 let started = 0,
@@ -1512,6 +1541,7 @@ function snapshot() {
 function restore(s: Snapshot) {
   clay.restore(s.xyz)
   if (stage === 'stretch') sheet.show(true)
+  roll?.reseat()
   fill.set(s.fill)
   folder.set(s.fold)
   shaper.set(s.shaped)
@@ -1557,6 +1587,29 @@ function stretchStart(id: number, x: number, y: number, want?: Move | 'grab') {
   if (!sheet.begin(id, x, y, want)) return
   remember(save)
   fx.dust(x, y)
+}
+// Rolling: a drag takes the pin away and back over the dough.
+function rollStart(id: number, x: number, y: number) {
+  if (!roll?.out()) return
+  const save = snapshot()
+  if (!roll.begin(id, x, y)) return
+  remember(save)
+  fx.dust(x, y)
+}
+/** Takes up the rolling pin or puts it away for the hands. */
+function setTool(t: typeof inHand) {
+  inHand = t
+  document.body.dataset.pin = String(t === 'pin')
+  for (const [id, is] of [['Roll', 'pin'], ['Hands', 'hands']])
+    button(id).setAttribute('aria-pressed', String(is === t))
+  if (stage !== 'stretch') return
+  sheet.holds.forEach((_, id) => sheet.end(id))
+  if (t === 'pin') roll?.take()
+  else roll?.putAway()
+  told = ''
+  sheet.changed()
+  guidance(stage, camState === 'on', g2)
+  dirty = true
 }
 // Filling: a drag lets the chosen sprinkles fall, or spreads the chosen
 // paste, where it goes over the sheet.
@@ -1687,9 +1740,13 @@ function report(r: Report) {
       ? 'Getting thin there. Pull gently'
       : r.done >= 1
         ? 'A fine sheet!'
-        : !r.flat
-          ? 'Press the dough flat'
-          : 'Pull the edges out to the dashed line'
+        : inHand === 'pin'
+          ? r.flat
+            ? 'Roll it out to the dashed line'
+            : 'Roll the dough flat'
+          : !r.flat
+            ? 'Press the dough flat'
+            : 'Pull the edges out to the dashed line'
   if (words !== told) el('progress').querySelector('span')!.textContent = told = words
   el('progress').querySelector('i')!.style.width = r.done * 100 + '%'
   if (sheetDone !== r.done >= 1) {
@@ -1863,6 +1920,7 @@ function view() {
   // The full bake makes a loaf, shaped round or oval further on.
   el('pick').hidden = stage !== 'knead' || full
   el('shapeTools').hidden = stage !== 'shape'
+  el('stretchTools').hidden = stage !== 'stretch'
   el('season').hidden = stage !== 'score'
   const topped = stage === 'photo' && laid && settled
   el('fillTools').hidden = stage !== 'fill'
@@ -2093,7 +2151,15 @@ function go(next: number) {
     setMode(mode)
     toast('Dust it, brush on a glaze, or score it with the blade.')
   }
-  if (stage === 'stretch') toast('Press the dough flat, then pull its edges out into a sheet.', 5000)
+  if (stage === 'stretch') {
+    setTool(inHand)
+    toast(
+      inHand === 'pin'
+        ? 'Roll the dough out: drag the rolling pin away from you and back.'
+        : 'Press the dough flat, then pull its edges out into a sheet.',
+      5000,
+    )
+  } else roll?.putAway()
   if (stage === 'fill') {
     setScoop(scoop)
     toast('Sprinkle or spread a filling: one paste and two kinds of sprinkles at most.', 5000)
@@ -2170,6 +2236,8 @@ button('Muffin').onclick = () => {
   if (!muffin) confirmReset(true)
 }
 button('Sprinkle').onclick = () => setScoop('sprinkle')
+button('Roll').onclick = () => setTool('pin')
+button('Hands').onclick = () => setTool('hands')
 for (const kind of ['round', 'oval'] as Loaf[])
   button(kind === 'round' ? 'Round' : 'Oval').onclick = () => {
     if (stage !== 'shape' || shaper.now.kind === kind) return
@@ -2450,10 +2518,10 @@ function updateKitchen() {
   room.style.objectPosition = weather.layer.style.objectPosition = roomPosition() * 100 + '% 50%'
   weather.show(url, picker.sky())
   button('kitchen').disabled = stage === 'bake'
-  // The pin is taken from the wide kitchen painting, so it only shows there.
-  const pinOut = !!kit && url === 'kitchen' && stage !== 'rise'
-  if (kit) kit.scene.visible = pinOut
-  bare.hidden = !pinOut
+  // While the rolling pin is in use, the one painted on the spring
+  // kitchen's table is gone from it.
+  pinOut = !!roll?.busy()
+  bare.hidden = !pinOut || url !== 'kitchen'
   dirty = true
 }
 function compact() {

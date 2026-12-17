@@ -94,6 +94,8 @@ const drawings = {
   Fold: `<rect x="5" y="19" width="34" height="17" rx="6" fill="#e3a44c" stroke="none"/><path d="M16 19v17" stroke="#f6d79b"/><path d="M8 13C10 5 22 5 24 12.5m-4.5-1.5 4.5 2 2-4.5"/>`,
   Shape: `<ellipse cx="22" cy="24" rx="15" ry="11.5" fill="#e3a44c" stroke="none"/><path d="M14.5 21.5c1.5-3.5 4.5-5.5 8-5.5" stroke="#f6d79b"/><path d="M22 3.5v6.5m-3-3 3 3 3-3M5.5 39.5h33"/>`,
   Proof: `<path d="M9.5 21c0-6 5.2-10 12.5-10s12.500 4 12.500 10Z" fill="#f6d79b" stroke="none"/><path d="M5 21h34l-2.800 11.500c-.7 2.700-2.800 4.500-5.600 4.500H13.400c-2.800 0-4.900-1.800-5.600-4.500Z" fill="#e3a44c" stroke="none"/><path d="M4.500 21h35M8.500 26.500h27M10 32h24"/>`,
+  Roll: `<g transform="rotate(-38 22 22)"><rect x="8.5" y="15.5" width="27" height="13" rx="6.5" fill="#e3a44c" stroke="none"/><path d="M12.5 19.7h11" stroke="#f6d79b"/><path d="M1.5 22h4.5m32 0h4.5"/></g>`,
+  Hands: `<rect x="10" y="14.5" width="24" height="15" rx="5.5" fill="#e3a44c" stroke="none"/><path d="M15 19.5h9" stroke="#f6d79b"/><path d="M7 22H2m3-3-3 3 3 3M37 22h5m-3-3 3 3-3 3"/>`,
   Round: `<circle cx="22" cy="24" r="14.5" fill="#e3a44c" stroke="none"/><path d="M14 20.500c1.800-3.600 4.800-5.500 8.500-5.500" stroke="#f6d79b"/>`,
   Oval: `<ellipse cx="22" cy="24" rx="19" ry="10.500" fill="#e3a44c" stroke="none"/><path d="M10.500 21c2.500-3 6-4.500 10.500-4.500" stroke="#f6d79b"/>`,
   Sprinkle: `<path d="M9 5.5h17c2.5 0 4.5 2 4.5 4.5s-2 4.5-4.5 4.5H9Z" fill="#e3a44c" stroke="none"/><path d="M13 22.5h.01M21 21h.01M28 24h.01M10 31h.01M18 29.5h.01M25 32.5h.01M33 30h.01M15 38h.01M30 38.5h.01"/>`,

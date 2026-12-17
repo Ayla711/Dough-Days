@@ -18,8 +18,10 @@ export const el = (id: string) => document.getElementById(id)!
 export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
   `<button id="${id}" class="round paper" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
-function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval')[]) {
-  return names.map((n) => `<button id="${n}">${art(n)}${n}</button>`).join('')
+/** What a switch's buttons say when it isn't their id. */
+const said: Record<string, string> = { Roll: 'Rolling pin' }
+function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval' | 'Roll' | 'Hands')[]) {
+  return names.map((n) => `<button id="${n}">${art(n)}${said[n] ?? n}</button>`).join('')
 }
 function flavourPicker() {
   return (Object.keys(flavours) as Flavour[])
@@ -40,6 +42,7 @@ export function mount() {
     <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
     <div id="fillTools" class="paper switch" hidden>${choices('Sprinkle', 'Spread')}</div>
     <div id="shapeTools" class="paper switch" hidden>${choices('Round', 'Oval')}</div>
+    <div id="stretchTools" class="paper switch" role="group" aria-label="What to stretch the dough with" hidden>${choices('Roll', 'Hands')}</div>
     <div id="kinds" class="paper swatches" role="group" aria-label="What to put on" hidden></div>
     <div class="tools"><button id="shelf" class="round paper" title="My Bakery">${icon('Store', 21)}<span>My Bakery</span></button>${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
   </header>
@@ -150,18 +153,31 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
       ['🤏🤏', 'Two pinches', 'Pull apart to stretch'],
       ['🖐️🖐️', 'Turn open palms', 'Rotate'],
     ]
+  // At Stretch the rolling pin or the hands work the dough (main.ts's `inHand`).
+  const pin = document.body.dataset.pin === 'true'
   if (stage === 'stretch')
     moves = live
-      ? [
-          ['✊', 'Fist', 'Press flat'],
-          ['🤏', 'Pinch the edge', 'Pull it out'],
-          ['🤏', 'Pinch a thin spot', 'Close it up'],
-        ]
-      : [
-          ['Drag', 'Drag the middle', 'Press flat'],
-          ['Drag', 'Drag from the edge', 'Pull it out'],
-          ['Drag', 'Drag a thin spot', 'Close it up'],
-        ]
+      ? pin
+        ? [
+            ['✊', 'Fist, away and back', 'Roll the pin'],
+            ['🤏', 'Pinch the edge', 'Pull it out'],
+          ]
+        : [
+            ['✊', 'Fist', 'Press flat'],
+            ['🤏', 'Pinch the edge', 'Pull it out'],
+            ['🤏', 'Pinch a thin spot', 'Close it up'],
+          ]
+      : pin
+        ? [
+            ['Drag', 'Drag away and back', 'Roll the pin'],
+            [mac ? '⌥ Drag' : 'Alt Drag', mac ? 'Option + drag an edge' : 'Alt + drag an edge', 'Pull it out'],
+            ['⇧ Drag', 'Shift + drag a thin spot', 'Close it up'],
+          ]
+        : [
+            ['Drag', 'Drag the middle', 'Press flat'],
+            ['Drag', 'Drag from the edge', 'Pull it out'],
+            ['Drag', 'Drag a thin spot', 'Close it up'],
+          ]
   if (stage === 'fill')
     moves = live
       ? [
@@ -212,13 +228,20 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
   // Gestures 2.0 (?g2): each step after Knead has hand moves of its own.
   const spreading = document.body.dataset.topping === 'true'
   const hands: Partial<Record<Step, [string, string, string][]>> = {
-    stretch: [
-      ['🖐️', 'Open hand', 'Only moves the cursor'],
-      ['🫳', 'Palm down, push down', 'Press flat'],
-      ['🫳🫳', 'Both hands', 'Press faster'],
-      ['🤏', 'Pinch the edge, pull out', 'Pull it out'],
-      ['🤏', 'Pinch a thin spot', 'Close it up'],
-    ],
+    stretch: pin
+      ? [
+          ['🖐️', 'Open hand', 'Only moves the cursor'],
+          ['✊', 'Fist, away and back', 'Roll the pin'],
+          ['✊✊', 'Both fists', 'Hold the pin by both handles'],
+          ['🤏', 'Pinch the edge, pull out', 'Pull it out'],
+        ]
+      : [
+          ['🖐️', 'Open hand', 'Only moves the cursor'],
+          ['🫳', 'Palm down, push down', 'Press flat'],
+          ['🫳🫳', 'Both hands', 'Press faster'],
+          ['🤏', 'Pinch the edge, pull out', 'Pull it out'],
+          ['🤏', 'Pinch a thin spot', 'Close it up'],
+        ],
     fill: [
       ['🤌', 'Pinched fingertips', 'Sprinkle'],
       ['☝️', 'One or two straight fingers', 'Spread the paste'],
