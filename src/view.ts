@@ -34,7 +34,7 @@ export function mount() {
   <header>
     <div class="k-brand"><div class="brand paper"><img src="./icon.svg" alt=""><span>Dough Days</span></div>
     <button id="kitchen" class="paper" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button></div>
-    <div id="bakes"><div id="mode" class="paper switch" role="group" aria-label="Which bake"><button id="Full" title="Every step: stretch, fill, fold, shape and proof a loaf">Full bake</button><button id="Quick" title="The short bake: knead, rise, dust and score, bake">Quick bake</button></div>
+    <div id="bakes"><div id="slicePicker" class="paper switch" role="group" aria-label="Choose a slice" hidden></div><div id="mode" class="paper switch" role="group" aria-label="Which bake"><button id="Full" title="Every step: stretch, fill, fold, shape and proof a loaf">Full bake</button><button id="Quick" title="The short bake: knead, rise, dust and score, bake">Quick bake</button></div>
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div></div>
     <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
@@ -205,7 +205,7 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
   if (stage === 'photo')
     moves =
       document.body.dataset.topping === 'true'
-        ? [['Drag', 'Drag', 'Spread or lay fruit on the cut bread']]
+        ? [['Tap', 'Tap', 'Lay a slice flat'], ['Drag', 'Drag', 'Spread or add fruit on the flat slice']]
         : live
           ? [['🖐️🖐️', 'Turn palms', 'Rotate']]
           : [['Drag', 'Drag', 'Rotate']]
