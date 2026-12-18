@@ -17,72 +17,129 @@ const drawing = {
 export const el = (id: string) => document.getElementById(id)!
 export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
-  `<button id="${id}" class="round paper" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
+  `<button id="${id}" class="round" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
 /** What a switch's buttons say when it isn't their id. */
 const said: Record<string, string> = { Roll: 'Rolling pin' }
 function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval' | 'Roll' | 'Hands')[]) {
-  return names.map((n) => `<button id="${n}">${art(n)}${said[n] ?? n}</button>`).join('')
+  return names.map((n) => `<button id="${n}">${said[n] ?? n}</button>`).join('')
 }
 function flavourPicker() {
   return (Object.keys(flavours) as Flavour[])
     .map(
       (f) =>
-        `<button id="f-${f}" aria-label="${flavours[f].name} dough" title="${flavours[f].name}"><i style="background:${flavours[f].swatch}"></i></button>`,
+        `<button id="f-${f}" aria-label="${flavours[f].name} dough" title="${flavours[f].name}"><i class="sample" style="background:${flavours[f].swatch}"></i>${flavours[f].name}</button>`,
     )
     .join('')
 }
 export function mount() {
   el('ui').innerHTML = `
   <header>
-    <div class="k-brand"><div class="brand paper"><img src="./icon.svg" alt=""><span>Dough Days</span></div>
-    <button id="kitchen" class="paper" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button></div>
-    <div id="bakes"><div id="slicePicker" class="paper switch" role="group" aria-label="Choose a slice" hidden></div><div id="mode" class="paper switch" role="group" aria-label="Which bake"><button id="Full" title="Every step: stretch, fill, fold, shape and proof a loaf">Full bake</button><button id="Quick" title="The short bake: knead, rise, dust and score, bake">Quick bake</button></div>
-    <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div></div>
-    <div id="plateTools" class="paper swatches" role="group" aria-label="Arrange the plate" hidden>
-      <span>Drag to move</span>
-      <button id="turnLeft" title="Turn left" aria-label="Turn left">${icon('RotateCcw', 19)}</button>
-      <button id="turnRight" title="Turn right" aria-label="Turn right">${icon('RotateCw', 19)}</button>
-      <button id="arrange" title="Reset arrangement" aria-label="Reset arrangement">${icon('LayoutGrid', 18)}</button>
-    </div>
-    <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
-    <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
-    <div id="fillTools" class="paper switch" hidden>${choices('Spread', 'Sprinkle')}</div>
-    <div id="shapeTools" class="paper switch" hidden>${choices('Round', 'Oval')}</div>
-    <div id="stretchTools" class="paper switch" role="group" aria-label="What to stretch the dough with" hidden>${choices('Roll', 'Hands')}</div>
-    <div id="kinds" class="paper swatches" role="group" aria-label="What to put on" hidden></div>
-    <div class="tools"><button id="shelf" class="round paper" title="My Bakery">${icon('Store', 21)}<span>My Bakery</span></button>${round('undo', 'Undo2', 'Undo last stroke')}${round('reset', 'RotateCcw', 'Start over')}${round('audio', 'VolumeX', 'Turn sound on')}${round('help', 'CircleHelp', 'How to play')}</div>
-  </header>
-  <div id="hint"><span>Drag to knead</span><svg viewBox="0 0 78 55" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M4 15Q45-8 52 13C58 30 30 22 41 13Q55 3 65 46m-10-9 10 10 7-13"/></svg></div>
-  <div class="paper" id="progress" hidden><span></span><div><i></i></div></div>
-  <aside class="paper" id="controls">
-    <button id="toggle" aria-expanded="true" aria-controls="rows"></button><div id="rows"></div>
-  </aside>
-  <div id="toast" class="paper" role="status" hidden></div>
-  <div id="phone" hidden>Use a computer for camera gestures</div>
-  <footer>
-    <section id="cameraArea">
-      <div class="paper" id="preview" hidden>
-        <div><video autoplay muted playsinline></video><canvas id="overlay" width="640" height="480"></canvas></div>
-        <button id="hideCam" aria-label="Collapse camera preview">${icon('ChevronDown', 17)}</button>
-        <span id="camInfo">Raise your hand</span>
+    <div class="k-brand paper">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 36 30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M3 19C3 11 9 5 18 5s15 6 15 14c0 4-3 6-7 6H10c-4 0-7-2-7-6Z"/>
+          <path d="M14 6q-5 3-5 9m12-10q-6 3-6 10m12-7q-5 2-6 7"/>
+        </svg><span>Dough Days</span>
       </div>
-      <div class="cameraRow"><button class="paper" id="cam"></button><button id="showCam" class="round paper" aria-label="Show camera preview" hidden>${icon('ChevronUp', 18)}</button></div>
-      <small>${icon('LockKeyhole', 13)} Video stays on your device</small>
+      <button id="kitchen" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button>
+    </div>
+    <div class="work-tools paper">
+      <button id="recipeButton" popovertarget="bakes" title="Bake settings">
+        <span id="bakeName"></span><i class="sample"></i><span id="flavourName"></span>${icon('ChevronDown', 15)}
+      </button>
+      <button id="sliceButton" popovertarget="slicePicker" hidden>
+        <span></span>${icon('ChevronDown', 15)}
+      </button>
+      <div id="plateTools" role="group" aria-label="Arrange the plate" hidden>
+        <button id="turnLeft" title="Turn left" aria-label="Turn left">${icon('RotateCcw')}</button>
+        <button id="turnRight" title="Turn right" aria-label="Turn right">${icon('RotateCw')}</button>
+        <button id="arrange" title="Reset arrangement" aria-label="Reset arrangement">${icon('LayoutGrid')}</button>
+      </div>
+      <div id="season" class="switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
+      <div id="fillTools" class="switch" hidden>${choices('Spread', 'Sprinkle')}</div>
+      <div id="shapeTools" class="switch" hidden>${choices('Round', 'Oval')}</div>
+      <div id="stretchTools" class="switch" role="group" aria-label="Stretching tools" hidden>${choices('Roll', 'Hands')}</div>
+      <button id="ingredient" popovertarget="kinds" hidden></button>
+      <div id="cutCount" hidden></div>
+    </div>
+    <div class="tools paper">
+      ${round('undo', 'Undo2', 'Undo last stroke')}
+      ${round('audio', 'VolumeX', 'Turn sound on')}
+      <button id="more" popovertarget="menu" title="Menu" aria-label="Menu">${icon('Menu')}</button>
+    </div>
+  </header>
+  <div id="bakes" class="paper panel" popover>
+    <h2>Bake settings</h2>
+    <div id="mode" class="switch" role="group" aria-label="Bake mode">
+      <button id="Full" title="Every step from kneading to serving">Full bake</button>
+      <button id="Quick" title="A short bake with five steps">Quick bake</button>
+    </div>
+    <div id="pick" class="switch" role="group" aria-label="Baking shape">${choices('Bread', 'Muffin')}</div>
+    <h3>Dough flavour</h3>
+    <div id="flavours" class="swatches" role="group" aria-label="Dough flavour">${flavourPicker()}</div>
+  </div>
+  <div id="kinds" class="paper panel swatches" role="group" aria-label="Ingredients" popover></div>
+  <div id="slicePicker" class="paper panel switch" role="group" aria-label="Choose a slice" popover></div>
+  <aside class="paper panel" id="menu" popover>
+    <button id="shelf">${icon('Store')}My Bakery</button>
+    <div id="controls" class="closed">
+      <button id="toggle" aria-expanded="false" aria-controls="rows"></button><div id="rows"></div>
+    </div>
+    <button id="help">${icon('CircleHelp')}How to play</button>
+    <section id="cameraArea">
+      <button id="cam"></button><small>Video stays on your device</small>
+      <small id="phone" hidden>Camera gestures require a computer</small>
     </section>
-    <nav id="steps" class="paper" aria-label="Baking steps"></nav>
-    <div class="actions"><button class="paper" id="slices" hidden></button><button class="paper" id="cut" hidden></button><button class="paper" id="front" title="Front view" hidden>${icon('Camera', 18)}Front view</button><button class="paper" id="save" title="Save photo" hidden>${icon('Download', 18)}Save photo</button><div class="go"><button id="back" class="round paper" aria-label="Back one step" title="Back one step">${icon('ArrowLeft', 22)}</button><button id="next"></button></div></div>
+    <button id="reset">${icon('RotateCcw')}Start over</button>
+  </aside>
+  <div class="paper" id="preview" hidden>
+    <div><video autoplay muted playsinline></video><canvas id="overlay" width="640" height="480"></canvas></div>
+    <button id="hideCam" aria-label="Collapse camera preview">${icon('ChevronDown', 17)}</button>
+    <span id="camInfo">Raise your hand</span>
+  </div>
+  <button id="showCam" class="paper" aria-label="Show camera preview" hidden>${icon('Video')}</button>
+  <div id="toast" class="paper" role="status" hidden></div>
+  <footer class="paper">
+    ${round('back', 'ArrowLeft', 'Back one step')}
+    <button id="stepButton" popovertarget="steps" title="All baking steps">
+      <span class="meter"><span id="stepNumber"></span></span>
+      <span class="stepCopy">
+        <span class="stepHead"><strong id="stepName"></strong>${icon('ChevronUp', 14)}</span>
+        <span id="hint"><span>Drag to knead</span></span>
+        <span id="stepNote"></span>
+        <span id="progress" hidden><span></span><i></i></span>
+      </span>
+    </button>
+    <div class="actions">
+      <button class="round" id="photoButton" aria-label="Photo options" title="Photo options" popovertarget="photoOptions" hidden>${icon('Camera')}</button>
+      <button id="cut" hidden></button><button id="slices" hidden></button>
+      <button id="next"></button>
+    </div>
   </footer>
+  <div class="paper panel" id="photoOptions" popover>
+    <button id="front">${icon('Camera', 17)}Front view</button>
+    <button id="save">${icon('Download', 17)}Save photo</button>
+  </div>
+  <nav id="steps" popover class="paper panel" aria-label="Baking steps"></nav>
   <dialog id="modal" class="paper"><button id="close" aria-label="Close">${icon('X')}</button><div id="message"></div><div id="options"></div></dialog>`
+  // Native popovers handle Escape, light dismissal and focus return.
+  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'photoOptions']) {
+    const panel = el(id)
+    panel.addEventListener('click', (e) => {
+      const item = (e.target as Element).closest('button')
+      if (!item || item.id === 'toggle' || item.closest('#mode, #pick')) return
+      panel.hidePopover()
+    })
+  }
 }
 // The step bar shows every step of the chosen flow; steps are not buttons,
 // since Back only moves one step at a time.
 export function drawSteps(steps: readonly Step[]) {
-  // the full bake's ten steps need a tighter bar on a narrow screen
-  el('steps').classList.toggle('many', steps.length > 6)
+  el('steps').dataset.count = String(steps.length)
   el('steps').innerHTML = steps
     .map(
       (s, i) =>
-        `${i ? '<i></i>' : ''}<div id="s${i}" class="step"><span>${s in drawing ? art(drawing[s as keyof typeof drawing]) : ''}</span>${label[s]}</div>`,
+        `<div id="s${i}" class="step"><span>${s in drawing ? art(drawing[s as keyof typeof drawing]) : ''}</span><span class="stepLabel">${label[s]}</span><small>${String(i + 1).padStart(2, '0')}</small></div>`,
     )
     .join('')
 }
@@ -98,23 +155,35 @@ export function drawKinds(
   off: (kind: string) => boolean = () => false,
 ) {
   const row = el('kinds')
+  el('cutCount').hidden = !!kinds
+  el('ingredient').hidden = !kinds
   if (!kinds) {
-    row.innerHTML =
+    row.hidePopover()
+    el('cutCount').innerHTML =
       `<span>${cuts ? cuts + ' of ' + most + ' cuts' : 'Drag to cut'}</span>` +
       Array.from({ length: most }, (_, i) => `<b class="${i < cuts ? 'made' : ''}"></b>`).join('')
     return
   }
-  row.innerHTML =
-    `<span>${kinds[chosen].name}</span>` +
-    Object.entries(kinds)
+  const current = kinds[chosen]
+  el('ingredient').innerHTML =
+    `<i class="sample" style="background:${current.swatch}"></i><span>${current.name}</span>${icon('ChevronDown', 15)}`
+  el('ingredient').title = current.name
+  row.innerHTML = Object.entries(kinds)
       .map(
         ([k, v]) =>
-          `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"${off(k) ? ' class="off"' : ''}><i style="background:${v.swatch}"></i></button>`,
+          `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"${off(k) ? ' class="off"' : ''}><i class="sample" style="background:${v.swatch}"></i>${v.name}</button>`,
       )
       .join('')
   row.querySelectorAll('button').forEach((b) => (b.onclick = () => pick(b.dataset.kind!)))
 }
 export function markSteps(at: number) {
+  const count = Number(el('steps').dataset.count)
+  const name = el('s' + at).querySelector('.stepLabel')!.textContent!
+  el('stepNumber').textContent = String(at + 1).padStart(2, '0')
+  el('stepName').textContent = name
+  el('stepButton').style.setProperty('--through', String((at + 1) / count))
+  el('stepButton').title = `Step ${at + 1} of ${count} · All baking steps`
+  el('stepNote').textContent = `Step ${at + 1} of ${count}`
   el('steps')
     .querySelectorAll('.step')
     .forEach((b, i) => {
@@ -131,7 +200,7 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
     icon(collapsed ? 'ChevronDown' : 'ChevronUp', 17)
   button('toggle').setAttribute('aria-expanded', String(!collapsed))
   el('controls').hidden = timed(stage) || document.body.dataset.plated === 'true'
-  // Each row is an icon tile (a hand pose, or the mouse/key move), its name and what it does
+  // Keep the illustrated hand gestures. Mouse controls already name their shortcut.
   const mac = navigator.platform.startsWith('Mac')
   let moves: [string, string, string][] = live
     ? [
@@ -274,8 +343,8 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
   if (live && g2) moves = hands[stage] ?? moves
   el('rows').innerHTML = moves
     .map(([tile, name, effect]) => {
-      const kind = !/\p{Extended_Pictographic}/u.test(tile) ? 'key' : tile.length > 3 ? 'pair' : ''
-      return `<div><i class="${kind}" aria-hidden="true">${tile}</i><p><b>${name}</b><small>${effect}</small></p></div>`
+      const gesture = /\p{Extended_Pictographic}/u.test(tile) ? `<i aria-hidden="true">${tile}</i>` : ''
+      return `<div>${gesture}<p><b>${name}</b><small>${effect}</small></p></div>`
     })
     .join('')
 }

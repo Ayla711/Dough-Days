@@ -72,6 +72,10 @@ export const flow = (quick = true) =>
 // Timed animations that take no input.
 export const timed = (s: Step) => s === 'rise' || s === 'proof' || s === 'bake'
 
+// Only the idle interval can be skipped, never a player action.
+export const canSkip = (stage: Step, progress: number, lidOn: boolean) =>
+  timed(stage) && progress < (stage === 'bake' && lidOn ? 0.5 : 1)
+
 // Back moves one step only, and never from a baked loaf to before the bake.
 export function canGoBack(steps: readonly Step[], at: number) {
   if (at <= 0 || at >= steps.length) return false

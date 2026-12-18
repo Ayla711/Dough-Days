@@ -1,624 +1,432 @@
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  background: #edc080;
-  color: #542f1c;
-}
-#studio,
-#ui,
-#scene,
-#room {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-#room {
-  object-fit: cover;
-}
-#scene {
-  touch-action: none;
-  outline: none;
-}
-#ui {
-  pointer-events: none;
-}
 @font-face {
-  font-family: Nunito;
-  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2');
-  font-weight: 200 1000;
+  font-family: 'DM Sans';
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2');
+  font-weight: 100 1000;
   font-display: swap;
 }
 @font-face {
-  font-family: Fraunces;
-  src: url('@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: Caveat;
-  src: url('@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2');
-  font-weight: 400 700;
+  font-family: Newsreader;
+  src: url('@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2');
+  font-weight: 200 800;
   font-display: swap;
 }
 :root {
-  --edge: clamp(20px, 2.55vw, 48px);
-  --cream: #fff9ea;
-  --shadow: 0 5px 17px #67341123, 0 2px 4px #67341119;
-  --ink: #522e1c;
-  --accent: #8a4a1b;
-  --gold: #e3a44c;
-  --gold-soft: #f6dba6;
-  font:
-    700 16px Nunito,
-    system-ui,
-    sans-serif;
+  color-scheme: dark;
+  --edge: clamp(14px, 2.1vw, 36px);
+  --top: max(env(safe-area-inset-top), clamp(14px, 2.7vh, 30px));
+  --bottom: max(env(safe-area-inset-bottom), clamp(15px, 3.4vh, 40px));
+  --bar: 44px;
+  --dock: 68px;
+  --panel-top: calc(var(--top) + var(--bar) + 10px);
+  --ink: #fff6e7;
+  --muted: #ecd7be;
+  --wheat: #ffdcac;
+  --line: #fbd5a63b;
+  --hover: #ffe4b518;
+  --panel: #45291cf7;
+  font: 500 14px/1.4 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -.012em;
   color: var(--ink);
   user-select: none;
 }
-body {
-  overflow: hidden;
-  height: 100dvh;
-  color: inherit;
-}
-[hidden] {
-  display: none !important;
-}
-#ui {
-  overflow: hidden;
-}
-header,
-footer {
-  position: absolute;
-  left: var(--edge);
-  right: var(--edge);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-header {
-  top: clamp(16px, 3.3vh, 42px);
-}
-footer {
-  bottom: clamp(20px, 4vh, 50px);
-}
-.paper {
-  background: #fffaecf7;
-  border: 1px solid #fffdf3d4;
-  box-shadow: var(--shadow);
-  border-radius: 23px;
-  backdrop-filter: blur(14px);
-}
-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  cursor: pointer;
-  color: inherit;
-  letter-spacing: -0.018em;
-  font:
-    800 16px Nunito,
-    sans-serif;
-  border: none;
-  background: transparent;
-  padding: 0;
-  border-radius: 99px;
-  pointer-events: auto;
-  transition:
-    transform 0.18s,
-    background-color 0.2s,
-    box-shadow 0.2s;
-}
-button:focus-visible {
-  outline: 3px solid #8a4a1b;
-  outline-offset: 3px;
-}
-button:disabled {
-  cursor: default;
-}
-button:enabled:hover {
-  background-color: #ffedcc;
-}
-button:enabled:active {
-  transform: scale(0.96);
-}
-.round,
-.brand,
-.switch,
-.cameraRow button,
-.actions button {
-  border-radius: 80px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  letter-spacing: -1.2px;
-  font:
-    750 27px Fraunces,
-    serif;
-  height: 58px;
-  padding: 0 22px 0 14px;
-}
-.brand img {
-  width: 43px;
-  transform: rotate(-6deg);
-}
-.tools,
-.switch,
-nav,
-.cameraRow,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-.round {
-  width: 48px;
-  height: 48px;
-}
-.round:disabled {
-  color: #b69d83;
-}
-.switch,
-nav,
-#toast,
-#progress,
-#phone {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.switch {
-  padding: 5px;
-  gap: 2px;
-}
-/* The Knead step's two switches side by side: which bake, and for Quick
-   bake, bread or muffin. */
-#bakes {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-#bakes .switch {
-  position: static;
-  transform: none;
-}
-#bakes button {
-  white-space: nowrap;
-}
-#bakes .switch[hidden] {
-  display: none;
-}
-.switch button {
-  padding: 0 20px;
-  height: 46px;
-  font-size: 16px;
-  gap: 8px;
-}
-#stretchTools button {
-  white-space: nowrap;
-}
-.switch button[aria-pressed='true'] {
-  background: var(--gold-soft);
-  box-shadow: inset 0 0 0 2px var(--gold);
-  color: #552c15;
-}
-.art {
-  width: 30px;
-  height: 30px;
-}
-#scene {
-  cursor: grab;
-}
-#scene:active {
-  cursor: grabbing;
-}
-#hint {
-  position: absolute;
-  left: 50%;
-  top: 18.7%;
-  color: #613013;
-  transform: translateX(-56%) rotate(-5deg);
-  font:
-    700 clamp(24px, 3.55vh, 42px)/1 Caveat,
-    cursive;
-  letter-spacing: -0.3px;
-  text-shadow:
-    0 1px 8px #ffda91,
-    0 0 15px #ffebc2;
-}
-#hint svg {
-  display: block;
-  position: absolute;
-  width: clamp(50px, 8vh, 92px);
-  left: 103%;
-  top: 51%;
-  transform: rotate(6deg);
-}
-#hint.high {
-  top: 15%;
-}
-#controls {
-  position: absolute;
-  right: var(--edge);
-  top: 52%;
-  transform: translateY(-50%);
-  width: 218px;
-  padding: 0 19px;
-  pointer-events: auto;
-  border-radius: 22px;
-}
-#toggle {
-  font-weight: 900;
-  font-size: 17px;
-  gap: 9px;
-  width: 100%;
-  height: 57px;
-}
-#toggle:hover {
-  background: none;
-  color: var(--accent);
-}
-#toggle svg:last-child {
-  margin-left: auto;
-}
-#rows {
-  display: grid;
-  gap: 2px;
-  border-top: 1px solid #e6d6be;
-  padding: 8px 0 14px;
-  font-size: 14px;
-}
-#rows div {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 5px 0;
-}
-#rows i {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  background: #f8edd9;
-  box-shadow: inset 0 0 0 1px #ecdcc2;
-  font:
-    normal 21px/1 'Apple Color Emoji',
-    'Segoe UI Emoji',
-    'Noto Color Emoji',
-    sans-serif;
-}
-#rows i.key {
-  font:
-    800 10.5px/1.1 Nunito,
-    sans-serif;
-  color: #70452a;
-  text-align: center;
-  padding: 0 3px;
-}
-#rows i.pair {
-  font-size: 15px;
-  letter-spacing: -2px;
-}
-#rows p {
-  margin: 0;
-  line-height: 1.2;
-}
-#rows b {
-  display: block;
-  font-weight: 750;
-}
-#rows small {
-  font-size: 12.5px;
-  color: #8a6446;
-}
-#controls.closed {
-  width: auto;
-  padding: 0 17px;
-  border-radius: 30px;
-}
-.closed #rows {
-  display: none;
-}
-#cameraArea {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-#cam {
-  height: 49px;
-  padding: 0 21px;
-  font-size: 15px;
-}
-#cam.live {
-  color: #486136;
-  background: #edf3d7;
-}
-#cameraArea small {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 12px;
-  text-shadow:
-    0 0 4px #ffddaf,
-    0 0 8px #ffe9c6,
-    0 0 10px #fff7d0;
-}
-#preview {
-  position: absolute;
-  width: 204px;
-  padding: 7px;
-  bottom: calc(100% + 14px);
-  border-radius: 18px;
-}
-#preview div {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4/3;
-  background: #4d3023;
-  border-radius: 12px;
-  overflow: hidden;
-}
-#preview video,
-#overlay {
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; background: #472a1e; overflow: hidden; }
+[hidden] { display: none !important; }
+#studio, #ui, #scene, #room {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
 }
-#preview video {
-  transform: scaleX(-1);
+#room { object-fit: cover; }
+#scene { touch-action: none; outline: none; cursor: grab; }
+#scene:active { cursor: grabbing; }
+#scene.blade { cursor: crosshair; }
+#ui { pointer-events: none; z-index: 2; }
+.paper {
+  color: var(--ink);
+  background: rgba(66, 37, 22, .89);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 16px #51240d2a, 0 1px 3px #381d1126;
+  border-radius: 15px;
+  backdrop-filter: blur(17px);
+  pointer-events: auto;
 }
-#hideCam {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 29px;
-  height: 29px;
-  background: var(--cream);
+button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: 10px;
+  min-height: 34px;
+  font-weight: 550;
+  pointer-events: auto;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .15s, background-color .15s, transform .15s;
 }
-/* Gesture 2.0 (?g2): what the game takes the hands to be doing. */
-#seen {
-  position: fixed;
-  top: 92px;
-  left: 20px;
-  z-index: 5;
-  padding: 8px 14px;
-  font-weight: 700;
-  white-space: pre-line;
-  pointer-events: none;
-}
-#seen::first-line {
-  font-size: 19px;
-}
-#camInfo {
-  text-align: center;
-  display: block;
-  font-size: 13px;
-  margin-top: 5px;
-}
-nav {
-  padding: 11px 23px;
-  gap: 4px;
-  border-radius: 30px !important;
-}
-nav button {
+button:enabled:hover { background-color: var(--hover); }
+button:active:enabled { transform: scale(.975); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--wheat); outline-offset: 2px; }
+button svg { flex: none; }
+.round, header .tools button, #plateTools button { width: 35px; height: 34px; }
+:is(.round, .tools, #menu, #plateTools) svg { width: 18px; height: 18px; }
+
+/* The centre rail only exists when the current step needs a tool. */
+header, .k-brand, .brand, .tools, .work-tools, .switch, #plateTools, #cutCount, .actions, footer {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 14px;
-  line-height: 1.2;
-  width: 62px;
-  border-radius: 14px;
-  padding: 0 0 2px;
+  align-items: center;
 }
-nav button span {
+header {
+  position: absolute;
+  top: var(--top);
+  left: var(--edge);
+  right: var(--edge);
+  justify-content: space-between;
+}
+header .paper { height: var(--bar); padding: 4px; }
+.k-brand { gap: 5px; }
+.brand {
+  gap: 8px;
+  padding: 0 13px 0 9px;
+  border-right: 1px solid var(--line);
+}
+.brand svg { width: 27px; color: var(--wheat); }
+.brand span {
+  font: 650 14px/1 'DM Sans', sans-serif;
+  letter-spacing: .118em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tools { gap: 2px; }
+#undo:disabled { display: none; }
+#more { color: var(--ink); }
+#more svg { width: 20px; }
+.work-tools {
+  width: max-content;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+}
+.work-tools:not(:has(> :not([hidden]))) { display: none; }
+#recipeButton, #ingredient, #sliceButton { padding: 0 10px; gap: 9px; }
+#recipeButton .sample { background: var(--flavour); }
+#bakeName { padding-right: 13px; margin-right: 3px; border-right: 1px solid var(--line); }
+#flavourName, #ingredient span { color: #ffead4; }
+#recipeButton svg, #ingredient svg, .stepHead svg { color: var(--muted); }
+.switch { gap: 2px; }
+.switch button { padding: 0 13px; font-size: 13px; color: var(--muted); }
+.switch button[aria-pressed='true'] { background: #ffddae25; color: var(--wheat); }
+#ingredient::before, #cutCount::before, #plateTools::before {
+  content: '';
+  height: 18px;
+  border-left: 1px solid var(--line);
+  margin-right: 4px;
+}
+#cutCount { gap: 5px; padding: 0 10px; }
+#cutCount b { width: 3px; height: 13px; background: var(--line); transform: rotate(20deg); }
+#cutCount b.made { background: var(--wheat); }
+#slicePicker { width: max-content; padding: 7px; }
+#slicePicker:not(:popover-open) { display: none; }
+#sliceButton svg { color: var(--muted); }
+#slicePicker button { position: relative; padding: 0; width: 38px; min-height: 38px; }
+#slicePicker button.dressed::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--wheat);
+}
+#plateTools { padding-left: 8px; }
+
+/* One step, one instruction and one primary action. */
+footer {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  min-height: var(--dock);
+  padding: 8px 9px;
+  gap: 6px;
+  border-radius: 22px !important;
+}
+#back { width: 30px; flex-shrink: 0; }
+#stepButton {
+  gap: 12px;
+  min-height: 48px;
+  min-width: 172px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 2px 18px 2px 7px;
+  border-radius: 14px;
+  white-space: normal;
+}
+.meter {
   display: grid;
   place-items: center;
-  position: relative;
-  width: 45px;
-  height: 43px;
-  border-radius: 16px;
-}
-nav button[aria-current='step'] {
-  color: #8a4a1b;
-  font-weight: 950;
-}
-nav button[aria-current='step'] span {
-  background: var(--gold-soft);
-}
-nav button:disabled {
-  color: #84644e;
-}
-nav button:disabled .art {
-  opacity: 0.8;
-  filter: saturate(0.72);
-}
-nav .art {
-  width: 34px;
-  height: 34px;
-}
-nav i {
-  width: 22px;
-  border-top: 3px dotted #d6ba94;
-  margin-top: -19px;
-}
-nav .done span:after {
-  content: '✓';
-  position: absolute;
-  right: -3px;
-  bottom: 0;
-  background: #8a4a1b;
-  width: 16px;
-  height: 16px;
-  color: white;
-  font-size: 11px;
-  border-radius: 50%;
-}
-.actions {
-  flex-direction: column;
-  align-items: flex-end;
-}
-#next,
-#ok {
-  background: #8a4a1b;
-  box-shadow:
-    0 4px 0 #5f3110,
-    0 7px 18px #5f311040;
-  color: #fff9ed;
-  font-size: 18px;
-  gap: 16px;
-  font-weight: 850;
-  padding: 0 26px;
-  height: 59px;
-  min-width: 174px;
-}
-#next:enabled:hover,
-#ok:hover {
-  background: #7a4016;
-  transform: translateY(-2px);
-}
-#next:disabled {
-  background: #ac7455;
-  color: #ffedcf;
-}
-#save,
-#front,
-#slices,
-#cut {
-  height: 46px;
-  padding: 0 18px;
-}
-#toast,
-#progress,
-#phone {
-  font-size: 15px;
-  text-align: center;
-  max-width: 84vw;
-  padding: 12px 22px;
-  border-radius: 25px;
-  width: max-content;
-}
-#toast {
-  bottom: calc(5vh + 104px);
-}
-#progress {
-  top: 14%;
-  min-width: 210px;
-}
-#progress div {
-  background: #ead9bf;
-  border-radius: 10px;
-  margin-top: 7px;
-  overflow: hidden;
-}
-#progress i {
-  display: block;
-  height: 5px;
-  background: #e3a44c;
-  border-radius: 10px;
-}
-dialog {
-  padding: 28px;
-  max-width: min(450px, 92vw);
-  max-height: 88dvh;
-  color: inherit;
-  pointer-events: auto;
-  font-weight: 600;
-  line-height: 1.55;
-}
-dialog::backdrop {
-  background: #411e0b66;
-  backdrop-filter: blur(6px);
-}
-h1 {
-  font: 700 28px Fraunces;
-  margin: 0 20px 14px 0;
-}
-#close {
-  position: absolute;
-  right: 15px;
-  top: 14px;
   width: 36px;
   height: 36px;
+  border-radius: 50%;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wheat);
+  font-variant-numeric: tabular-nums;
+  position: relative;
 }
-#options {
-  display: flex;
-  gap: 18px;
-  justify-content: flex-end;
-  margin-top: 22px;
+.meter::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(var(--wheat) calc(var(--through) * 1turn), #fff1d82b 0);
+  mask: radial-gradient(closest-side, transparent 86%, black 90%);
 }
-#ok {
-  font-size: 16px;
-  min-width: 106px;
+.stepCopy { display: grid; gap: 2px; max-width: 260px; }
+.stepHead { display: flex; align-items: center; gap: 6px; }
+.stepHead strong { font: 540 20px/1 Newsreader, Georgia, serif; letter-spacing: -.025em; padding-top: 3px; }
+#hint, #stepNote, #progress { color: var(--muted); font-size: 12px; line-height: 1.3; font-weight: 450; }
+#stepButton:has(:is(#hint, #progress):not([hidden])) #stepNote { display: none; }
+#progress { min-width: 136px; padding-bottom: 4px; position: relative; }
+#progress::after, #progress i {
+  position: absolute;
+  height: 2px;
+  bottom: 0;
+  left: 0;
+  border-radius: 2px;
+}
+#progress::after { content: ''; width: 100%; background: var(--line); }
+#progress i { background: var(--wheat); width: 0; }
+.actions { gap: 4px; }
+#next, #ok, #again, #slices, #cut {
+  padding: 0 19px;
+  min-width: 119px;
   height: 46px;
+  border-radius: 14px;
+  gap: 14px;
+  color: #512d1a;
+  background: #fff1d8;
+  box-shadow: inset 0 -2px 0 #c9935b45, 0 2px 6px #2b110825;
+  font-size: 14px;
+  font-weight: 650;
 }
-@media (max-width: 1030px) {
-  :root {
-    --edge: 18px;
-  }
-  .brand {
-    font-size: 23px;
-    height: 51px;
-    padding: 0 14px;
-  }
-  .brand img {
-    width: 36px;
-  }
-  .tools {
-    gap: 7px;
-  }
-  .round {
-    width: 42px;
-    height: 42px;
-  }
-  .switch button {
-    height: 41px;
-    padding: 0 14px;
-  }
-  nav {
-    gap: 0;
-    padding: 9px 14px;
-  }
-  nav i {
-    width: 14px;
-  }
-  nav button {
-    width: 56px;
-    font-size: 13px;
-  }
-  #controls {
-    width: 197px;
-    padding: 0 13px;
-  }
-  #cam {
-    padding: 0 13px;
-    font-size: 14px;
-  }
-  #next {
-    min-width: 136px;
-    padding: 0 18px;
-    font-size: 16px;
-    gap: 10px;
-    height: 52px;
-  }
-  #cameraArea small {
-    font-size: 11px;
-  }
+:is(#next, #ok, #again, #slices, #cut):enabled:hover { background: #fffcf1; }
+#next:disabled { box-shadow: none; color: #f9e4cf; background: #ffffff15; opacity: .78; }
+#next.skip { min-width: 90px; }
+body[data-stage='photo'] #next { display: none; }
+#cut:has(+ #slices:not([hidden])) { background: none; box-shadow: none; color: inherit; font-size: 0; min-width: 0; width: 34px; padding: 0; gap: 0; }
+#cut:has(+ #slices:not([hidden])):hover { background: var(--hover); }
+#toast {
+  position: absolute;
+  bottom: calc(var(--bottom) + var(--dock) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(85vw, 430px);
+  padding: 9px 15px;
+  text-align: center;
+  font-size: 13px;
+  pointer-events: none;
 }
+#ui:has(#steps:popover-open) #toast { display: none; }
+
+/* Secondary controls open on demand. */
+.panel, dialog.paper {
+  margin: 0;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 19px;
+  box-shadow: 0 16px 48px #3e190c47, 0 3px 8px #36120721;
+  max-width: calc(100vw - 2 * var(--edge));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.panel {
+  position: fixed;
+  inset: var(--panel-top) auto auto 50%;
+  transform: translateX(-50%);
+  width: 308px;
+  max-height: calc(100dvh - var(--panel-top) - 10px);
+}
+.panel h2, h1 {
+  font: 500 25px/1.2 Newsreader, Georgia, serif;
+  letter-spacing: -.032em;
+  margin: 3px 0 14px;
+}
+.panel h3 { font-weight: 550; font-size: 13px; margin: 17px 5px 6px; color: var(--muted); }
+.panel .switch { padding: 3px; background: #30100872; border-radius: 12px; }
+.panel .switch button { flex: 1; }
+#pick { margin-top: 6px; }
+#flavours, #kinds:popover-open { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+#kinds { width: 375px; padding: 9px; }
+.swatches button { padding: 0 9px; font-size: 13px; min-height: 38px; justify-content: flex-start; }
+.swatches button[aria-pressed=true] { background: #fff1d615; color: var(--wheat); }
+.sample {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  box-shadow: inset 0 0 0 1px #ffffff38, 0 1px 2px #0003;
+}
+.swatches button.off { opacity: .45; }
+#menu { left: auto; right: var(--edge); transform: none; width: 265px; padding: 8px; }
+#menu button { width: 100%; justify-content: flex-start; padding: 0 12px; min-height: 40px; gap: 12px; }
+#menu svg { color: var(--muted); }
+#toggle svg:last-child { margin-left: auto; }
+#controls.closed #rows { display: none; }
+#rows { background: #28090036; border-radius: 11px; padding: 4px 10px; }
+#rows > div { display: flex; gap: 10px; align-items: center; padding: 7px 0; }
+#rows p { margin: 0; font-size: 13px; }
+#rows i { font-style: normal; text-align: center; min-width: 40px; font-size: 18px; }
+#rows b { color: var(--wheat); font-weight: 550; }
+#rows p small { display: block; color: var(--muted); font-size: 12px; }
+#cameraArea { border-block: 1px solid var(--line); padding: 5px 0 10px; margin: 4px 0; }
+#cameraArea small { display: block; font-size: 11px; color: var(--muted); margin: -3px 0 0 42px; }
+#cam.live, #cam.live svg { color: var(--wheat); }
+#steps, #photoOptions {
+  top: auto;
+  bottom: calc(var(--bottom) + var(--dock) + 10px);
+  max-height: calc(100dvh - var(--bottom) - var(--dock) - 26px);
+  width: 246px;
+  padding: 8px;
+}
+#photoOptions { width: 175px; }
+#photoOptions button { width: 100%; justify-content: flex-start; padding: 0 11px; min-height: 40px; gap: 11px; }
+.step { display: flex; align-items: center; gap: 11px; padding: 6px 10px; border-radius: 10px; }
+.step .art { display: block; width: 24px; height: 24px; }
+.step small { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11px; }
+.step.done small { font-size: 0; }
+.step.done small::after { content: '✓'; color: var(--wheat); font-size: 13px; }
+.step.ahead { color: var(--muted); }
+.step.ahead .art { filter: grayscale(1); opacity: .75; }
+.step[aria-current=step] { color: var(--wheat); background: #ffe6bb14; }
+#preview, #seen, #showCam { position: absolute; left: var(--edge); bottom: var(--bottom); padding: 8px; }
+#preview { width: min(194px, 22vw); }
+#preview div { position: relative; aspect-ratio: 4/3; overflow: hidden; border-radius: 9px; }
+#preview video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+#preview video { transform: scaleX(-1); }
+#hideCam { background: var(--panel); width: 30px; position: absolute; right: 12px; top: 12px; }
+#camInfo { display: block; text-align: center; font-size: 12px; padding-top: 5px; }
+#seen { bottom: auto; top: var(--panel-top); white-space: pre-line; pointer-events: none; }
+
+/* Help, confirmations and saved bakes */
+dialog.paper { margin: auto; width: 425px; padding: 24px; max-height: 88dvh; line-height: 1.55; font-weight: 450; }
+dialog::backdrop { background: #2914086b; backdrop-filter: blur(6px); }
+dialog p { color: var(--muted); }
+dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
+#close, #shut { position: absolute; top: 15px; right: 14px; width: 36px; }
+#options, #bakery .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#options { justify-content: flex-end; margin-top: 20px; }
+#ok, #again { height: 40px; min-width: 98px; }
+#bakery { width: min(960px, 94vw); }
+#bakery .note, #date, .bake small, #recipe dt { color: var(--muted); font-size: 13px; }
+#none { text-align: center; margin: 42px 0; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 16px; }
+.bake { display: grid; justify-items: start; padding: 8px; text-align: left; white-space: normal; gap: 4px; }
+.bake img, #big { width: 100%; border-radius: 12px; }
+.bake img { aspect-ratio: 4/3; object-fit: cover; margin-bottom: 5px; }
+.bake b { overflow-wrap: anywhere; }
+#toWall { margin-bottom: 16px; }
+#one .pair { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(260px,1fr); gap: 20px; }
+.side { display: flex; flex-direction: column; gap: 9px; }
+#title { width: 100%; font: 500 22px Newsreader, serif; background: none; border: none; border-bottom: 1px solid var(--line); padding: 6px 0; }
+#recipe { display: grid; grid-template-columns: auto 1fr; gap: 9px 13px; padding: 12px; margin: 4px 0; border-radius: 10px; background: var(--hover); }
+#recipe dd { margin: 0; }
+#bakery .row button, #cancel { padding: 0 12px; }
+#sure span { width: 100%; }
+#bin, #gone { color: #ffb699; }
+
+@media (min-width: 741px) and (max-width: 1060px) {
+  .work-tools { position: static; transform: none; }
+}
+@media (min-width: 741px) and (max-width: 850px), (max-width: 385px) {
+  #kitchen span { display: none; }
+}
+@media (max-width: 985px) {
+  #kitchen b { display: none; }
+  .brand { padding: 0 8px 0 5px; }
+  .switch button { padding: 0 10px; }
+}
+@media (max-width: 820px) {
+  :root { --edge: 12px; }
+  #preview, #showCam { bottom: calc(var(--bottom) + var(--dock) + 8px); }
+}
+@media (max-width: 740px) {
+  #one .pair { display: block; }
+  #big { margin-bottom: 12px; }
+  #menu { top: calc(var(--top) + var(--bar) + 8px); }
+  :root { --panel-top: calc(var(--top) + 2 * var(--bar) + 16px); --dock: 62px; }
+  .work-tools { top: calc(var(--bar) + 8px); max-width: 100%; }
+  footer.paper { padding: 6px; border-radius: 19px; gap: 2px; }
+  #stepButton { min-width: 0; gap: 8px; padding: 2px 12px 2px 6px; }
+  .stepCopy { max-width: 185px; }
+  #progress { min-width: 0; }
+  .stepHead strong { font-size: 17px; }
+  #next, #cut, #slices { min-width: 0; padding: 0 14px; font-size: 13px; height: 42px; gap: 8px; }
+  #back { width: 28px; }
+  .meter { width: 30px; height: 30px; font-size: 12px; }
+  #recipeButton, #ingredient, #sliceButton { padding: 0 8px; gap: 7px; }
+  #ingredient { min-width: 0; }
+  #ingredient span { text-overflow: ellipsis; overflow: hidden; }
+  #kinds:popover-open { grid-template-columns: repeat(auto-fit, minmax(157px,1fr)); }
+
+}
+@media (max-width: 680px), (max-height: 540px) {
+  #cameraArea { padding: 12px; }
+  #cameraArea #cam, #cameraArea small:not(#phone) { display: none; }
+  #cameraArea #phone { margin: 0; }
+}
+@media (max-width: 470px) {
+  .brand { gap: 5px; }
+  .brand svg { width: 22px; }
+  .k-brand { gap: 0; }
+  .k-brand #kitchen { padding: 0 5px; }
+  .work-tools:has(#season:not([hidden])) #ingredient span { display: none; }
+  header .tools button, .round { width: 33px; }
+  .switch button { font-size: 12px; padding: 0 9px; }
+  body[data-stage='photo'] :is(.meter, #stepNote) { display: none; }
+  #stepButton { padding-right: 8px; }
+  #plateTools { padding-left: 2px; }
+  #plateTools button { width: 30px; }
+  #kinds:popover-open { grid-template-columns: 1fr 1fr; }
+  .swatches button { padding: 0 5px; font-size: 12px; white-space: normal; text-align: left; }
+  #cutCount span { display: none; }
+  #toast { bottom: calc(var(--bottom) + var(--dock) + 24px); }
+}
+@media (max-width: 385px) {
+  #stepButton .meter, #next svg, #cut:not(:has(+ #slices:not([hidden]))) svg, #slices svg { display: none; }
+  #next, #slices, #cut { padding: 0 11px; }
+  #plateTools button { width: 28px; }
+}
+@media (max-width: 350px) {
+  .brand svg { display: none; }
+}
+@media (max-height: 540px) {
+  :root { --top: 8px; --bottom: 8px; --bar: 39px; --dock: 52px; }
+  header .paper { padding: 2px; }
+  footer.paper { padding: 4px 6px; border-radius: 16px; }
+  #stepButton { min-height: 42px; }
+  #next, #cut, #slices { height: 38px; }
+  #toast { bottom: calc(var(--bottom) + var(--dock) + 6px); }
+  .stepCopy { gap: 0; }
+  .stepHead strong { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Scene effects and close-up photography */
 #fx,
 #glow {
   position: absolute;
@@ -673,752 +481,6 @@ body[data-stage='bake'] #glow {
     opacity: 0.65;
   }
 }
-#cameraArea small {
-  color: #50270e;
-  text-shadow:
-    0 0 3px #ffedd0,
-    0 0 6px #ffefd6,
-    0 0 9px #ffedd0,
-    0 0 16px #ffecd8;
-}
-body[data-stage='bake'] #cameraArea small {
-  color: #fff1ce;
-  text-shadow: 0 1px 4px #351100;
-}
-#phone {
-  background: #fffaeceb;
-  top: calc(50% + 30vw);
-  font-size: 12px;
-  padding: 6px 13px;
-}
-@media (max-width: 830px) {
-  :root {
-    --edge: 13px;
-  }
-  header {
-    top: 15px;
-  }
-  .brand {
-    font-size: 21px;
-    letter-spacing: -1px;
-    height: 44px;
-    gap: 6px;
-  }
-  .brand img {
-    width: 32px;
-  }
-  .round {
-    width: 39px;
-    height: 39px;
-  }
-  .round svg {
-    width: 19px;
-  }
-  .tools {
-    gap: 5px;
-  }
-  .switch {
-    top: 60px;
-    padding: 4px;
-  }
-  #bakes {
-    top: 60px;
-    gap: 6px;
-  }
-  #bakes .switch button {
-    padding: 0 9px;
-  }
-  .switch button {
-    font-size: 14px;
-    height: 37px;
-    gap: 5px;
-  }
-  .switch .art {
-    width: 25px;
-  }
-  footer {
-    bottom: 16px;
-    align-items: flex-end;
-    height: 145px;
-  }
-  nav {
-    width: min(406px, 100%);
-    bottom: 0;
-    justify-content: center;
-  }
-  .actions,
-  #cameraArea {
-    position: absolute;
-    bottom: 88px;
-  }
-  #cameraArea {
-    left: 0;
-  }
-  .actions {
-    right: 0;
-    flex-direction: row;
-  }
-  #controls {
-    top: 130px;
-    transform: none;
-    z-index: 3;
-  }
-  #toggle {
-    font-size: 14px;
-    height: 41px;
-  }
-  #hint {
-    top: calc(50% - 28vw);
-  }
-  #hint.high {
-    top: calc(50% - 31vw);
-  }
-  #toast {
-    bottom: 182px;
-    font-size: 13px;
-    padding: 9px 15px;
-  }
-  #progress {
-    top: 16%;
-  }
-}
-@media (max-width: 680px) {
-  #cam,
-  #cameraArea small,
-  #showCam,
-  #preview {
-    display: none !important;
-  }
-  #controls {
-    display: none;
-  }
-  #hint,
-  #hint.high {
-    top: calc(54% - 33vw);
-  }
-  #next,
-  #front,
-  #slices,
-  #cut,
-  #save {
-    height: 43px;
-    min-width: 0;
-    font-size: 15px;
-    gap: 7px;
-    padding: 0 19px;
-  }
-  .actions {
-    width: 100%;
-    justify-content: center;
-  }
-  nav {
-    padding: 8px 7px;
-    border-radius: 23px !important;
-  }
-  nav button {
-    font-size: 12px;
-  }
-  nav button span {
-    width: 40px;
-    height: 37px;
-    border-radius: 14px;
-  }
-  nav .art {
-    width: 29px;
-    height: 29px;
-  }
-  nav i {
-    width: clamp(4px, 2vw, 12px);
-  }
-  #toast {
-    bottom: auto;
-    top: 152px;
-  }
-  #progress {
-    top: 19%;
-  }
-  #phone {
-    top: calc(50% + 30vw);
-  }
-  body:not([data-stage='knead']) #phone {
-    display: none;
-  }
-}
-@media (max-width: 405px) {
-  .brand {
-    font-size: 18px;
-    padding: 0 9px;
-  }
-  .round {
-    width: 34px;
-    height: 34px;
-  }
-}
-@media (max-height: 720px) and (max-width: 830px) {
-  #phone {
-    top: 130px;
-  }
-  #hint,
-  #hint.high {
-    top: 24%;
-  }
-  #toast {
-    top: 18%;
-    bottom: auto;
-  }
-}
-@media (max-height: 540px) {
-  header {
-    top: 8px;
-  }
-  .brand {
-    font-size: 19px;
-    height: 38px;
-  }
-  .brand img {
-    width: 29px;
-  }
-  .round {
-    width: 34px;
-    height: 34px;
-  }
-  .switch {
-    top: 0;
-  }
-  .switch button {
-    height: 32px;
-    font-size: 13px;
-    padding: 0 11px;
-  }
-  .switch .art {
-    width: 20px;
-  }
-  #controls,
-  #cameraArea,
-  #phone {
-    display: none !important;
-  }
-  #hint,
-  #hint.high {
-    top: 16%;
-    font-size: 22px;
-  }
-  footer {
-    height: 64px;
-    bottom: 10px;
-    align-items: center;
-  }
-  nav {
-    position: static;
-    transform: none;
-    width: auto;
-    padding: 5px 8px;
-  }
-  nav button {
-    font-size: 11px;
-    width: 43px;
-  }
-  nav i {
-    width: 6px;
-  }
-  nav button span {
-    height: 29px;
-    width: 32px;
-  }
-  nav .art {
-    width: 24px;
-    height: 24px;
-  }
-  .actions {
-    width: auto;
-    bottom: auto;
-    position: static;
-  }
-  #next,
-  #front,
-  #slices,
-  #cut,
-  #save {
-    font-size: 13px;
-    min-width: auto;
-    padding: 0 12px;
-    height: 38px;
-  }
-  #toast,
-  #progress {
-    top: 17%;
-    bottom: auto;
-    font-size: 12px;
-    padding: 5px 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-@media (max-width: 680px) and (min-height: 541px) {
-  #hint {
-    top: calc(57.4% - 39vw);
-    font-size: 23px;
-  }
-  #hint.high {
-    top: calc(57.4% - 46vw);
-  }
-  #phone {
-    top: calc(58% + 24vw);
-  }
-}
-@media (max-width: 680px) and (max-aspect-ratio: 3/5) and (max-height: 740px) {
-  #phone {
-    top: 130px;
-  }
-}
-@media (max-width: 680px) and (min-aspect-ratio: 3/5) {
-  #phone {
-    top: 130px;
-  }
-  #hint,
-  #hint.high {
-    top: 26%;
-  }
-}
-@media (max-width: 830px) and (min-width: 681px) {
-  #hint {
-    top: calc(57.4% - min(33vw, 40vh));
-  }
-  #hint.high {
-    top: calc(57.4% - min(36vw, 43vh));
-  }
-}
-@media (max-width: 830px) and (max-height: 730px) and (min-height: 541px) {
-  #hint,
-  #hint.high {
-    display: none;
-  }
-}
-@media (max-height: 540px) and (max-width: 690px) {
-  .brand {
-    display: none;
-  }
-  header {
-    justify-content: flex-end;
-  }
-  .switch {
-    left: 0;
-    transform: none;
-  }
-}
-@media (max-width: 330px) {
-  .brand {
-    font-size: 16px;
-    padding: 0 6px;
-    gap: 4px;
-  }
-  .tools {
-    gap: 3px;
-  }
-  .round {
-    width: 31px;
-    height: 31px;
-  }
-}
-/* Step bar entries are labels, not buttons: Back moves one step at a time */
-nav .step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.2;
-  width: 62px;
-  padding: 0 0 2px;
-}
-nav .step span {
-  display: grid;
-  place-items: center;
-  position: relative;
-  width: 45px;
-  height: 43px;
-  border-radius: 16px;
-}
-nav .step[aria-current='step'] {
-  color: #8a4a1b;
-  font-weight: 950;
-}
-nav .step[aria-current='step'] span {
-  background: var(--gold-soft);
-}
-nav .step.ahead {
-  color: #84644e;
-}
-nav .step.ahead .art {
-  opacity: 0.8;
-  filter: saturate(0.72);
-}
-/* The full bake has ten steps: on a narrow screen they share the bar's
-   width, drop the dotted links and only the step in hand keeps its name */
-@media (max-width: 830px), (max-height: 540px) {
-  nav.many {
-    width: min(520px, 100%);
-    padding-left: 6px;
-    padding-right: 6px;
-    gap: 0;
-  }
-  nav.many i {
-    display: none;
-  }
-  nav.many .step {
-    flex: 1 1 0;
-    min-width: 0;
-    width: auto;
-    font-size: 0;
-    white-space: nowrap;
-  }
-  nav.many .step[aria-current='step'] {
-    font-size: 11px;
-  }
-  nav.many .step span {
-    width: min(100%, 38px);
-    height: 34px;
-    border-radius: 12px;
-  }
-  nav.many .art {
-    width: 26px;
-    height: 26px;
-  }
-}
-@media (max-height: 540px) {
-  nav.many {
-    width: auto;
-  }
-  nav.many .step {
-    flex: 0 0 34px;
-  }
-  nav.many .step span {
-    height: 29px;
-  }
-  nav.many .art {
-    width: 23px;
-    height: 23px;
-  }
-}
-.go {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.swatches {
-  position: absolute;
-  left: 50%;
-  top: 68px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 5px 8px 5px 16px;
-  border-radius: 80px;
-}
-.swatches[hidden] {
-  display: none;
-}
-.swatches span {
-  font-size: 14px;
-  font-weight: 800;
-  min-width: 92px;
-}
-.swatches button {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-}
-.swatches i {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px #6a391f55;
-}
-.swatches button[aria-pressed='true'] {
-  background: var(--gold-soft);
-  box-shadow: inset 0 0 0 2px var(--gold);
-}
-@media (max-width: 1030px) {
-  .swatches {
-    top: 60px;
-  }
-}
-@media (max-width: 830px) {
-  .swatches {
-    top: 106px;
-  }
-  .swatches button {
-    width: 30px;
-    height: 30px;
-  }
-}
-@media (max-height: 540px) {
-  .swatches {
-    top: 38px;
-    padding: 3px 6px;
-  }
-  .swatches span {
-    display: none;
-  }
-  .swatches button {
-    width: 28px;
-    height: 28px;
-  }
-  .swatches i {
-    width: 18px;
-    height: 18px;
-  }
-  #hint,
-  #hint.high {
-    top: 24%;
-  }
-}
-/* My Bakery: the header button, the wall of bakes, and one bake up close */
-#shelf {
-  width: auto;
-  padding: 0 17px 0 14px;
-  gap: 8px;
-  font-size: 15px;
-}
-#bakery {
-  width: min(980px, 94vw);
-  max-width: none;
-  padding: 30px 32px 28px;
-  overflow: auto;
-  user-select: text;
-}
-#shut {
-  position: absolute;
-  right: 15px;
-  top: 14px;
-  width: 36px;
-  height: 36px;
-}
-#bakery .note {
-  margin: -6px 0 20px;
-  font-size: 14px;
-  color: #8b6a55;
-}
-#bakery .note b {
-  color: var(--ink);
-  font-weight: 800;
-}
-#full {
-  margin: 0 0 18px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--gold-soft);
-  font-weight: 750;
-}
-#none {
-  margin: 44px 0 52px;
-  text-align: center;
-  font: 600 25px Caveat, cursive;
-  color: #8b6a55;
-}
-#grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 18px;
-}
-.bake {
-  display: grid;
-  gap: 2px;
-  justify-items: start;
-  padding: 8px 8px 11px;
-  border-radius: 18px;
-  background: #fffdf6;
-  box-shadow: inset 0 0 0 1px #ead9bf;
-  text-align: left;
-}
-.bake:hover {
-  box-shadow: inset 0 0 0 2px var(--gold);
-  transform: translateY(-2px);
-}
-.bake img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 12px;
-  margin-bottom: 7px;
-}
-.bake b {
-  padding: 0 5px;
-  font: 700 17px/1.2 Fraunces, serif;
-  overflow-wrap: anywhere;
-}
-.bake small,
-#date {
-  padding: 0 5px;
-  font-size: 13px;
-  font-weight: 650;
-  color: #8b6a55;
-}
-#toWall {
-  height: 36px;
-  padding: 0 14px 0 10px;
-  margin: -6px 0 16px -6px;
-  border-radius: 80px;
-  font-size: 15px;
-  gap: 6px;
-}
-#toWall:hover,
-#get:hover,
-#bin:hover,
-#keep:hover {
-  background: var(--gold-soft);
-}
-.pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(230px, 1fr);
-  gap: 26px;
-  align-items: start;
-}
-#big {
-  width: 100%;
-  border-radius: 16px;
-  box-shadow: 0 0 0 1px #ead9bf;
-}
-.side {
-  display: grid;
-  gap: 6px;
-}
-#title {
-  width: 100%;
-  padding: 5px 8px;
-  margin-left: -8px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  font: 700 26px/1.2 Fraunces, serif;
-  box-shadow: inset 0 -2px 0 #ead9bf;
-}
-#title:hover,
-#title:focus {
-  background: #fffdf6;
-  box-shadow: inset 0 0 0 2px var(--gold);
-  outline: none;
-}
-#date {
-  padding: 0;
-}
-/* The recipe card. Not `#card`: that is the close-up card over the kitchen. */
-#recipe {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 7px 16px;
-  margin: 14px 0 18px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: #fffdf6;
-  box-shadow: inset 0 0 0 1px #ead9bf;
-  font-size: 15px;
-}
-#recipe dt {
-  color: #8b6a55;
-  font-weight: 650;
-}
-#recipe dd {
-  margin: 0;
-  font-weight: 800;
-}
-#again {
-  height: 48px;
-  border-radius: 80px;
-  background: #8a4a1b;
-  box-shadow:
-    0 4px 0 #5f3110,
-    0 7px 18px #5f311040;
-  color: #fff9ed;
-  font-size: 16px;
-  font-weight: 850;
-}
-#again:hover {
-  background: #7a4016;
-  transform: translateY(-2px);
-}
-#bakery .row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-#get,
-#bin,
-#keep,
-#gone {
-  height: 40px;
-  padding: 0 15px;
-  border-radius: 80px;
-  font-size: 15px;
-  box-shadow: inset 0 0 0 1px #ead9bf;
-}
-#bin {
-  color: #a5422a;
-}
-#sure span {
-  flex: 1 1 100%;
-  font-weight: 750;
-}
-#gone {
-  background: #a5422a;
-  color: #fff9ed;
-  box-shadow: none;
-}
-@media (max-width: 1030px) {
-  #shelf {
-    width: 42px;
-    padding: 0;
-  }
-  #shelf span {
-    display: none;
-  }
-}
-@media (max-width: 680px) {
-  #bakery {
-    padding: 22px 18px;
-  }
-  .pair {
-    grid-template-columns: 1fr;
-  }
-  #grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 12px;
-  }
-}
-@media (max-width: 330px) {
-  #shelf {
-    width: 31px;
-  }
-}
-
-/* Cut counter in the Score row */
-.swatches b {
-  width: 6px;
-  height: 22px;
-  margin: 6px 5px;
-  border-radius: 3px;
-  background: #6a391f2e;
-  transform: rotate(24deg);
-}
-.swatches b.made {
-  background: var(--accent, #8a4a1b);
-}
-#scene.blade {
-  cursor: crosshair;
-}
-#scene.lid {
-  cursor: grab;
-}
 #card {
   position: absolute;
   inset: 0;
@@ -1443,7 +505,7 @@ nav .step.ahead .art {
   aspect-ratio: 3 / 2;
   border-radius: 26px;
   overflow: hidden;
-  border: 7px solid #fff8ea;
+  border: 1px solid var(--line);
   box-shadow: 0 24px 60px rgba(40, 18, 4, 0.45);
   background: #2b1a10;
   animation: card-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
@@ -1465,8 +527,8 @@ nav .step.ahead .art {
   transform: translateX(-50%);
   padding: 8px 18px;
   border-radius: 20px;
-  background: rgba(255, 248, 234, 0.92);
-  color: #5b3413;
+  background: var(--panel);
+  color: var(--ink);
   font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
@@ -1574,8 +636,10 @@ nav .step.ahead .art {
   font-size: 14px;
   cursor: pointer;
 }
-body[data-stage='bake'] #progress {
-  top: 2.5%;
+
+@media (max-width: 540px) {
+  #card .tools button { width: auto; height: 34px; padding: 0 11px; font-size: 12px; }
+  #card figcaption { padding: 5px 12px; font-size: 12px; font-weight: 550; }
 }
 #card .cast,
 #card .touch {
@@ -1607,443 +671,4 @@ body[data-stage='bake'] #progress {
   box-shadow: 0 1px 4px rgba(70, 36, 10, 0.45);
   transform-origin: 0 50%;
   pointer-events: none;
-}
-#cut[aria-pressed='true'] {
-  background: var(--gold-soft, #f6dfb4);
-}
-/* A kind that can't be used just now, e.g. a third sprinkle. */
-.swatches button.off {
-  opacity: 0.35;
-}
-
-/* ---- Keeping the controls clear of each other ----
-   The bottom row on a computer screen: camera button, step bar, actions.
-   They share the row as three columns, so the step bar can never slide
-   under its neighbours, and all stand on the row's bottom edge, so a tall
-   stack of Finish buttons doesn't lift the step bar into the kitchen. */
-@media (min-width: 831px) and (min-height: 541px) {
-  footer {
-    display: grid;
-    grid-template-columns: 1fr minmax(0, auto) 1fr;
-    align-items: end;
-    column-gap: 14px;
-  }
-  #cameraArea {
-    justify-self: start;
-  }
-  .actions {
-    grid-column: 3;
-    justify-self: end;
-  }
-  nav {
-    position: static;
-    transform: none;
-    grid-column: 2;
-    min-width: 0;
-  }
-  nav .step,
-  nav i {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  #hint {
-    top: max(18.7%, 146px);
-  }
-  /* Finish stacks up to five buttons on the right: the controls panel
-     moves up to stand clear of them. */
-  body[data-stage='photo'] #controls {
-    top: auto;
-    bottom: calc(clamp(20px, 4vh, 50px) + 299px);
-    transform: none;
-  }
-  /* The list of moves never reaches the header or the Next button: on a
-     low window it scrolls instead. */
-  #controls {
-    max-height: calc(100vh - 210px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-  /* A message stays between the camera button and the actions. */
-  #toast {
-    max-width: calc(100vw - 2 * var(--edge) - 2 * 232px);
-  }
-}
-@media (min-width: 831px) and (max-width: 1030px) and (min-height: 541px) {
-  nav .step {
-    width: 56px;
-    font-size: 13px;
-  }
-  nav i {
-    width: 14px;
-  }
-}
-/* On a low window Finish lays its buttons two to a row. */
-@media (min-width: 831px) and (min-height: 541px) and (max-height: 640px) {
-  body[data-stage='photo'] .actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    width: 330px;
-  }
-  body[data-stage='photo'] #controls {
-    bottom: calc(clamp(20px, 4vh, 50px) + 185px);
-  }
-}
-/* The full bake's ten steps: the bar tightens as the window narrows, first
-   closing up, then dropping the dotted links, then keeping only the name
-   of the step in hand, as on a phone. */
-@media (min-width: 831px) and (max-width: 1600px) and (min-height: 541px) {
-  nav.many {
-    gap: 0;
-    padding: 10px 14px;
-  }
-  nav.many i {
-    width: 8px;
-  }
-  nav.many .step {
-    width: 58px;
-    font-size: 13px;
-  }
-}
-@media (min-width: 831px) and (max-width: 1340px) and (min-height: 541px) {
-  nav.many i {
-    display: none;
-  }
-  nav.many .step {
-    width: 56px;
-    font-size: 12.5px;
-  }
-}
-@media (min-width: 831px) and (max-width: 1180px) and (min-height: 541px) {
-  nav.many {
-    padding: 8px 6px;
-  }
-  nav.many .step {
-    width: 44px;
-    font-size: 0;
-    white-space: nowrap;
-  }
-  nav.many .step[aria-current='step'] {
-    font-size: 11px;
-  }
-  nav.many .step span {
-    width: min(100%, 38px);
-    height: 34px;
-    border-radius: 12px;
-  }
-  nav.many .art {
-    width: 26px;
-    height: 26px;
-  }
-}
-/* Gesture 2.0's label sits under the name plate at any window height. */
-#seen {
-  top: calc(clamp(16px, 3.3vh, 42px) + 68px);
-  left: var(--edge);
-}
-@media (max-width: 1030px) {
-  #seen {
-    padding: 6px 11px;
-    font-size: 13px;
-  }
-  #seen::first-line {
-    font-size: 16px;
-  }
-  #toggle {
-    font-size: 15px;
-    white-space: nowrap;
-  }
-}
-.swatches span {
-  white-space: nowrap;
-}
-/* Tablets and phones held upright: the action buttons take a second row
-   rather than running under the camera button or off the screen. */
-@media (max-width: 830px) and (min-height: 541px) {
-  /* Camera button and actions on one line, the step bar under them,
-     whatever its height. */
-  footer {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: end;
-    gap: 10px 12px;
-    height: auto;
-  }
-  #cameraArea,
-  .actions {
-    position: static;
-    grid-row: 1;
-  }
-  .actions {
-    grid-column: 2;
-    justify-self: end;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    row-gap: 8px;
-  }
-  .actions button {
-    white-space: nowrap;
-  }
-  nav {
-    position: static;
-    transform: none;
-    grid-row: 2;
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-}
-@media (max-width: 680px) and (min-height: 541px) {
-  .actions {
-    justify-self: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  nav .step {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-    font-size: 12px;
-  }
-  nav .step span {
-    width: 40px;
-    height: 37px;
-    border-radius: 14px;
-  }
-  #front,
-  #slices,
-  #cut,
-  #save {
-    padding: 0 13px;
-    font-size: 14px;
-    gap: 6px;
-  }
-  /* Under the header come the tool switch, then the row of kinds or the
-     progress pill, then any message: each on a line of its own. */
-  #progress {
-    top: 122px;
-  }
-  #toast {
-    top: 190px;
-    bottom: auto;
-  }
-}
-/* The oven's timer goes under the header where that fills the width. */
-@media (max-width: 830px) and (min-height: 541px) {
-  body[data-stage='bake'] #progress {
-    top: 68px;
-  }
-}
-/* A tablet held upright: a message stays above both rows of actions. */
-@media (min-width: 681px) and (max-width: 830px) and (min-height: 541px) {
-  #toast {
-    bottom: 262px;
-  }
-}
-
-@media (max-width: 680px) and (max-aspect-ratio: 3/5) and (max-height: 740px),
-  (max-width: 680px) and (min-aspect-ratio: 3/5) {
-  #phone {
-    top: 158px;
-  }
-}
-@media (max-width: 405px) {
-  .swatches {
-    max-width: calc(100vw - 12px);
-    padding-left: 11px;
-  }
-  #progress {
-    font-size: 13px;
-    padding: 9px 15px;
-  }
-  .swatches span {
-    min-width: 0;
-    flex: 0 1 auto;
-    margin-right: 4px;
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .swatches button {
-    flex: none;
-    width: 27px;
-    height: 27px;
-  }
-}
-/* A phone on its side: one low row holds the step bar and every action, so
-   the Finish buttons keep only their icons and the step bar gives way. */
-@media (max-height: 540px) {
-  #bakes {
-    top: 0;
-  }
-  .swatches {
-    top: 44px;
-  }
-  #toast {
-    top: 140px;
-  }
-  #hint,
-  #hint.high {
-    top: 27%;
-  }
-  footer {
-    gap: 8px;
-  }
-  nav {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  nav .step {
-    flex: 0 1 auto;
-    width: 46px;
-    min-width: 0;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-  nav .step span {
-    width: 32px;
-    height: 29px;
-  }
-  nav .art {
-    width: 24px;
-    height: 24px;
-  }
-  nav:not(.many) .step {
-    width: auto;
-    min-width: 40px;
-    padding: 0 3px 2px;
-  }
-  nav.many .step {
-    flex: 0 1 auto;
-    width: 34px;
-    font-size: 0;
-  }
-  nav.many .step[aria-current='step'] {
-    font-size: 11px;
-  }
-  nav.many .art {
-    width: 23px;
-    height: 23px;
-  }
-  .actions {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    flex: none;
-    gap: 7px;
-  }
-  #front,
-  #save,
-  #cut,
-  #slices {
-    flex: none;
-    width: 38px;
-    padding: 0;
-    gap: 0;
-    font-size: 0;
-  }
-}
-/* Narrow as well, the scene button has the top left corner: the tool
-   switch goes under it, in the middle, and the progress pill under that. */
-@media (max-height: 540px) and (max-width: 690px) {
-  .switch {
-    left: 50%;
-    top: 44px;
-    transform: translateX(-50%);
-  }
-  #progress {
-    top: 94px;
-  }
-}
-/* Where only the step in hand keeps its name, that step is as wide as
-   its name, so the name stays inside the bar. */
-@media (max-width: 1180px), (max-height: 540px) {
-  nav.many .step[aria-current='step'] {
-    flex: none;
-    width: auto;
-    min-width: 34px;
-    padding-left: 3px;
-    padding-right: 3px;
-  }
-}
-
-#slicePicker span {
-  font-size: 14px;
-  margin: 0 6px 0 10px;
-}
-#bakes #slicePicker button {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-}
-@media (max-width: 830px), (max-height: 540px) {
-  #bakes #slicePicker button { width: 32px; height: 32px; }
-  #bakes #slicePicker { padding: 3px; }
-}
-body[data-topping='true'] #kinds { top: 60px; }
-@media (max-width: 830px) {
-  body[data-topping='true'] #kinds { top: 104px; }
-}
-@media (max-height: 540px) {
-  body[data-topping='true'] #kinds { top: 44px; }
-}
-@media (max-width: 830px) and (max-height: 540px) {
-  body[data-topping='true'] #kinds { top: 86px; }
-}
-/* The last step has no further progress to show. Leave the front of the
-   board clear when the photo actions wrap above a shallow tablet footer. */
-@media (max-width: 830px) and (min-height: 541px) and (max-height: 760px) {
-  body[data-topping='true'] #steps { display: none; }
-  body[data-topping='true'] .actions { gap: 6px; }
-  body[data-topping='true'] .actions button {
-    height: 40px;
-    min-width: 0;
-    padding: 0 12px;
-    font-size: 14px;
-  }
-}
-@media (min-width: 681px) and (max-width: 830px) and (min-height: 541px) {
-  body[data-topping='true'] #controls { top: 184px; }
-}
-
-#slicePicker button.dressed {
-  position: relative;
-}
-#slicePicker button.dressed::after {
-  content: '✓';
-  position: absolute;
-  bottom: -2px;
-  right: -1px;
-  border-radius: 50%;
-  background: #89502b;
-  color: #fff9ed;
-  font: bold 10px/14px sans-serif;
-  width: 14px;
-}
-body[data-topping='true'] #slices {
-  background: #ffdfa3;
-  color: #623312;
-}
-
-#plateTools {
-  top: 60px;
-}
-#plateTools button {
-  border-radius: 50%;
-  background: #f5dfbf;
-}
-#plateTools button:hover {
-  background: #f7c777;
-}
-#plateTools #arrange {
-  margin-left: 5px;
-  background: transparent;
-}
-@media (max-width: 830px) {
-  #plateTools { top: 104px; }
-}
-@media (max-height: 540px) {
-  #plateTools { top: 44px; }
-}
-@media (max-width: 690px) and (max-height: 540px) {
-  #plateTools { top: 86px; }
 }

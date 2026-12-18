@@ -28,6 +28,7 @@ import {
 import {
   flow,
   timed,
+  canSkip,
   canGoBack,
   snapshotFor,
   newRecipe,
@@ -1702,6 +1703,7 @@ function selectDough(f: Flavour) {
   recipe.flavour = f
   dough.tint(flavours[f])
   el('flavourName').textContent = flavours[f].name
+  el('recipeButton').style.setProperty('--flavour', flavours[f].swatch)
   for (const name of Object.keys(flavours))
     button('f-' + name).setAttribute('aria-pressed', String(name === f))
   dirty = true
@@ -1993,7 +1995,7 @@ function setCam(s: string, reason?: string) {
   button('cam').innerHTML =
     icon(live ? 'Video' : busy ? 'LoaderCircle' : 'VideoOff', 20) +
     (live
-      ? 'Camera on'
+      ? 'Turn camera off'
       : busy
         ? s === 'asking'
           ? 'Cancel camera'
@@ -2098,7 +2100,8 @@ function kinds() {
 }
 function view() {
   dirty = true
-  el('flavours').hidden = stage !== 'knead'
+  el('recipeButton').hidden = stage !== 'knead'
+  el('bakeName').textContent = full ? 'Full bake' : muffin ? 'Quick muffin' : 'Quick bread'
   // The full bake makes a loaf, shaped round or oval further on.
   el('pick').hidden = stage !== 'knead' || full
   el('shapeTools').hidden = stage !== 'shape'
@@ -2107,16 +2110,14 @@ function view() {
   const topped = stage === 'photo' && laid && !plated
   const pieceRow = el('slicePicker')
   el('plateTools').hidden = !plated
-  pieceRow.hidden = !topped && !plated
+  const sliceButton = button('sliceButton')
+  sliceButton.hidden = !topped && !plated
   if (topped || plated) {
-    if (pieceRow.childElementCount !== pieces.length + 1) {
-      pieceRow.innerHTML =
-        '<span>Slice</span>' +
-        pieces
-          .map(
-            (_, i) => `<button aria-label="Lay slice ${i + 1} flat" title="Slice ${i + 1}">${i + 1}</button>`,
-          )
-          .join('')
+    const current = plated ? selected : active
+    sliceButton.querySelector('span')!.textContent = 'Slice ' + (current + 1)
+    sliceButton.disabled = !settled
+    if (pieceRow.childElementCount !== pieces.length) {
+      pieceRow.innerHTML = pieces.map((_, i) => `<button>${i + 1}</button>`).join('')
       pieceRow
         .querySelectorAll('button')
         .forEach((b, i) => (b.onclick = () => (plated ? choosePlated(i) : selectSlice(i))))
@@ -2126,12 +2127,15 @@ function view() {
       b.classList.toggle('dressed', !plated && dressed.has(i))
       b.title = 'Slice ' + (i + 1) + (dressed.has(i) ? ' · Topped' : '')
       b.setAttribute('aria-label', 'Edit ' + b.title)
-      b.setAttribute('aria-pressed', String(i === (plated ? selected : active)))
+      b.setAttribute('aria-pressed', String(i === current))
       b.setAttribute('aria-disabled', String(!settled))
     })
   }
   el('fillTools').hidden = stage !== 'fill'
-  el('kinds').hidden = stage !== 'score' && stage !== 'fill' && !topped
+  if (stage !== 'score' && stage !== 'fill' && !topped) {
+    el('ingredient').hidden = el('cutCount').hidden = true
+    el('kinds').hidePopover()
+  }
   if (topped)
     drawKinds({ ...toppings, ...fruits }, topping, 0, 0, (k) => {
       topping = k as Topping | Fruit
@@ -2159,7 +2163,7 @@ function view() {
   button('slices').title = action
   button('cut').title = halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it'
   el('hint').hidden = touched || stage !== 'knead'
-  el('hint').classList.toggle('high', muffin)
+
   el('mode').hidden = stage !== 'knead'
   button('Full').setAttribute('aria-pressed', String(full))
   button('Quick').setAttribute('aria-pressed', String(!full))
@@ -2171,19 +2175,34 @@ function view() {
   el('progress').hidden = !timed(stage) && !['stretch', 'fold', 'shape'].includes(stage)
   button('undo').hidden = !['knead', 'score', 'stretch', 'fill', 'fold', 'shape'].includes(stage)
   button('undo').disabled = !history.length
-  button('save').disabled = button('front').disabled = !settled
-  button('save').hidden = button('front').hidden = stage !== 'photo'
+  button('photoButton').disabled = !settled
+  button('photoButton').hidden = stage !== 'photo'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
   const lidOn = potted && !lifted
-  const waiting = timed(stage) && progress < (lidOn ? 0.5 : 1)
+  const skipping = canSkip(stage, progress, lidOn)
   button('next').disabled =
-    waiting || (stage === 'stretch' && !sheetDone) || (stage === 'fold' && !folder.now.log)
-  canvas.classList.toggle('lid', lidOn && !waiting)
+    (stage === 'stretch' && !sheetDone) || (stage === 'fold' && !folder.now.log)
+  canvas.classList.toggle('lid', lidOn && !skipping)
   const last = at === steps.length - 1
-  button('next').innerHTML =
-    (last ? 'Bake again' : lidOn ? 'Lift the lid' : nextLabel[steps[at + 1]]) +
-    icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 21)
+  button('next').classList.toggle('skip', skipping)
+  button('next').innerHTML = skipping
+    ? 'Skip' + icon('ChevronsRight', 18)
+    : (last ? 'Bake again' : lidOn ? 'Lift the lid' : nextLabel[steps[at + 1]]) +
+      icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 18)
+  if (stage === 'fill') el('stepNote').textContent = 'Spread or sprinkle'
+  if (stage === 'score') el('stepNote').textContent = 'Drag to decorate'
+  if (last) {
+    if (plated || topped || halved || knife)
+      el('stepName').textContent = plated ? 'Arrange' : topped ? 'Toppings' : 'Slice'
+    el('stepNote').textContent = plated ? 'Drag to arrange' : topped ? 'Drag to add toppings' : halved ? 'Cut or lay out' : knife ? 'Draw a straight line' : 'Drag to turn'
+    button('cut').setAttribute('aria-label', button('cut').title)
+    button('next').title = 'Bake again'
+    button('reset').innerHTML = icon('RotateCcw') + 'Bake again'
+  } else {
+    button('next').removeAttribute('title')
+    button('reset').innerHTML = icon('RotateCcw') + 'Start over'
+  }
   document.body.dataset.stage = stage
   document.body.dataset.topping = String(topped)
   document.body.dataset.plated = String(plated)
@@ -2204,6 +2223,8 @@ const nextLabel: Partial<Record<Step, string>> = {
 function go(next: number) {
   if (next === at && next !== 0) return
   card.close()
+  for (const panel of document.querySelectorAll<HTMLElement>('#ui [popover]:popover-open'))
+    panel.hidePopover()
   spin = 0
   mend(false)
   knife = false
@@ -2378,19 +2399,13 @@ function go(next: number) {
   if (stage === 'score') {
     clay.powder.splice(0, 3, ...powders[powder].colour)
     setMode(mode)
-    toast('Dust it, brush on a glaze, or score it with the blade.')
   }
   if (stage === 'stretch') {
     setTool('hands')
-    toast('Pick up the rolling pin at bottom left, or stretch by hand.', 5000)
   } else roll?.putAway(true)
   if (stage === 'fill') {
     setScoop(arrived ? 'spread' : scoop)
-    toast('Spread a filling, then sprinkle up to two kinds of mix-ins.', 5000)
   }
-  if (stage === 'fold') toast('Fold it in three like a letter, press it down, then roll it up.', 5000)
-  if (stage === 'shape') toast('Pick a round or an oval loaf, then drag the dough toward you to draw it tight.', 5000)
-  if (stage === 'photo') toast('Fresh from the oven! Drag to turn your bake.')
   view()
   update(started, 0)
   if (stage === 'photo' && arrived) {
@@ -2476,8 +2491,18 @@ button('Spread').onclick = () => setScoop('spread')
 button('Dust').onclick = () => setMode('dust')
 button('Glaze').onclick = () => setMode('glaze')
 button('Score').onclick = () => setMode('cut')
-button('next').onclick = () =>
-  potted && !lifted ? liftLid() : at === steps.length - 1 ? startOver() : go(at + 1)
+button('next').onclick = () => {
+  if (waiting) return
+  if (canSkip(stage, progress, potted && !lifted)) {
+    // Run the same final frame as the clock. This also finishes the filling
+    // simulation before the next stage reads it. Lid lifting stays manual.
+    advanceTimer(performance.now(), true)
+    if (progress < 1) return
+  }
+  if (potted && !lifted) liftLid()
+  else if (at === steps.length - 1) startOver()
+  else go(at + 1)
+}
 button('back').onclick = () => {
   if (canGoBack(steps, at)) go(at - 1)
 }
@@ -2488,19 +2513,16 @@ button('toggle').onclick = () => {
   guidance(stage, camState === 'on', g2)
 }
 button('undo').onclick = undo
-button('reset').onclick = () => confirmReset()
+button('reset').onclick = () => stage === 'photo' ? startOver() : confirmReset()
 button('help').onclick = () =>
   modal(
     'How to play',
     `
-<p>Pick bread or a muffin, and a dough flavour. Drag over the dough to press, hold <b>Alt / Option</b> to pull, or <b>Shift</b> to smooth. Right-drag to turn it.</p>
-<p>Choose <b>Enable camera</b> to play with your hands. Raise your hand in good light. ${
-      g2
-        ? 'An open hand only moves the cursor. Turn your palm down and push down to flatten, point and tap down to poke, pinch and lift to pull, or punch down with a fist.'
-        : 'Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.'
-    }</p>
-<p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
-<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, choose <b>Cut it</b> and drag across the bake up to five times. Choose <b>Lay it out</b>, then tap a piece or its number to lay it flat. Drag over the flat slice to add a spread or fruit. Choose <b>Plate up</b> to serve the topped slices. Drag a slice to move it, or select its number and use the arrows to turn it. Shift-drag to rotate freely. Choose <b>Edit slices</b> to return.</p>`,
+<p><b>Start</b> · Open the flavour at the top to choose a full loaf or a quick bake. Drag to knead, hold Alt / Option to pull or Shift to smooth. Right-drag to turn.</p>
+<p><b>Follow the recipe</b> · The bottom bar shows your next move. Tap the step name for the full list. Use Skip during Rise, Proof or Bake to finish the wait.</p>
+<p><b>Decorate</b> · Pick a powder or glaze and drag to apply it. Use Score to make up to five cuts that open in the oven.</p>
+<p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Lay it out, tap a slice, then drag to add toppings. Plate up to arrange the slices. Use the arrows or Shift-drag to turn one.</p>
+<p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>`,
     'Got it',
     () => {},
   )
@@ -2586,12 +2608,11 @@ button('arrange').onclick = () => {
   displayPlate()
   keep()
 }
-button('slices').onclick = () => laid ? togglePlate() : layOut
+button('slices').onclick = () => laid ? togglePlate() : layOut()
 button('cut').onclick = () => {
   if (halved) mend()
   else {
     knife = !knife
-    if (knife) toast('Drag across the bake to cut it. One cut halves it, more make slices.')
     view()
   }
 }
@@ -2639,73 +2660,76 @@ function update(t: number, dt: number) {
   }
   // Keep a fully risen dough centred in the bowl if it gets turned.
   if (stage === 'rise' && progress === 1) rise(1)
-  if (timed(stage) && progress < 1 && !waiting) {
-    dirty = true
-    const ease = (k: number) => k * k * (3 - 2 * k),
-      part = (from: number, ms: number) => Math.min(1, Math.max(0, (t - from) / ms))
-    // In the pot the bake has two halves, with the lid lifted between.
-    const covered = potted ? part(started, 8000) : 0,
-      open = potted && lifted ? part(liftedAt + 700, 8000) : 0
-    progress = potted
-      ? 0.5 * covered + 0.5 * open
-      : part(started, stage === 'bake' ? 8500 : 6500)
-    const p = ease(progress)
-    if (potted && lifted && lidOff < 1) setLid(Math.max(lidOff, part(liftedAt, 1100)))
-    if (stage === 'rise') {
-      const lift = Math.min(1, Math.max(0, (p - 0.5) * 2))
-      fabric.visible = lift < 1
-      fabric.position.set(2 * lift, 2.8 * lift, -3 * lift)
-      fabric.rotation.z = 0.48 * lift
-      fabric.scale.y = 1 + 0.3 * p
-      rise(p)
-      if (fabric.visible) cover()
-    } else if (stage === 'proof') {
-      proofing(p)
-    } else if (potted) {
-      // Under the lid the dough springs up and its cuts open, but it
-      // stays pale; it only browns once the lid is off.
-      const up = ease(covered)
-      loaf.scale.setScalar((1.07 + 0.07 * up) * potFit)
-      dough.material.uniforms.sprung.value = up
-      dough.material.uniforms.bake.value = 0.17 * up + 0.83 * ease(open)
-      dough.material.uniforms.fire.value =
-        0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
-    } else {
-      loaf.scale.setScalar(1.07 + 0.07 * p)
-      dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value = p
-      dough.material.uniforms.fire.value =
-        0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
-    }
-    el('progress').querySelector('span')!.textContent =
-      progress < 1
-        ? stage === 'rise'
-          ? 'Letting it rise…'
-          : stage === 'proof'
-            ? 'Proofing in its basket…'
-            : !potted
-            ? 'Baking…'
-            : lifted
-              ? 'Lid off · 15 min'
-              : covered < 1
-                ? 'Lid on · 25 min'
-                : 'Lift the lid!'
-        : stage === 'rise'
-          ? steps[at + 1] === 'shape'
-            ? 'Risen! Ready to shape'
-            : 'Ready to dust and score!'
-          : stage === 'proof'
-            ? 'Proofed! Ready to dust and score'
-            : 'Golden and ready!'
-    el('progress').querySelector('i')!.style.width = progress * 100 + '%'
-    if (potted && covered === 1 && !lifted && button('next').disabled) {
-      view()
-      toast('Drag the lid up, or press Lift the lid.')
-      fx.ding()
-    }
-    if (progress === 1) {
-      view()
-      if (stage === 'bake') fx.ding()
-    }
+  if (timed(stage) && progress < 1 && !waiting) advanceTimer(t)
+}
+
+function advanceTimer(t: number, skip = false) {
+  dirty = true
+  const ease = (k: number) => k * k * (3 - 2 * k),
+    part = (from: number, ms: number) => skip ? 1 : Math.min(1, Math.max(0, (t - from) / ms))
+  // In the pot the bake has two halves, with the lid lifted between.
+  const before = progress
+  const covered = potted ? part(started, 8000) : 0,
+    open = potted && lifted ? part(liftedAt + 700, 8000) : 0
+  progress = potted
+    ? 0.5 * covered + 0.5 * open
+    : part(started, stage === 'bake' ? 8500 : 6500)
+  const p = ease(progress)
+  if (potted && lifted && lidOff < 1) setLid(Math.max(lidOff, part(liftedAt, 1100)))
+  if (stage === 'rise') {
+    const lift = Math.min(1, Math.max(0, (p - 0.5) * 2))
+    fabric.visible = lift < 1
+    fabric.position.set(2 * lift, 2.8 * lift, -3 * lift)
+    fabric.rotation.z = 0.48 * lift
+    fabric.scale.y = 1 + 0.3 * p
+    rise(p)
+    if (fabric.visible) cover()
+  } else if (stage === 'proof') {
+    proofing(p)
+  } else if (potted) {
+    // Under the lid the dough springs up and its cuts open, but it
+    // stays pale; it only browns once the lid is off.
+    const up = ease(covered)
+    loaf.scale.setScalar((1.07 + 0.07 * up) * potFit)
+    dough.material.uniforms.sprung.value = up
+    dough.material.uniforms.bake.value = 0.17 * up + 0.83 * ease(open)
+    dough.material.uniforms.fire.value =
+      0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
+  } else {
+    loaf.scale.setScalar(1.07 + 0.07 * p)
+    dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value = p
+    dough.material.uniforms.fire.value =
+      0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
+  }
+  el('progress').querySelector('span')!.textContent =
+    progress < 1
+      ? stage === 'rise'
+        ? 'Letting it rise…'
+        : stage === 'proof'
+          ? 'Proofing in its basket…'
+          : !potted
+          ? 'Baking…'
+          : lifted
+            ? 'Lid off · 15 min'
+            : covered < 1
+              ? 'Lid on · 25 min'
+              : 'Lift the lid!'
+      : stage === 'rise'
+        ? steps[at + 1] === 'shape'
+          ? 'Risen! Ready to shape'
+          : 'Ready to dust and score!'
+        : stage === 'proof'
+          ? 'Proofed! Ready to dust and score'
+          : 'Golden and ready!'
+  el('progress').querySelector('i')!.style.width = progress * 100 + '%'
+  if (potted && covered === 1 && !lifted && before < 0.5) {
+    view()
+    toast('Drag the lid up, or press Lift the lid.')
+    fx.ding()
+  }
+  if (progress === 1) {
+    view()
+    if (stage === 'bake') fx.ding()
   }
 }
 drawSteps(steps)
@@ -2772,8 +2796,8 @@ function compact() {
   if ((innerWidth <= 680 || innerHeight <= 540) && camState !== 'off')
     webcam.stop()
 
-  el('controls').classList.toggle('closed', narrow.matches)
-  el('phone').hidden = !narrow.matches || innerWidth > 680
+  el('controls').classList.add('closed')
+  el('phone').hidden = innerWidth > 680 && innerHeight > 540
   guidance(stage, camState === 'on', g2)
 }
 compact()
