@@ -238,18 +238,7 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
   function step(dt: number) {
     if (active <= 0) return false
     active -= dt
-    const count = Math.ceil(dt / 0.009)
-    const h = dt / count
-    for (let k = 0; k < count; k++) {
-      for (let i = 0; i < rest.length; i++) {
-        vel[i] += h * (950 * (rest[i] - shown[i]) - 40 * vel[i])
-        shown[i] += h * vel[i]
-        if (i % 3 === 1 && shown[i] < floor) {
-          shown[i] = floor
-          vel[i] = 0
-        }
-      }
-    }
+    easeDough(dt, rest, shown, vel)
     pos.needsUpdate = true
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
@@ -267,4 +256,21 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
     active = 0.6
   }
   return { begin, move, end, step, restore, cast, rest, strokes, smooth, powder, wake }
+}
+
+// The fold's extra samples must follow the same spring as the original skin.
+export function easeDough(dt: number, rest: Float32Array, shown: Float32Array, vel: Float32Array) {
+  if (dt <= 0) return
+  const count = Math.ceil(dt / 0.009)
+  const h = dt / count
+  for (let k = 0; k < count; k++) {
+    for (let i = 0; i < rest.length; i++) {
+      vel[i] += h * (950 * (rest[i] - shown[i]) - 40 * vel[i])
+      shown[i] += h * vel[i]
+      if (i % 3 === 1 && shown[i] < floor) {
+        shown[i] = floor
+        vel[i] = 0
+      }
+    }
+  }
 }

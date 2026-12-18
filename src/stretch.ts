@@ -68,8 +68,8 @@ function outline() {
         // How far round the outline this point is, for the dashes.
         float t=q.x>0.&&q.y>0.?size.y-r+r*atan(q.y,q.x):q.x>0.?abs(p.y):size.y-r+r*1.5708+(size.x-r-abs(p.x));
         float dash=smoothstep(.5,.56,abs(fract(t/.3)-.5)*2.);
-        float line=1.-smoothstep(.014,.03,abs(d));
-        gl_FragColor=vec4(1.,.97,.9,.62*fade*line*(1.-dash));}`,
+        float line=1.-smoothstep(.006,.022,abs(d));
+        gl_FragColor=vec4(1.,.97,.9,.38*fade*line*(1.-dash));}`,
     }),
   )
   mesh.rotation.x = -Math.PI / 2
@@ -125,7 +125,7 @@ export function stretching(
       shade.strength = mix
       blobs.forEach((b, i) => (b.material.uniforms.strength.value = full[i] * (1 - mix)))
       material.uniforms.band.value = Math.min(0.58, Math.max(0.05, seen.tall * 0.36))
-      guide.material.uniforms.fade.value = seen.cover >= enough ? 0.45 : 1
+      guide.material.uniforms.fade.value = 1 - T.MathUtils.smoothstep(seen.cover, 0.55, enough)
       // Pressing alone covers some of the board; what counts is the rest.
       // A thick slab rolled out to the outline is not a sheet yet.
       tell({
