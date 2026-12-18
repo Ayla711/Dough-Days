@@ -3,7 +3,7 @@ import * as T from 'three'
 import { floor, type buildLoaf } from './loaf.ts'
 import type { sculpt } from './sculpt'
 import type { props } from './props'
-import { pin, roller, seat, settle, rollTo, press, steer, board } from './sheet.ts'
+import { pin, pinPressure, roller, seat, settle, rollTo, press, steer, board } from './sheet.ts'
 
 type Kit = Awaited<ReturnType<typeof props>>
 type Point = { x: number; z: number }
@@ -181,10 +181,12 @@ export function rolling(
       const x = shown[i] * cos + shown[i + 2] * sin - r.x,
         z = -shown[i] * sin + shown[i + 2] * cos - r.z
       const across = z * r.ax - x * r.az
-      if (Math.abs(across) >= pin.radius || Math.abs(x * r.ax + z * r.az) > pin.half) continue
+      if (Math.abs(across) >= pin.radius) continue
+      const weight = pinPressure(x * r.ax + z * r.az)
+      if (!weight) continue
       const cap = floor + r.level + pin.radius - Math.sqrt(pin.radius ** 2 - across ** 2)
       if (shown[i + 1] > cap) {
-        shown[i + 1] = cap
+        shown[i + 1] += (cap - shown[i + 1]) * weight
         pressed = true
       }
     }

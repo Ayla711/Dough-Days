@@ -155,3 +155,75 @@ test('the first turn of the roll is tight, and no layer passes through its middl
   // The hole down the middle is small: the far edge is tucked in tight.
   assert.ok(least < high * 0.3, `the roll is hollow: ${least}`)
 })
+
+test('both outer bends stay round across the sheet and keep a closed skin', async () => {
+  const { creaseMesh } = await import('../src/crease.ts')
+  const d = buildLoaf(), flat = d.pos.array.slice()
+  for (let i = 0; i < flat.length; i += 3) {
+    flat[i] *= 1.6
+    flat[i + 1] = floor + (flat[i + 1] - floor) * 0.09
+    flat[i + 2] *= 1.1
+  }
+  const m = measure(flat), mesh = creaseMesh(d.geo, flat, m)
+  const index = mesh.geometry.index.array
+  assert.deepEqual(mesh.flat.subarray(0, flat.length), flat)
+  const out = new Float32Array(mesh.flat.length)
+  foldAll(mesh.flat, out, m, { left: 1, right: 1, press: 0, roll: 0 })
+  const edges = new Map()
+  for (let i = 0; i < index.length; i++) {
+    const a = index[i], b = index[i % 3 === 2 ? i - 2 : i + 1]
+    const key = Math.min(a,b) * out.length + Math.max(a,b)
+    edges.set(key, (edges.get(key) ?? 0) + 1)
+  }
+  for (const n of edges.values()) assert.equal(n, 2)
+  // Sample the actual interpolated silhouette between mesh vertices.
+  for (let row = -20; row <= 20; row++) {
+    const z = row * 0.04
+    let left = Infinity, right = -Infinity
+    for (let i = 0; i < index.length; i++) {
+      const a = 3 * index[i], b = 3 * index[i % 3 === 2 ? i - 2 : i + 1]
+      if (out[a + 2] > z || out[b + 2] <= z) continue
+      const t = (z - out[a + 2]) / (out[b + 2] - out[a + 2])
+      const x = out[a] + t * (out[b] - out[a])
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+    }
+    near(left, m.xa - m.thick - gap / 2, 0.003)
+    near(right, m.xb + m.thick * 1.5 + gap, 0.003)
+  }
+})
+
+test('undoing the tuck and leaving Fold restore the right mesh and dough state', async () => {
+  const { sculpt } = await import('../src/sculpt.ts')
+  const { folding } = await import('../src/folding.ts')
+  const d = buildLoaf(), clay = sculpt(d, null)
+  const flat = clay.rest.slice()
+  for (let i = 0; i < flat.length; i += 3) {
+    flat[i] *= 1.5
+    flat[i + 1] = floor + (flat[i + 1] - floor) * 0.1
+  }
+  clay.restore(flat)
+  const folder = folding(d, clay, null, () => {})
+  folder.show(true)
+  folder.start()
+  const pressed = { left: 1, right: 1, press: 1, roll: 0, log: false }
+  const saved = flat.slice()
+  foldAll(flat, saved, folder.strip, pressed)
+  clay.restore(saved)
+  folder.set(pressed)
+  const mesh = d.loaf.geometry
+  assert.notEqual(mesh, d.geo)
+  const before = mesh.attributes.position.array.slice()
+  assert.ok(before.length > saved.length)
+  assert.deepEqual(before.subarray(0, saved.length), saved)
+  folder.set({ ...pressed, roll: 1 })
+  folder.frame(0.5)
+  assert.equal(folder.now.log, true)
+  assert.equal(d.loaf.geometry, d.geo)
+  clay.restore(saved)
+  folder.set(pressed)
+  assert.deepEqual(d.loaf.geometry.attributes.position.array, before)
+  folder.show(false)
+  assert.equal(d.loaf.geometry, d.geo)
+  assert.deepEqual(clay.rest, saved)
+})

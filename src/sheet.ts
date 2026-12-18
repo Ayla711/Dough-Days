@@ -311,6 +311,10 @@ export function nearEdge(s: Survey, x: number, z: number, reach = 0.5) {
 /** The rolling pin: half the length of its barrel, its radius, and the
  *  thinnest it rolls dough. */
 export const pin = { half: 1.75, radius: 0.386, thin: 0.13 }
+// Pressure falls off beyond the ends of the barrel. Use the same falloff
+// for the moving skin and for the lasting indentation in the dough.
+export const pinPressure = (s: number) => 1 - smooth(pin.half, pin.half + 0.55, Math.abs(s))
+
 /** How far past the outline rolled dough can spread. */
 const spill = 0.15
 /** How much of the dough a pass squeezes out goes to making it wider. */
@@ -346,23 +350,10 @@ export const roller = (x = 0, z = 0): Roller => ({
   held: 0,
 })
 
-/** How far outside the outline, grown by `spill`, the table point (x, z)
- *  is; negative inside. */
-function outside(x: number, z: number) {
-  const r = board.corner + spill,
-    qx = Math.abs(x) - (board.x + spill - r),
-    qz = Math.abs(z) - (board.z + spill - r)
-  if (qx <= 0 || qz <= 0) return Math.max(qx, qz) - r
-  return Math.sqrt(qx * qx + qz * qz) - r
-}
-/** How freely dough at (x, z) can go the way (ex, ez): 1 with room to
- *  spare, 0 at the edge of where rolled dough may lie. Going back in is
- *  always free. */
-function room(x: number, z: number, ex: number, ez: number) {
-  if (Math.abs(x) < 1.95 && Math.abs(z) < 1.2) return 1
-  const here = outside(x, z),
-    there = outside(x + ex * 0.1, z + ez * 0.1)
-  return there <= here ? 1 : clamp(-there / 0.25, 0, 1)
+// Resist the outward component gradually. A tangential stroke can still
+// move along the rim, and rolling back never catches on a corner.
+function flow(x: number, push: number, extent: number) {
+  return x * push <= 0 ? push : push * smooth(extent + spill, extent - 0.36, Math.abs(x))
 }
 
 /** How high above the table the pin's underside is when it lies on the
@@ -456,14 +447,26 @@ export function rollTo(xyz: Float32Array, r: Roller, x: number, z: number, lip?:
       ex = -r.az * way,
       ez = r.ax * way
     // The dough's middle and reach along the pin, for spreading sideways.
-    let lo = 1e9,
+    let xx = 0,
+      zz = 0,
+      lo = 1e9,
       hi = -1e9
     for (let i = 0; i < xyz.length; i += 3) {
+      xx += xyz[i] ** 2
+      zz += xyz[i + 2] ** 2
       const s = (xyz[i] - r.x) * r.ax + (xyz[i + 2] - r.z) * r.az
       if (s < lo) lo = s
       if (s > hi) hi = s
     }
-    const mid = (lo + hi) / 2,
+    // Once the material has spread over the work area, subsequent passes
+    // level it without draining the centre into a stationary wall of dough.
+    // Track both axes so a long, narrow sheet still has room to widen.
+    const count = xyz.length / 3,
+      spreadX = Math.sqrt(xx / count) / board.x,
+      spreadZ = Math.sqrt(zz / count) / board.z,
+      giveX = smooth(0.7, 0.6, spreadX),
+      giveZ = smooth(0.76, 0.63, spreadZ),
+      mid = (lo + hi) / 2,
       reach = Math.max(0.5, (hi - lo) / 2),
       side = out * (0.35 + 0.65 * r.held) * 1.6
     let blocked = 0,
@@ -480,28 +483,25 @@ export function rollTo(xyz: Float32Array, r: Roller, x: number, z: number, lip?:
           cap = r.level * edge + pin.radius - Math.sqrt(r2 - t * t),
           over = xyz[i + 1] - floor - cap
         if (over > 0) {
-          const w = 1 - smooth(pin.half - 0.05, pin.half + 0.2, Math.abs(s))
+          const w = pinPressure(s)
           xyz[i + 1] -= over * w
           gave += over * w
         }
       }
       if (out <= 0) continue
       const w = along * smooth(-0.3, 0.3, t * way)
-      if (w > 0) {
-        const free = room(xyz[i], xyz[i + 2], ex, ez)
-        blocked += w * (1 - free)
-        ahead += w
-        xyz[i] += ex * out * w * free
-        xyz[i + 2] += ez * out * w * free
-      }
-      if (side > 0) {
-        const q = clamp((s - mid) / reach, -1, 1),
-          sx = r.ax * Math.sign(q),
-          sz = r.az * Math.sign(q),
-          by = side * Math.abs(q) * room(xyz[i], xyz[i + 2], sx, sz)
-        xyz[i] += sx * by
-        xyz[i + 2] += sz * by
-      }
+      const q = clamp((s - mid) / reach, -1, 1)
+      // Round off the corners as they approach the edge of the flour.
+      const radius2 = (xyz[i] / 3.15) ** 2 + (xyz[i + 2] / 2.6) ** 2
+      const corner = smooth(1, 0.83, radius2)
+      const dx = flow(xyz[i], ex * out * w, board.x) * giveX
+      const dz = flow(xyz[i + 2], ez * out * w, board.z) * giveZ
+      blocked += out * w - dx * ex - dz * ez
+      ahead += out * w
+      const vx = dx + flow(xyz[i], r.ax * side * q, board.x) * giveX
+      const vz = dz + flow(xyz[i + 2], r.az * side * q, board.z) * giveZ
+      xyz[i] += xyz[i] * vx > 0 ? vx * corner : vx
+      xyz[i + 2] += xyz[i + 2] * vz > 0 ? vz * corner : vz
     }
     r.held = ahead > 0 ? blocked / ahead : 0
   }

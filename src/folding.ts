@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { floor, type buildLoaf } from './loaf'
-import type { sculpt } from './sculpt'
-import { sheer, torn } from './sheet'
+import { floor, type buildLoaf } from './loaf.ts'
+import { easeDough, type sculpt } from './sculpt.ts'
+import { creaseMesh } from './crease.ts'
+import { sheer, torn } from './sheet.ts'
 import {
   carry,
   due,
@@ -16,7 +17,7 @@ import {
   type Strip,
   rollRadius,
   stackHeight,
-} from './fold'
+} from './fold.ts'
 
 // The Fold & roll step: the filled sheet is folded in three like a letter,
 // pressed, rolled up toward the player and tucked into a smooth log. fold.ts
@@ -76,6 +77,45 @@ export function folding(
       to[i + 2] = -x * sin + z * cos
     }
   }
+  // Keep undo snapshots and the later proofing mesh at their original size.
+  // The temporary geometry starts with those same vertices, then contains
+  // the extra samples needed to follow the tight turns.
+  function prepareCreases() {
+    const detail = creaseMesh(dough.geo, flat, m)
+    const extra = detail.flat.subarray(flat.length)
+    const pos = detail.geometry.getAttribute('position') as T.BufferAttribute
+    const shown = (pos.array as Float32Array).subarray(flat.length)
+    const target = new Float32Array(extra.length), speed = target.slice(), bent = target.slice()
+    loaf.geometry = detail.geometry
+    return {
+      bend(snap: boolean) {
+        foldAll(extra, bent, m, f)
+        spin(bent, target, -turn)
+        if (snap) {
+          speed.fill(0)
+          shown.set(target)
+        }
+      },
+      sync(dt: number) {
+        pos.array.set(dough.pos.array)
+        easeDough(dt, target, shown, speed)
+        pos.needsUpdate = true
+        detail.geometry.computeVertexNormals()
+        detail.geometry.computeBoundingSphere()
+      },
+    }
+  }
+  let creases: ReturnType<typeof prepareCreases> | undefined
+  function releaseCreases() {
+    if (!creases) return
+    loaf.geometry.dispose()
+    loaf.geometry = dough.geo
+    creases = undefined
+  }
+  function sync(dt: number) {
+    creases?.sync(dt)
+  }
+
   /** Sets the dough's look to how far the folding has gone. */
   function look() {
     const folded = on && !f.log
@@ -99,8 +139,13 @@ export function folding(
   }
   /** Bends the dough to where the folding has got to. */
   function shape(snap = false) {
-    if (f.log) log(dough.unit, out, m)
-    else foldAll(flat, out, m, f)
+    if (f.log) {
+      releaseCreases()
+      log(dough.unit, out, m)
+    } else {
+      foldAll(flat, out, m, f)
+      creases?.bend(snap)
+    }
     spin(out, xyz, -turn)
     if (snap) clay.restore(xyz)
     else clay.wake()
@@ -121,6 +166,9 @@ export function folding(
     }
     dough.laid.needsUpdate = true
     f = notFolded()
+    releaseCreases()
+    creases = prepareCreases()
+    creases.bend(true)
     settle = undefined
     holds.clear()
     look()
@@ -130,6 +178,11 @@ export function folding(
    *  dough's points are restored with it by whoever calls. */
   function set(to: Folded) {
     f = { ...to }
+    if (on && !f.log) {
+      creases ??= prepareCreases()
+      creases.bend(true)
+      sync(0)
+    } else releaseCreases()
     settle = undefined
     holds.clear()
     look()
@@ -137,6 +190,7 @@ export function folding(
   }
   function show(is: boolean) {
     on = is
+    if (!is) releaseCreases()
     holds.clear()
     settle = undefined
     look()
@@ -234,6 +288,7 @@ export function folding(
   }
   return {
     start,
+    sync,
     set,
     show,
     begin,

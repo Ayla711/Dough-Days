@@ -417,6 +417,10 @@ export function buildLoaf() {
         // Only its broad shape is lit this way; its fine grain would glitter.
         vec3 broad=normalize(normalize(N)-vec3(dFdx(marks)/max(.0001,length(u)),dFdy(marks)/max(.0001,length(v))*.86,-dFdy(marks)/max(.0001,length(v))*.5));
         lit+=sheet*(.62*clamp(dot(broad,vec3(-.45,0.,-.8)),-.2,.3)-.11*smoothstep(.6,1.,broad.y));
+        // The exposed curve picks up both the window light and the sheet
+        // light. Roll off their sum before it clips to a white stripe.
+        float highlight=max(0.,lit-.79);
+        lit-=sheet*highlight*highlight/(.22+highlight);
         // Darker toward whatever the dough stands on. On the counter that
         // is deep; seated in its pale plate, which throws light back up, the
         // shade is slight and the side away from the window is lifted too.

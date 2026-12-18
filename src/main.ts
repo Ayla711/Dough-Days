@@ -1138,6 +1138,7 @@ function animate(t: number) {
   const rolled = !!roll?.frame(dt)
   if (roll?.rolled()) sheet.changed()
   const moved = clay.step(dt)
+  if (moved) folder.sync(dt)
   roll?.fit()
   if (rolled) dirty = true
   sheet.frame(dt, moved, !!roll?.holds.size)
@@ -1923,11 +1924,11 @@ function report(r: Report) {
         ? 'A fine sheet!'
         : inHand === 'pin'
           ? r.flat
-            ? 'Roll it out to the dashed line'
+            ? 'Roll toward the edges'
             : 'Roll the dough flat'
           : !r.flat
             ? 'Press the dough flat'
-            : 'Pull the edges out to the dashed line'
+            : 'Gently stretch the edges'
   if (words !== told) el('progress').querySelector('span')!.textContent = told = words
   el('progress').querySelector('i')!.style.width = r.done * 100 + '%'
   if (sheetDone !== r.done >= 1) {

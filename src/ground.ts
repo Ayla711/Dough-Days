@@ -98,6 +98,7 @@ export function ground(renderer: T.WebGLRenderer, scene: T.Scene, loaf: T.Mesh) 
     clear = new T.Color()
   /** Works the shadow out again for the dough as it is now. */
   function bake() {
+    cast.geometry = loaf.geometry
     cast.position.copy(loaf.position)
     cast.quaternion.copy(loaf.quaternion)
     cast.scale.copy(loaf.scale)

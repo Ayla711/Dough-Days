@@ -67,3 +67,35 @@ test('pickup leaves the dough intact, then a single continuous drag can roll a f
   roll.frame(0.5)
   assert.deepEqual(pose.slice(0, 3), dock)
 })
+
+test('extra diagonal passes level a full sheet without emptying the middle or tearing corners', async () => {
+  const { sculpt } = await import('../src/sculpt.ts')
+  const dough = buildLoaf(), clay = sculpt(dough, null)
+  const rest = clay.rest
+  for (let i = 0; i < rest.length; i += 3) dough.lip.array[i / 3] = lipAt(dough.unit[i + 1])
+  const roll = rolling(dough, clay, { left: -5, right: 5, top: 3.24, bottom: -2.4 }, { lay() {} })
+  roll.take()
+  roll.frame(0.5)
+  for (let i = 0; i < 4; i++) {
+    roll.begin(1, 0.5, 0.45)
+    for (const [x, y] of [
+      [0.72, 0.45], [0.28, 0.45], [0.5, 0.3], [0.5, 0.6],
+      [0.5, 0.3], [0.75, 0.47], [0.3, 0.47], [0.5, 0.6],
+    ]) {
+      roll.move(1, x, y)
+      roll.frame(0.04)
+    }
+    roll.end(1)
+  }
+  const index = dough.geo.index.array
+  const s = survey(rest, index)
+  assert.ok(s.cover >= enough && s.tall < slab + 0.1)
+  assert.equal(s.holes, 0)
+  let longest = 0
+  for (let i = 0; i < index.length; i++) {
+    const a = 3 * index[i], b = 3 * index[i % 3 === 2 ? i - 2 : i + 1]
+    longest = Math.max(longest, Math.hypot(rest[a] - rest[b], rest[a + 2] - rest[b + 2]))
+    assert.ok((rest[a] / 3.15) ** 2 + (rest[a + 2] / 2.6) ** 2 < 1)
+  }
+  assert.ok(longest < 0.2, 'stretched triangle spans ' + longest)
+})
