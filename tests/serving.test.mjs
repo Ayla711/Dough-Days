@@ -112,3 +112,31 @@ test('two facing fruit toppings have room to slide back without touching', () =>
     assert.ok((b.x - a.x) / size - a.half - b.half >= gaps[i] - 1e-8)
   }
 })
+
+test('one to six slices fit the plate, cut side up, without sharing any space', () => {
+  const radius = 2.66
+  for (const angle of [0, -1.1, 2.78]) {
+    const { board, normal, corners } = fixture(shapes.at(-1), angle)
+    const order = [2, 0, 5, 3, 1, 4]
+    for (let count = 1; count <= order.length; count++) {
+      const selected = order.slice(0, count)
+      const plate = board.plate(selected, radius)
+      assert.deepEqual([...plate.keys()], selected)
+      const boxes = []
+      for (const [i, pose] of plate) {
+        const face = normal.clone().multiplyScalar(board.slots[i].side).applyQuaternion(pose.q)
+        assert.ok(face.dot(up) > 0.999999)
+        const box = corners(i, pose)
+        assert.ok(Math.abs(min(box, up)) < 1e-8)
+        for (const p of box) assert.ok(Math.hypot(p.x, p.z) <= radius * 0.75 + 1e-8)
+        const axes = [up.clone().applyQuaternion(pose.q), new Vector3()]
+        axes[1].crossVectors(axes[0], up)
+        for (const other of boxes)
+          assert.ok(
+            axes.some((axis) => min(box, axis) > max(other, axis) || min(other, axis) > max(box, axis)),
+          )
+        boxes.push(box)
+      }
+    }
+  }
+})

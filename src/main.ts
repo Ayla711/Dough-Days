@@ -1,3 +1,6 @@
+import { arrangement, type Placement } from './plating.ts'
+import { boardFrame } from './worktop.ts'
+import { bowlScale, bowlX, bowlY } from './bowl.ts'
 import { frameKitchen, ovenCorner } from './framing'
 import './style.css'
 import { background } from './calendar.ts'
@@ -194,32 +197,41 @@ for (const s of [underDish, dishCast]) s.renderOrder = -2
 const served = [touch, onDish, cast, underDish, dishCast]
 for (const s of served) s.visible = false
 const boardCamera = new T.PerspectiveCamera(25, 1, .25, 100)
+let stretchingView = false
+let framing: { half: number; back: number; front: number } | undefined
 function resize() {
   dirty = true
   const w = innerWidth,
     h = innerHeight
-  const s = Math.min(w * (w <= 680 ? 0.18 : w <= 830 ? 0.14 : 0.109), h * 0.177)
+  const usual = Math.min(w * (w <= 680 ? 0.18 : w <= 830 ? 0.14 : 0.109), h * 0.177)
+  const s = stretchingView ? Math.min(usual, h * 0.132, w * 0.153) : usual
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
   renderer.setSize(w, h, false)
   camera.left = -w / s / 2
   camera.right = -camera.left
-  camera.top = (h / s) * 0.574
+  camera.top = (h / s) * (stretchingView ? 0.608 : 0.574)
   camera.bottom = camera.top - h / s
   camera.position.set(0, 5.15, 8.57)
   camera.lookAt(0, 0, 0)
   camera.updateProjectionMatrix()
-  // A longer lens keeps the close-up playable while letting the board
-  // and all the toppings converge towards the same vanishing point.
-  const distance = 15.6
-  boardCamera.position.copy(camera.position).setLength(distance)
-  boardCamera.lookAt(0,0,0)
-  boardCamera.aspect = w/h
-  boardCamera.fov = T.MathUtils.radToDeg(2*Math.atan(h/(2*s*.958*distance)))
-  boardCamera.setViewOffset(w,h,0,-h*.057,w,h)
+  // Match the shallow angle of the bowl rim and flour ring. A longer
+  // lens limits the flare at the near corners of the board. Picking
+  // uses this same projection for the bread and all its toppings.
+  const { distance, origin, scale } = framing
+    ? boardFrame(w, h, usual * 0.925, framing.half, framing.back, framing.front)
+    : { distance: 34, origin: 0.557, scale: usual * 0.925 }
+  boardCamera.position.set(0, 0.51, 1).setLength(distance)
+  boardCamera.lookAt(0, 0, 0)
+  boardCamera.aspect = w / h
+  boardCamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * scale * distance)))
+  boardCamera.setViewOffset(w, h, 0, h * (0.5 - origin), w, h)
   boardCamera.updateMatrixWorld()
 }
 resize()
-window.addEventListener('resize', resize)
+window.addEventListener('resize', () => {
+  resize()
+  roll?.resize(innerWidth, innerHeight)
+})
 // Bread can bake in a Dutch oven: first under its lid, then, once the lid
 // is lifted, in the open until it browns. `inPot` shades the pot's floor
 // round the dough. The pot is put away for now (`usePot`): everything
@@ -285,6 +297,8 @@ function download(picture: HTMLCanvasElement, suffix = '') {
   a.click()
 }
 function frontView(stay: boolean) {
+  if (plated)
+    return card.show('plate', new T.Vector3(0, well, 0), plateRadius, 'Front view', { stay })
   if (halved)
     return card.show('board', new T.Vector3(0, well, 0), plank.scale.x, 'Front view', { stay })
   card.show(
@@ -371,7 +385,7 @@ const cane = basket(scene, camera, () => (dirty = true))
 // The shade between the dough and the basket's wall.
 const inBasket = shadow(2, 2, 0, 0, 0.8, 0.8)
 inBasket.visible = false
-let scoop: 'sprinkle' | 'spread' = 'sprinkle',
+let scoop: 'sprinkle' | 'spread' = 'spread',
   sprinkle: Sprinkle = 'petals',
   spread: Spread = 'jam'
 let muffin = false,
@@ -434,6 +448,11 @@ for (let i = 0; i < mostCuts; i++) {
 }
 const plank = board(scene, () => (dirty = true))
 const lighting = boardLight(scene)
+const dressed = new Set<number>()
+const plateRadius = 2.66
+const platter = dish.clone()
+platter.scale.set(plateRadius, 1, plateRadius)
+scene.add(platter)
 // A cut face: its outline, where its plane is, and its highest point.
 type Face = Section & {
   filling: T.CanvasTexture | null
@@ -457,7 +476,7 @@ let halved: Cut | undefined,
   crownY = 0,
   wholeSize = 1,
   tray: ReturnType<typeof serving> | undefined,
-  previousTray: typeof tray,
+  plated = false,
   active = -1,
   returning = -1,
   cutFrom = 0,
@@ -525,6 +544,12 @@ function onFace(x: number, y: number, i = active) {
   return { piece, k, face, distance: tau * mesh.scale.x,
     u: (xOnCut - face.from) / face.width, v: (o.y - low()) / (face.high - low()) }
 }
+function markDressed() {
+  if (dressed.has(active)) return
+  dressed.add(active)
+  view()
+}
+
 function spreadAt(id: number, x: number, y: number, at = onFace(x, y)) {
   const from = spreading.get(id)
   if (!at) return spreading.delete(id)
@@ -539,9 +564,10 @@ function spreadAt(id: number, x: number, y: number, at = onFace(x, y)) {
     if (from?.on === on && Math.hypot((at.u - from.u) * on.wide, (at.v - from.v) * on.high) < fruit.size * 0.9)
       return
     const cell = Math.floor(Math.random() * fruit.pieces)
-    if (surface.fruit.add(on, topping as Fruit, at.u, at.v, photos[topping], cell, (Math.random() - 0.5) * 2.4))
+    if (surface.fruit.add(on, topping as Fruit, at.u, at.v, photos[topping], cell, (Math.random() - 0.5) * 2.4)) {
       spreading.set(id, { on, u: at.u, v: at.v })
-    else if (!from) spreading.set(id, { on, u: -9, v: -9 })
+      markDressed()
+    } else if (!from) spreading.set(id, { on, u: -9, v: -9 })
     dirty = true
     return
   }
@@ -563,6 +589,7 @@ function spreadAt(id: number, x: number, y: number, at = onFace(x, y)) {
       i === 1 && from?.on !== on,
     )
   }
+  markDressed()
   surface.fruit.settle(on)
   spreading.set(id, { on, u: at.u, v: at.v })
   dirty = true
@@ -620,6 +647,7 @@ function layOut() {
   tray = serving(halved.n, edges, along, low(), crownY, cutFrom, wholeSize)
   plank.scale.set(tray.boardWidth, 1, tray.boardDepth / boardDeep)
   plank.position.z = tray.boardZ
+  frameBoard()
   // Prefer a middle slice, or the smaller half for a single cut.
   active = cuts.length === 1
     ? Number(tray.slots[1].half < tray.slots[0].half)
@@ -630,17 +658,7 @@ function layOut() {
 }
 
 function selectSlice(i: number) {
-  if (!tray || !halved || !settled || !pieces[i] || active === i) return
-  // Allow room on both sides of every cut, including when the two
-  // facing slices are both dressed. Open those slots before returning.
-  const gaps = cuts.map(({front,back}) => {
-    const room = (s: typeof front) => Math.max(s.fruit.height,
-      s.mesh.material.uniforms.painted.value ? .13 : .032)
-    return room(front) + room(back) + .028
-  })
-  previousTray = tray
-  tray = serving(halved.n, [span[0], ...cuts.map(c=>c.d), span[1]], along,
-    low(), crownY, cutFrom, wholeSize, gaps)
+  if (!tray || !halved || !settled || plated || !pieces[i] || active === i) return
   spreading.clear()
   returning = active
   active = i
@@ -651,12 +669,13 @@ function selectSlice(i: number) {
 // The geometry still contains the whole loaf. Match shader clipping and
 // compare depths of the visible crusts and the cut faces between them.
 function pickSlice(x: number, y: number) {
-  if (!tray || !halved) return
+  if (!tray || !halved) return -1
   const ray = boardRay(x,y)
   const [nx, nz] = halved.n
   let nearest = Infinity, picked = -1
   for (const [i, piece] of pieces.entries()) {
     const mesh = parts[i]
+    if (!mesh.visible) continue
     const at = onFace(x, y, i)
     if (at) {
       const distance = at.distance
@@ -676,35 +695,169 @@ function pickSlice(x: number, y: number) {
       }
     }
   }
-  if (picked >= 0) selectSlice(picked)
+  return picked
 }
 
 function serveFrame(t: number) {
   if (!tray) return
   const align = returning < 0 ? Math.min(1, t / 0.4) : 1
-  const widen = T.MathUtils.smoothstep(t, 0, .2)
-  if (previousTray) {
-    plank.scale.x = T.MathUtils.lerp(previousTray.boardWidth,tray.boardWidth,widen)
-    plank.scale.z = T.MathUtils.lerp(previousTray.boardDepth,tray.boardDepth,widen)/boardDeep
-    plank.position.z = T.MathUtils.lerp(previousTray.boardZ,tray.boardZ,widen)
-  }
+  // Once dressed, a slice always travels flat between the board and
+  // the plate. Bare slices can still return to their upright slots.
   for (const i of tray.slots.keys()) {
-    const out = i === returning ? Math.max(0, 1 - 2 * t)
-      : i !== active ? 0 : Math.max(0, returning < 0 ? (t - 0.4) / 0.6 : 2 * t - 1)
-    const next = tray.pose(i, align, out)
-    if (previousTray && widen < 1) {
-      const old = previousTray.pose(i,align,out)
-      next.p.lerp(old.p,1-widen)
-      next.size = T.MathUtils.lerp(old.size,next.size,widen)
+    const out =
+      i === returning
+        ? Math.max(0, 1 - 2 * t)
+        : i !== active
+          ? 0
+          : Math.max(0, returning < 0 ? (t - 0.4) / 0.6 : 2 * t - 1)
+    const flat = dressed.has(i)
+    parts[i].visible = !flat || out > 0
+    if (!parts[i].visible) continue
+    const next = tray.pose(i, align, flat ? 1 : out)
+    if (flat && out < 1) {
+      const travel = 1 - T.MathUtils.smoothstep(out, 0, 1)
+      next.p.x += (camera.right * 1.3 + tray.boardWidth) * travel
+      next.p.y += 0.32 * Math.sin(travel * Math.PI)
     }
-    const { p, q, size } = next
-    const mesh = parts[i]
-    mesh.position.copy(p)
-    mesh.position.y += well
-    mesh.quaternion.copy(q)
-    mesh.scale.setScalar(size)
+    placeSlice(i, next)
   }
 }
+
+function placeSlice(i: number, pose: { p: T.Vector3; q: T.Quaternion; size: number }) {
+  const mesh = parts[i]
+  mesh.position.copy(pose.p)
+  mesh.position.y += well
+  mesh.quaternion.copy(pose.q)
+  mesh.scale.setScalar(pose.size)
+}
+
+function frameBoard() {
+  const depth = plank.scale.z * boardDeep
+  framing =
+    halved && !plated
+      ? { half: plank.scale.x, back: plank.position.z - depth, front: plank.position.z + depth }
+      : undefined
+  resize()
+}
+
+let servingPlate: ReturnType<typeof arrangement> | undefined
+let selected = -1
+let dragging: { id: number; start: T.Vector3; at: Placement; rotate: boolean } | undefined
+
+// Include raised toppings when a second slice rests on this one.
+function fruitSupports(i: number) {
+  const piece = pieces[i]
+  const surface = tray!.slots[i].side > 0 ? piece.hi?.front : piece.lo?.back
+  if (!surface) return []
+  return surface.mesh.children.map((fruit) => {
+    fruit.updateMatrix()
+    const geometry = (fruit as T.Mesh).geometry
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    return new T.Vector3(0, 0, geometry.boundingBox!.max.z)
+      .applyMatrix4(fruit.matrix)
+      .applyMatrix4(surface.mesh.matrix)
+  })
+}
+
+function displayPlate() {
+  if (!servingPlate) return
+  const layout = servingPlate.layout()
+  const above: [number, number][][] = []
+  for (const [i, outline] of [...servingPlate.shadows].reverse()) {
+    const piece = pieces[i]
+    const face = tray!.slots[i].side > 0 ? piece.hi?.front : piece.lo?.back
+    face?.cover(above, 2 * plateRadius)
+    above.push(outline)
+  }
+  pieces.forEach((_, i) => {
+    const pose = layout.get(i)
+    parts[i].visible = !!pose
+    if (pose) placeSlice(i, pose)
+  })
+  lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts)
+  dirty = true
+}
+
+function choosePlated(i: number) {
+  if (!servingPlate?.settings.has(i)) return
+  selected = i
+  view()
+}
+
+function rotatePlated(step: number) {
+  const at = servingPlate?.settings.get(selected)
+  if (!at || !plated) return
+  servingPlate!.move(selected, { ...at, turn: at.turn + (step * Math.PI) / 18 })
+  displayPlate()
+  keep()
+}
+
+const tablePlane = new T.Plane(upright, -well)
+function platePoint(e: PointerEvent) {
+  return boardRay(e.clientX, e.clientY).ray.intersectPlane(tablePlane, new T.Vector3())
+}
+
+function grabPlated(e: PointerEvent) {
+  if (!settled || dragging || !servingPlate) return
+  const i = pickSlice(e.clientX, e.clientY)
+  const start = platePoint(e)
+  const at = servingPlate.settings.get(i)
+  if (!at || !start) return
+  choosePlated(i)
+  dragging = { id: e.pointerId, start, at, rotate: e.shiftKey || e.button === 2 }
+  canvas.setPointerCapture(e.pointerId)
+}
+
+function dragPlated(e: PointerEvent) {
+  if (!dragging || dragging.id !== e.pointerId || !servingPlate) return
+  const p = platePoint(e)
+  if (!p) return
+  const { start, at, rotate } = dragging
+  const next = { ...at }
+  if (rotate) {
+    next.turn += Math.atan2(start.z - at.z, start.x - at.x) - Math.atan2(p.z - at.z, p.x - at.x)
+  } else {
+    next.x += p.x - start.x
+    next.z += p.z - start.z
+  }
+  servingPlate.move(selected, next)
+  displayPlate()
+}
+
+function togglePlate() {
+  if (!tray || !laid || !settled) return
+  spreading.clear()
+  platter.visible = plated = !plated
+  plank.visible = !plated
+  frameBoard()
+  if (plated) {
+    // With no toppings yet, offer a plate of plain slices.
+    const indices = dressed.size ? [...dressed] : [...tray.slots.keys()]
+    const previous = servingPlate?.settings
+    servingPlate = arrangement(
+      tray.plate(indices, plateRadius),
+      tray.slots,
+      pieces,
+      plateRadius,
+      fruitSupports,
+    )
+    if (previous && previous.size === indices.length && indices.every((i) => previous.has(i))) {
+      for (const [i, at] of previous) servingPlate.move(i, at)
+    }
+    selected = indices.includes(active) ? active : indices[0]
+    displayPlate()
+  } else {
+    for (const cut of cuts) {
+      cut.front.cover([], 0)
+      cut.back.cover([], 0)
+    }
+  }
+  dragging = undefined
+  // Refresh the face occlusion and contact shadows before taking a photo.
+  move(1)
+  view()
+}
+
 /** One more cut through the served bake. */
 function slice(cut: Cut) {
   const xyz = clay.rest,
@@ -741,6 +894,7 @@ function slice(cut: Cut) {
     const r = boardWide * reach * loaf.scale.x
     plank.scale.set(r, 1, r)
     plank.position.z = 0
+    frameBoard()
     cut = halved
     toast('Cut again for slices, up to ' + mostCuts + ' cuts, or lay it out.')
   } else {
@@ -778,6 +932,7 @@ function mend(show = true) {
     for (const side of [cut.front, cut.back]) {
       side.mesh.removeFromParent()
       side.fruit.dispose()
+      side.mesh.material.uniforms.overhead.value?.dispose()
       side.mesh.material.dispose()
     }
     cut.filling?.dispose()
@@ -789,10 +944,15 @@ function mend(show = true) {
   halved = undefined
   settled = true
   laid = fifth = false
-  previousTray = tray = undefined
+  tray = undefined
+  platter.visible = plated = false
+  dressed.clear()
+  dragging = servingPlate = undefined
+  loaf.visible = true
   active = returning = -1
   loaf.scale.setScalar(wholeSize)
   plank.visible = false
+  frameBoard()
   for (const more of parts.slice(1)) more.visible = false
   lighting.mesh.visible = false
   loaf.position.copy(home)
@@ -870,10 +1030,11 @@ canvas.onpointerdown = (e) => {
   }
   if (timed(stage)) return
   // Choose a slice on the back row, or paint the flat slice in front.
+  if (plated) return grabPlated(e)
   if (halved && laid) {
     if (settled && e.button !== 2) {
       const at = onFace(e.clientX, e.clientY)
-      if (!at) return pickSlice(e.clientX, e.clientY)
+      if (!at) return selectSlice(pickSlice(e.clientX, e.clientY))
       canvas.setPointerCapture(e.pointerId)
       spreadAt(e.pointerId, e.clientX, e.clientY, at)
     }
@@ -918,6 +1079,7 @@ canvas.onpointerdown = (e) => {
   begin(e.pointerId, pointerTool(e), x, y)
 }
 canvas.onpointermove = (e) => {
+  if (plated) return dragPlated(e)
   if (lifting?.id === e.pointerId)
     setLid(Math.min(0.5, (lifting.from - e.clientY) / (2.2 * scale())))
   if (drawing.has(e.pointerId))
@@ -941,6 +1103,11 @@ canvas.onpointermove = (e) => {
   shaper.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
 }
 canvas.onlostpointercapture = (e) => {
+  if (dragging?.id === e.pointerId) {
+    dragging = undefined
+    keep()
+    return
+  }
   if (lifting?.id === e.pointerId) {
     // Raised far enough, the lid comes off; otherwise it settles back.
     lifting = undefined
@@ -982,10 +1149,10 @@ function animate(t: number) {
   if (!changed) {
     const k = Math.max(innerWidth / 1672, innerHeight / 941)
     renderer.setScissor(
-      innerWidth / 2 - 760 * k,
-      innerHeight / 2 + 152 * k,
-      404 * k,
-      192 * k,
+      innerWidth / 2 + (bowlX(76) - 836) * k,
+      innerHeight / 2 + (470.5 - bowlY(318.5)) * k,
+      404 * bowlScale * k,
+      192 * bowlScale * k,
     )
     renderer.setScissorTest(true)
   }
@@ -1312,7 +1479,7 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
   }
   if (stage === 'score' && mode !== 'cut') brush = mode
   const now = { due: folder.now.log ? undefined : due(folder.now), laid, pin: inHand === 'pin' }
-  const does = timed(stage) ? undefined : act(stage, grip, seen.touching, now)
+  const does = timed(stage) || plated ? undefined : act(stage, grip, seen.touching, now)
   if (does !== r.does) {
     letGo(id)
     r.does = does
@@ -1503,6 +1670,7 @@ button('Roll').disabled = true
 import('./props').then(async ({ props }) => {
   kit = await props(renderer)
   roll = rolling(dough, clay, camera, kit, () => remember(snapshot()))
+  roll.resize(innerWidth, innerHeight)
   button('Roll').disabled = false
   dirty = true
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
@@ -1935,18 +2103,29 @@ function view() {
   el('shapeTools').hidden = stage !== 'shape'
   el('stretchTools').hidden = stage !== 'stretch'
   el('season').hidden = stage !== 'score'
-  const topped = stage === 'photo' && laid
+  const topped = stage === 'photo' && laid && !plated
   const pieceRow = el('slicePicker')
-  pieceRow.hidden = !topped
-  if (topped) {
+  el('plateTools').hidden = !plated
+  pieceRow.hidden = !topped && !plated
+  if (topped || plated) {
     if (pieceRow.childElementCount !== pieces.length + 1) {
-      pieceRow.innerHTML = '<span>Slice</span>' + pieces.map((_, i) =>
-        `<button aria-label="Lay slice ${i + 1} flat" title="Slice ${i + 1}">${i + 1}</button>`,
-      ).join('')
-      pieceRow.querySelectorAll('button').forEach((b, i) => b.onclick = () => selectSlice(i))
+      pieceRow.innerHTML =
+        '<span>Slice</span>' +
+        pieces
+          .map(
+            (_, i) => `<button aria-label="Lay slice ${i + 1} flat" title="Slice ${i + 1}">${i + 1}</button>`,
+          )
+          .join('')
+      pieceRow
+        .querySelectorAll('button')
+        .forEach((b, i) => (b.onclick = () => (plated ? choosePlated(i) : selectSlice(i))))
     }
     pieceRow.querySelectorAll('button').forEach((b, i) => {
-      b.setAttribute('aria-pressed', String(i === active))
+      b.hidden = plated && !servingPlate?.settings.has(i)
+      b.classList.toggle('dressed', !plated && dressed.has(i))
+      b.title = 'Slice ' + (i + 1) + (dressed.has(i) ? ' · Topped' : '')
+      b.setAttribute('aria-label', 'Edit ' + b.title)
+      b.setAttribute('aria-pressed', String(i === (plated ? selected : active)))
       b.setAttribute('aria-disabled', String(!settled))
     })
   }
@@ -1957,20 +2136,26 @@ function view() {
       topping = k as Topping | Fruit
       view()
     })
-  button('slices').hidden = stage !== 'photo' || !halved || laid
+  button('slices').hidden = stage !== 'photo' || !halved
   button('slices').disabled = !settled
-  button('slices').innerHTML = icon('Slice', 18) + 'Lay it out'
+  const action = plated
+    ? 'Edit slices'
+    : laid
+      ? 'Plate up' + (dressed.size ? ' · ' + dressed.size : '')
+      : 'Lay it out'
+  button('slices').innerHTML = icon(plated ? 'Undo2' : laid ? 'Utensils' : 'Slice', 18) + action
+  button('slices').setAttribute('aria-label', action)
   canvas.classList.toggle(
     'blade',
     (mode === 'cut' && stage === 'score') || (stage === 'photo' && (knife || !!halved) && !laid),
   )
-  button('cut').hidden = stage !== 'photo'
+  button('cut').hidden = stage !== 'photo' || plated
   button('cut').setAttribute('aria-pressed', String(knife && !halved))
   button('cut').innerHTML =
     icon(halved ? 'Undo2' : 'Slice', 18) +
     (halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it')
   // On a low, wide screen these buttons show only their icons.
-  button('slices').title = 'Lay it out'
+  button('slices').title = action
   button('cut').title = halved ? 'Whole again' : knife ? 'Drag across it' : 'Cut it'
   el('hint').hidden = touched || stage !== 'knead'
   el('hint').classList.toggle('high', muffin)
@@ -2000,6 +2185,7 @@ function view() {
     icon(last ? 'RotateCcw' : lidOn ? 'ArrowUp' : 'ArrowRight', 21)
   document.body.dataset.stage = stage
   document.body.dataset.topping = String(topped)
+  document.body.dataset.plated = String(plated)
   guidance(stage, camState === 'on', g2)
 }
 // What the Next button says when it leads to each step.
@@ -2039,6 +2225,9 @@ function go(next: number) {
   const arrived = next > at
   at = next
   stage = steps[at]
+  stretchingView = stage === 'stretch'
+  resize()
+  roll?.resize(innerWidth, innerHeight)
   started = performance.now()
   progress = 0
   history.length = 0
@@ -2195,8 +2384,8 @@ function go(next: number) {
     toast('Pick up the rolling pin at bottom left, or stretch by hand.', 5000)
   } else roll?.putAway(true)
   if (stage === 'fill') {
-    setScoop(scoop)
-    toast('Sprinkle or spread a filling: one paste and two kinds of sprinkles at most.', 5000)
+    setScoop(arrived ? 'spread' : scoop)
+    toast('Spread a filling, then sprinkle up to two kinds of mix-ins.', 5000)
   }
   if (stage === 'fold') toast('Fold it in three like a letter, press it down, then roll it up.', 5000)
   if (stage === 'shape') toast('Pick a round or an oval loaf, then drag the dough toward you to draw it tight.', 5000)
@@ -2210,6 +2399,7 @@ function go(next: number) {
   }
 }
 function startOver(m = muffin) {
+  spread = 'jam'
   delete snapshots.fill
   batch = undefined
   bakedFilling = []
@@ -2309,7 +2499,7 @@ button('help').onclick = () =>
         : 'Point to poke, pinch and move to stretch, make a fist to knead, or bring a spread palm closer to flatten.'
     }</p>
 <p>Pinch with both hands and pull apart to stretch. Turn two open palms around each other to rotate.</p>
-<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, choose <b>Cut it</b> and drag across the bake up to five times. Choose <b>Lay it out</b>, then tap a piece or its number to lay it flat. Drag over the flat slice to add a spread or fruit.</p>`,
+<p>Let it rise. Then dust it with flour or another powder, brush on a glaze, or pick <b>Score</b> and drag across the dough to cut it, up to five times. The cuts open in the oven. The arrow beside the main button goes back one step, until the bake is done. At the end, choose <b>Cut it</b> and drag across the bake up to five times. Choose <b>Lay it out</b>, then tap a piece or its number to lay it flat. Drag over the flat slice to add a spread or fruit. Choose <b>Plate up</b> to serve the topped slices. Drag a slice to move it, or select its number and use the arrows to turn it. Shift-drag to rotate freely. Choose <b>Edit slices</b> to return.</p>`,
     'Got it',
     () => {},
   )
@@ -2388,7 +2578,14 @@ button('save').onclick = () => {
   download(out)
 }
 button('front').onclick = () => frontView(true)
-button('slices').onclick = layOut
+button('turnLeft').onclick = () => rotatePlated(1)
+button('turnRight').onclick = () => rotatePlated(-1)
+button('arrange').onclick = () => {
+  servingPlate?.reset()
+  displayPlate()
+  keep()
+}
+button('slices').onclick = () => laid ? togglePlate() : layOut
 button('cut').onclick = () => {
   if (halved) mend()
   else {
@@ -2408,8 +2605,8 @@ function update(t: number, dt: number) {
   }
   if (halved && !settled) {
     const k = T.MathUtils.clamp((t - movedAt) / moveFor, 0, 1)
-    if (laid) serveFrame(k)
-    else {
+    if (laid && !plated) serveFrame(k)
+    else if (!laid) {
       const e = k * k * (3 - 2 * k)
       pieces.forEach((piece, i) => {
         parts[i].position.lerpVectors(piece.from, piece.to, e)
@@ -2424,10 +2621,11 @@ function update(t: number, dt: number) {
       b.updateWorldMatrix(true, false, true)
       const centre = new T.Vector3(cut.cx-cut.from, cut.cy-low(), 0)
       const distance = centre.clone().applyMatrix4(a.matrixWorld).distanceTo(centre.applyMatrix4(b.matrixWorld))
-      const shade = .38 * Math.exp(-2.5 * distance)
+      const shade = !plated && a.parent?.visible && b.parent?.visible ? .38 * Math.exp(-2.5 * distance) : 0
       a.material.uniforms.shade.value = b.material.uniforms.shade.value = shade
     }
-    lighting.update(2 * plank.scale.x, 2 * plank.scale.z * boardDeep, plank.position.z, pieces, parts)
+    if (plated) lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts)
+    else lighting.update(2 * plank.scale.x, 2 * plank.scale.z * boardDeep, plank.position.z, pieces, parts)
     dirty = true
     if (k === 1) {
       settled = true
@@ -2557,7 +2755,7 @@ function updateKitchen() {
   if (photo !== oven) photo.src = './' + url + (url === 'december' ? '.png' : '.webp')
   ready = Promise.all([photo.decode(), url === 'oven' ? undefined : corner]).then(([, edge]) => {
     if (url !== requested) return
-    frameKitchen(room, photo, edge)
+    frameKitchen(room, photo, edge, url)
     displayed = url
     weather.show(url, picker.sky())
     dirty = true

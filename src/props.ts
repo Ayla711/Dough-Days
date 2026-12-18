@@ -1,3 +1,4 @@
+import { handleEnd } from './worktop.ts'
 import * as T from 'three'
 import { pin as barrel } from './sheet'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -164,6 +165,24 @@ export async function props(renderer: T.WebGLRenderer) {
     if (o instanceof T.Mesh) o.material.color.setRGB(1.2, 1.9, 3.6)
   })
   wood.updateMatrixWorld(true)
+  // Keep the full working barrel. Shorten just the overhanging grips,
+  // before baking their shadow, in the same units as the contact solver.
+  const half = new T.Box3().setFromObject(wood).max.x
+  wood.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const pos = o.geometry.attributes.position,
+      v = new T.Vector3()
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
+      if (Math.abs(v.x) <= barrel.half) continue
+      v.x = Math.sign(v.x) * T.MathUtils.mapLinear(Math.abs(v.x), barrel.half, half, barrel.half, handleEnd)
+      o.worldToLocal(v)
+      pos.setXYZ(i, v.x, v.y, v.z)
+    }
+    o.geometry.computeVertexNormals()
+    o.geometry.computeBoundingBox()
+    o.geometry.computeBoundingSphere()
+  })
   const shade = bakeShadow(renderer, wood, shadeHalf.x, shadeHalf.z),
     patch = shadowPatch(shade, shadeHalf.x, shadeHalf.z)
   // The model stands on its underside; it turns about the middle of its

@@ -1,3 +1,4 @@
+import { bowlScale, bowlX, bowlY } from './bowl.ts'
 import type { Step } from './flow'
 import * as T from 'three'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
@@ -68,14 +69,14 @@ export function secondDough(scene: T.Scene, camera: T.OrthographicCamera) {
     }
     if (!force && (t - last < 1000 / 24 || reduce.matches)) return false
     last = t
-    const s = (k * (camera.right - camera.left)) / w
+    const s = (bowlScale * k * (camera.right - camera.left)) / w
     const lift = reduce.matches ? 1 : 1.043 + 0.035 * Math.sin(t * 0.00125)
     const { x, y, width, height, rim } = bowl
     material.uniforms.cap.value.set(x, y, width, height * lift)
     material.uniforms.lip.value.fromArray(rim)
     ball.visible = true
     ball.position
-      .set(((x - 836) * k * 2) / w, ((470.5 - y) * k * 2) / h, -0.57)
+      .set(((bowlX(x) - 836) * k * 2) / w, ((470.5 - bowlY(y)) * k * 2) / h, -0.57)
       .unproject(camera)
     ball.scale.set(width * s, height * s * lift, 130 * s)
     return true

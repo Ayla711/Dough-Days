@@ -40,3 +40,47 @@ export function deposit(
     }
   }
 }
+
+// Use 50 height samples per sheet unit. Work from the nearest
+// point of each stroke so a slow pointer doesn't pile up hundreds of dabs.
+export function sheetRelief(width: number, depth: number, spoon: number) {
+  const density = 50
+  const w = Math.round(width * density),
+    h = Math.round(depth * density)
+  const heights = new Uint8Array(w * h)
+  const radius = spoon * density
+  const xAt = (x: number) => x * density + w / 2
+  const zAt = (z: number) => z * density + h / 2
+  function stroke() {
+    const base = heights.slice(),
+      pressure = new Uint8Array(w * h)
+    return (x: number, z: number) => {
+      const cx = xAt(x) - 0.5,
+        cy = zAt(z) - 0.5
+      for (let j = Math.max(0, Math.ceil(cy - radius)); j <= Math.min(h - 1, cy + radius); j++) {
+        for (let i = Math.max(0, Math.ceil(cx - radius)); i <= Math.min(w - 1, cx + radius); i++) {
+          const d = Math.hypot(i - cx, j - cy) / radius
+          const k = i + j * w
+          const force = Math.round((1 - d) * 255)
+          if (force <= pressure[k]) continue
+          pressure[k] = force
+          // A spoon compresses the centre and leaves a lip on either side.
+          const rim = Math.exp(-((d - 0.68) ** 2) * 90)
+          const edge = Math.min(1, (1 - d) * 4)
+          const weight = edge * edge * (3 - 2 * edge)
+          const pool = 111 + 42 * rim + 7 * Math.sin(25 * d) + 5 * Math.cos(i * 0.44 + j * 0.31)
+          heights[k] = Math.round(base[k] * (1 - 0.62 * weight) + pool * weight)
+        }
+      }
+    }
+  }
+  return {
+    w,
+    h,
+    heights,
+    stroke,
+    height(x: number, z: number) {
+      return ((heights[Math.floor(xAt(x)) + w * Math.floor(zAt(z))] ?? 0) * 0.115) / 255
+    },
+  }
+}

@@ -49,3 +49,18 @@ test('the rear corner is a separate native-scale layer behind the butter dish', 
   assert.deepEqual(draws, [[photo, 0, 0], [corner, 1468, 204]])
   assert.equal(draws[1][1] + corner.width, photo.naturalWidth)
 })
+
+test('the bowl keeps its aspect ratio, contact depth and animation registration', async () => {
+  const { bowlX, bowlY, sourceY, windowY, windowCut } = await import('../src/bowl.ts')
+  assert.equal(bowlX(480), 384)
+  assert.equal(bowlY(240), 240)
+  assert.equal(bowlY(430) - bowlY(150), bowlX(280))
+  for (const y of [126.5, 215, 222, 286, 303, 318.5, 430])
+    assert.ok(Math.abs(sourceY(bowlY(y)) - y) < 1e-8)
+  for (let month = 1; month <= 12; month++) {
+    const room = background(month, false, false)
+    assert.equal(windowY(room, 0), 0)
+    assert.equal(windowY(room, windowCut(room)), bowlY(windowCut(room)))
+    assert.equal(windowY(room, 146), bowlY(146))
+  }
+})

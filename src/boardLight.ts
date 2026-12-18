@@ -6,7 +6,7 @@ const cross = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - 
 
 // Keep the silhouette, not a bounding ellipse. A slice is approximately
 // convex even when its crust has small cracks and scores.
-function hull(points: Point[]) {
+export function hull(points: Point[]) {
   points.sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const edge: Point[] = []
   function append(p: Point, first: number) {
@@ -62,6 +62,7 @@ export function samples(
 export function project(points: T.Vector3[], matrix: T.Matrix4) {
   const foot: Point[] = [],
     near: Point[] = [],
+    close: Point[] = [],
     cast: Point[] = []
   const v = new T.Vector3()
   let lift = Infinity,
@@ -72,11 +73,12 @@ export function project(points: T.Vector3[], matrix: T.Matrix4) {
     lift = Math.min(lift, y)
     top = Math.max(top, y)
     if (y < 0.04) foot.push([v.x, v.z])
+    if (y < 0.11) close.push([v.x, v.z])
     if (y < 0.23) near.push([v.x, v.z])
     // Window behind and to the left, fixed even when the piece turns.
     cast.push([v.x + 0.49 * y, v.z + 0.32 * y])
   }
-  return { foot: hull(foot), near: hull(near), cast: hull(cast), lift, top }
+  return { foot: hull(foot), close: hull(close), near: hull(near), cast: hull(cast), lift, top }
 }
 
 export function boardLight(scene: T.Scene) {
@@ -109,21 +111,30 @@ export function boardLight(scene: T.Scene) {
     ctx.clearRect(0, 0, res, res)
     // Draw off-canvas, leaving just the softened silhouette on the map.
     ctx.shadowOffsetX = 2 * res
-    function shade(poly: Point[], blur: number, alpha: number) {
-      if (poly.length < 3 || alpha < 0.001) return
+    function shade(poly: Point[], blur: number, alpha: number, band = 0) {
+      if (!poly.length || alpha < 0.001) return
       ctx.shadowBlur = (blur * res) / width
       ctx.shadowColor = 'rgba(22,7,3,' + alpha + ')'
       ctx.beginPath()
       for (const [x, y] of poly) ctx.lineTo((x / width - 1.5) * res, ((y - z) / depth + 0.5) * res)
       ctx.closePath()
       ctx.fill()
+      // A leaning slice may touch at just a line or a corner. Give the
+      // thin edge its own contact shadow even when the hull has no area.
+      if (band) {
+        ctx.lineJoin = ctx.lineCap = 'round'
+        ctx.lineWidth = (band * res) / width
+        ctx.stroke()
+      }
     }
     pieces.forEach(({ points }, i) => {
+      if (!parts[i].visible) return
       parts[i].updateMatrix()
-      const { foot, near, cast, lift, top } = project(points, parts[i].matrix)
+      const { foot, close, near, cast, lift, top } = project(points, parts[i].matrix)
       shade(cast, 0.09 + 0.23 * top, 0.4 / (1 + 2 * lift))
       shade(near, 0.22, 0.45 * Math.max(0, 1 - lift / 0.23))
-      shade(foot, 0.063, 0.78 * Math.max(0, 1 - lift / 0.04))
+      shade(close, 0.096, 0.57 * Math.max(0, 1 - lift / 0.11), 0.054)
+      shade(foot, 0.063, 0.78 * Math.max(0, 1 - lift / 0.04), 0.036)
     })
     map.needsUpdate = true
   }

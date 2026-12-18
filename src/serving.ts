@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
+import { flat } from './plate.ts'
 import type { Cut } from './slice.ts'
 
 const up = new Vector3(0, 1, 0)
@@ -96,11 +97,50 @@ export function serving(
     return { p: p.applyQuaternion(facing), q: q.premultiply(facing), size }
   }
 
+  // Try the different row counts inside a round plate. Use the full
+  // crust footprint, even for the end slices whose cut faces are smaller.
+  // Keep one common scale, preserving the relative size of the slices.
+  function plate(indices: number[], dishRadius: number) {
+    const count = indices.length
+    const across = 2 * radius
+    const gap = 0.16
+    let columns = 1,
+      best = 0
+    for (let n = 1; n <= count; n++) {
+      const rows = Math.ceil(count / n)
+      const width = n * across + (n - 1) * gap
+      const depth = rows * height + (rows - 1) * gap * 2
+      const fit = (2 * dishRadius * flat) / Math.hypot(width, depth)
+      if (fit > best) {
+        best = fit
+        columns = n
+      }
+    }
+    const scale = Math.min(best, size * 1.2)
+    const rows = Math.ceil(count / columns)
+    const facing = new Quaternion().setFromAxisAngle(up, yaw)
+    const poses = new Map<number, ReturnType<typeof pose>>()
+    indices.forEach((i, index) => {
+      const row = Math.floor(index / columns)
+      const inRow = Math.min(columns, count - row * columns)
+      const x = ((index % columns) - (inRow - 1) / 2) * (across + gap)
+      const z = (row - (rows - 1) / 2) * (height + 2 * gap)
+      const { q } = pose(i, 1, 1)
+      const p = new Vector3(x, slots[i].half, z)
+        .applyQuaternion(facing)
+        .sub(slots[i].pivot.clone().applyQuaternion(q))
+        .multiplyScalar(scale)
+      poses.set(i, { p, q, size: scale })
+    })
+    return poses
+  }
+
   const backEdge = rowZ - depth - 0.42
   const frontEdge = front + height * size + 0.42
   return {
     slots,
     pose,
+    plate,
     boardWidth: Math.max(2.5, halfRow * size + 0.46),
     boardDepth: (frontEdge - backEdge) / 2,
     boardZ: (frontEdge + backEdge) / 2,

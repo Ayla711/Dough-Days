@@ -28,6 +28,8 @@ export function cutSurface(
       filling: { value: filling },
       filled: { value: !!filling },
       contact: { value: null as T.Texture | null },
+      overhead: { value: null as T.CanvasTexture | null },
+      diameter: { value: 0 },
       paint: { value: null as T.Texture | null },
       relief: { value: null as T.Texture | null },
       painted: { value: false },
@@ -69,6 +71,8 @@ export function cutSurface(
       uniform bool painted, filled;
       uniform sampler2D filling;
       uniform vec2 offset, extent;
+      uniform sampler2D overhead;
+      uniform float diameter;
       uniform sampler2D soft, paint, relief, contact;
       varying vec2 coord;
       varying vec3 world, outward, across, rise;
@@ -131,6 +135,7 @@ export function cutSurface(
         float shine=max(0.,dot(normal,normalize(sun+eye)));
         c+=vec3(1.,.95,.86)*wet*(.055+.54*gloss)*(.32*pow(shine,12.)+.68*pow(shine,54.));
         if(painted) c*=1.-texture2D(contact,coord).a;
+        if(diameter>0.) c*=1.-.54*texture2D(overhead,.5+world.xz/diameter).a;
         gl_FragColor=vec4(c*glow*ao,1.);
       }`,
   })
@@ -149,5 +154,33 @@ export function cutSurface(
     material.uniforms.relief.value = on?.relief ?? null
     material.uniforms.painted.value = !!on
   }
-  return { mesh, coat, fruit: fruitLayer(mesh, face, material.uniforms.shade) }
+  // Soft contact shadow of slices arranged above this particular face.
+  function cover(outlines: [number, number][][], diameter: number) {
+    const uniforms = material.uniforms
+    uniforms.diameter.value = outlines.length ? diameter : 0
+    if (!outlines.length) return
+    const map = (uniforms.overhead.value ??= new T.CanvasTexture(document.createElement('canvas')))
+    const paper = map.image as HTMLCanvasElement
+    const n = 256
+    if (paper.width !== n) {
+      paper.width = paper.height = n
+      map.flipY = false
+      map.generateMipmaps = false
+      map.minFilter = T.LinearFilter
+    }
+    const ink = paper.getContext('2d')!
+    ink.clearRect(0, 0, n, n)
+    ink.shadowBlur = 5
+    ink.shadowOffsetX = 3
+    ink.shadowOffsetY = 2
+    ink.shadowColor = 'rgba(0,0,0,.92)'
+    for (const poly of outlines) {
+      ink.beginPath()
+      for (const [x, z] of poly) ink.lineTo((0.5 + x / diameter) * n, (0.5 + z / diameter) * n)
+      ink.closePath()
+      ink.fill()
+    }
+    map.needsUpdate = true
+  }
+  return { mesh, coat, cover, fruit: fruitLayer(mesh, face, material.uniforms.shade) }
 }
