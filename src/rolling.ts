@@ -1,3 +1,4 @@
+import { handleEnd, pinSpace } from './worktop.ts'
 import * as T from 'three'
 import { floor, type buildLoaf } from './loaf.ts'
 import type { sculpt } from './sculpt'
@@ -26,7 +27,11 @@ export function rolling(
     spin = 0,
     stirred = false,
     worked = false
-  const dockAngle = 1.14
+  const dockAngle = 1.06
+  let space: ReturnType<typeof pinSpace> | undefined
+  function resize(w: number, h: number) {
+    space = pinSpace(w, h, w / (camera.right - camera.left), camera.top / (camera.top - camera.bottom))
+  }
   // Invert the orthographic table projection at a fixed grip height. A
   // changing barrel height must never add movement to a stationary hand.
   function table(x: number, y: number, height: number) {
@@ -38,7 +43,11 @@ export function rolling(
   function dock() {
     // Keep the near handle in reach even with a tall phone crop.
     const span = camera.right - camera.left
-    return table(Math.min(0.07, 0.225 - 1.25 / span), 0.87 - 1.33 / (camera.top - camera.bottom), pin.radius)
+    return table(
+      Math.min(0.07, 0.225 - 1.25 / span),
+      Math.max(0.68, 0.876 - 1.03 / (camera.top - camera.bottom)),
+      pin.radius,
+    )
   }
   function hitPin(x: number, y: number) {
     const p = table(x, y, pin.radius),
@@ -47,7 +56,7 @@ export function rolling(
       dz = p.z - home.z,
       c = Math.cos(dockAngle),
       s = Math.sin(dockAngle)
-    return Math.abs(dx * c + dz * s) < 3.25 && Math.abs(dz * c - dx * s) < 0.62
+    return Math.abs(dx * c + dz * s) < handleEnd + 0.08 && Math.abs(dz * c - dx * s) < 0.62
   }
   function reseat() {
     holds.clear()
@@ -108,9 +117,10 @@ export function rolling(
       worked = true
     }
     // Steer in short arcs even on a sparse touch or camera event stream.
-    for (let n = Math.ceil(distance / 0.14); n > 0; n--) {
-      const mx = (goalX - r.x) / n,
-        mz = (goalZ - r.z) / n
+    const steps = Math.ceil(distance / 0.14)
+    const mx = (goalX - r.x) / steps,
+      mz = (goalZ - r.z) / steps
+    for (let n = 0; n < steps; n++) {
       steer(r, mx, mz)
       if (r.level > 0.62) {
         // Compression follows distance, so a small nudge stays small.
@@ -118,8 +128,11 @@ export function rolling(
         press(xyz, 0, 0, depth, lip)
         settle(xyz, r, turn())
       }
-      spin += (mz * r.ax - mx * r.az) / pin.radius
-      rollTo(xyz, r, r.x + mx, r.z + mz, lip, turn())
+      const x = r.x + mx,
+        z = r.z + mz
+      const to = space?.(x, z, r.ax, r.az, r.level) ?? { x, z }
+      spin += ((to.z - r.z) * r.ax - (to.x - r.x) * r.az) / pin.radius
+      rollTo(xyz, r, to.x, to.z, lip, turn())
     }
     stirred = true
     clay.wake()
@@ -141,11 +154,20 @@ export function rolling(
     const delta = Math.atan2(r.az, r.ax) - dockAngle
     const angle = dockAngle + Math.atan2(Math.sin(delta), Math.cos(delta)) * ease
     if (active && !holds.size && Math.abs(seat(xyz, r, turn()) - r.level) > 0.001) settle(xyz, r, turn())
-    const base = ease * r.level + 0.75 * Math.sin(Math.PI * travel)
-    kit.lay(x, z, base, spin, angle)
+    const base = ease * r.level + 0.32 * Math.sin(Math.PI * travel)
+    // Follow the near edge during pickup and parking. Guard the in-between
+    // angles too, including after a resize with the pin still in hand.
+    const c = Math.cos(angle),
+      s = Math.sin(angle)
+    const pos = travel && space ? space(x, z, c, s, base, ease ** 4 * 4) : { x, z }
+    if (active && travel === 1 && (pos.x !== r.x || pos.z !== r.z)) {
+      r.x = pos.x
+      r.z = pos.z
+    }
+    kit.lay(pos.x, pos.z, base, spin, angle)
     u.pinShade.value = kit.shade
     u.pinAxis.value.set(Math.cos(angle), Math.sin(angle))
-    u.pinAt.value.set(x, z, floor + base, 1.5 * ease)
+    u.pinAt.value.set(pos.x, pos.z, floor + base, 1.5 * ease)
     return travel !== before
   }
   // Match the deforming skin to the same oriented cylinder as the solver.
@@ -176,5 +198,19 @@ export function rolling(
     stirred = false
     return was
   }
-  return { take, putAway, reseat, begin, move, end, frame, fit, rolled, holds, hitPin, out: () => active }
+  return {
+    resize,
+    take,
+    putAway,
+    reseat,
+    begin,
+    move,
+    end,
+    frame,
+    fit,
+    rolled,
+    holds,
+    hitPin,
+    out: () => active,
+  }
 }

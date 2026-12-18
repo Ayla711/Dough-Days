@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sheetRelief } from './relief.ts'
 import type { buildLoaf } from './loaf'
 import { grid, heightAt, type Survey } from './sheet'
 import {
@@ -30,8 +31,6 @@ const kinds = Object.keys(sprinkles) as Sprinkle[]
  *  top row, their shadows in the bottom one. */
 const cell = 192,
   most = 11
-/** The paste picture: this many pixels to one dough unit. */
-const fine = 100
 /** How far up a sprinkle is let go, and how long it takes to come down. */
 const drop = 1.5
 
@@ -55,15 +54,9 @@ export function filling(
     lay: Survey = { high: new Float32Array(0), cover: 0, tall: 0, sheer: 0, holes: 0 }
 
   // --- Paste -------------------------------------------------------------
-  const paper = document.createElement('canvas')
-  paper.width = Math.round(grid.x * 2 * fine)
-  paper.height = Math.round(grid.z * 2 * fine)
-  const ink = paper.getContext('2d')!
-  const smear = new T.CanvasTexture(paper)
-  smear.generateMipmaps = false
+  const relief = sheetRelief(grid.x * 2, grid.z * 2, spoon)
+  const smear = new T.DataTexture(relief.heights, relief.w, relief.h, T.RedFormat)
   smear.minFilter = smear.magFilter = T.LinearFilter
-  // The picture's top row is the far side of the table.
-  smear.flipY = false
   u.smear.value = smear
   const across = Math.round((grid.x * 2) / grid.cell),
     deep = Math.round((grid.z * 2) / grid.cell)
@@ -81,25 +74,12 @@ export function filling(
       t.needsUpdate = changed = true
     }))
   }
-  /** One touch of the spoon on the table at (x, z). */
-  function dab(x: number, z: number) {
-    const px = (x + grid.x) * fine,
-      pz = (z + grid.z) * fine,
-      r = spoon * fine
-    const soft = ink.createRadialGradient(px, pz, r * 0.2, px, pz, r)
-    soft.addColorStop(0, 'rgba(255,255,255,.5)')
-    soft.addColorStop(0.7, 'rgba(255,255,255,.28)')
-    soft.addColorStop(1, 'rgba(255,255,255,0)')
-    ink.fillStyle = soft
-    ink.fillRect(px - r, pz - r, r * 2, r * 2)
-    smear.needsUpdate = changed = true
-  }
   function paint() {
-    ink.globalCompositeOperation = 'source-over'
-    ink.fillStyle = '#000'
-    ink.fillRect(0, 0, paper.width, paper.height)
-    ink.globalCompositeOperation = 'lighter'
-    for (const s of now.strokes) for (let i = 0; i < s.length; i += 2) dab(s[i], s[i + 1])
+    relief.heights.fill(0)
+    for (const s of now.strokes) {
+      const dab = relief.stroke()
+      for (let i = 0; i < s.length; i += 2) dab(s[i], s[i + 1])
+    }
     smear.needsUpdate = changed = true
   }
   function pasteLook() {
@@ -194,10 +174,11 @@ export function filling(
     const ax = c[0],
       ay = c[1] + (c[4] - c[1]) * (kind.light ? 0.25 : 0.45)
     // Folded, a piece goes where its place on the sheet has gone.
-    const to = carried?.(p.x, heightAt(lay, p.x, p.z), p.z),
+    const surface = heightAt(lay, p.x, p.z) + relief.height(p.x, p.z),
+      to = carried?.(p.x, surface, p.z),
       px = to ? to[0] : p.x,
       pz = to ? to[2] : p.z,
-      y = (to ? to[1] : heightAt(lay, p.x, p.z)) + lift
+      y = (to ? to[1] : surface) + lift
     if (to) show *= to[3]
     const cos = Math.cos(p.turn + spin),
       sin = Math.sin(p.turn + spin)
@@ -245,7 +226,7 @@ export function filling(
   }
 
   // --- The hand ------------------------------------------------------------
-  type Hold = { tool: Scoop; x: number; z: number; due: number; stroke?: number[] }
+  type Hold = { tool: Scoop; x: number; z: number; due: number; stroke?: number[]; dab?: ReturnType<typeof relief.stroke> }
   const holds = new Map<number, Hold>()
   const ray = new T.Raycaster(),
     level = new T.Plane(new T.Vector3(0, 1, 0)),
@@ -280,8 +261,10 @@ export function filling(
         qz = h.z + ((z - h.z) * i) / steps
       if (!onSheet(lay, qx, qz)) continue
       h.stroke!.push(qx, qz)
-      dab(qx, qz)
+      h.dab!(qx, qz)
     }
+    smear.needsUpdate = changed = true
+    if (now.pieces.length) arrange()
     h.x = x
     h.z = z
   }
@@ -295,7 +278,10 @@ export function filling(
     if ('spread' in tool) {
       now.spread = tool.spread
       now.strokes.push((h.stroke = [p.x, p.z]))
-      dab(p.x, p.z)
+      h.dab = relief.stroke()
+      h.dab(p.x, p.z)
+      smear.needsUpdate = changed = true
+      if (now.pieces.length) arrange()
       pasteLook()
     } else sprinkle(h, tool.sprinkle)
     return true

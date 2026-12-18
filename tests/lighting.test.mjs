@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import { project, samples } from '../src/boardLight.ts'
 import { well } from '../src/plate.ts'
-import { columns, rows, deposit } from '../src/relief.ts'
+import { columns, rows, deposit, sheetRelief } from '../src/relief.ts'
 import { section, sectionGrid, inside, bottomAt } from '../src/section.ts'
 
 test('upright slices cast longer shadows and have a smaller footprint than flat ones', () => {
@@ -127,4 +127,28 @@ test('slicing selects the actual folded ingredients, including sparse and empty 
   const smear = interior(strip, { spread: 'jam', strokes: [[0, 0.5]], pieces: [] }, loaf, 0.16, [])
   assert.ok(intersectFilling(smear, { n: [1, 0], d: 0 }).length > 0)
   assert.equal(intersectFilling(smear, { n: [1, 0], d: 1.15 }).length, 0)
+})
+
+test('sheet paste keeps a spoon ridge, builds in passes and replays without sample-rate buildup', () => {
+  const sheet = sheetRelief(6.8, 5.2, .4)
+  const pass = () => {
+    const dab = sheet.stroke()
+    for (let i = -12; i <= 12; i++) dab(i * .05, 0)
+    return dab
+  }
+  const dab = pass()
+  const middle = sheet.height(0, 0)
+  assert.ok(middle > .04)
+  assert.ok(sheet.height(0, .26) > middle)
+  assert.equal(sheet.height(0, .45), 0)
+  const before = sheet.heights.slice()
+  for (let i = 0; i < 100; i++) dab(0, 0)
+  assert.deepEqual(sheet.heights, before)
+  pass()
+  assert.ok(sheet.height(0, 0) > middle)
+  for (let i = 0; i < 10; i++) pass()
+  assert.ok(sheet.height(0, .26) <= .115)
+  sheet.heights.fill(0)
+  pass()
+  assert.deepEqual(sheet.heights, before)
 })

@@ -38,9 +38,15 @@ export function mount() {
     <button id="kitchen" class="paper" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button></div>
     <div id="bakes"><div id="slicePicker" class="paper switch" role="group" aria-label="Choose a slice" hidden></div><div id="mode" class="paper switch" role="group" aria-label="Which bake"><button id="Full" title="Every step: stretch, fill, fold, shape and proof a loaf">Full bake</button><button id="Quick" title="The short bake: knead, rise, dust and score, bake">Quick bake</button></div>
     <div id="pick" class="paper switch">${choices('Bread', 'Muffin')}</div></div>
+    <div id="plateTools" class="paper swatches" role="group" aria-label="Arrange the plate" hidden>
+      <span>Drag to move</span>
+      <button id="turnLeft" title="Turn left" aria-label="Turn left">${icon('RotateCcw', 19)}</button>
+      <button id="turnRight" title="Turn right" aria-label="Turn right">${icon('RotateCw', 19)}</button>
+      <button id="arrange" title="Reset arrangement" aria-label="Reset arrangement">${icon('LayoutGrid', 18)}</button>
+    </div>
     <div id="flavours" class="paper swatches" role="group" aria-label="Dough flavour"><span id="flavourName"></span>${flavourPicker()}</div>
     <div id="season" class="paper switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
-    <div id="fillTools" class="paper switch" hidden>${choices('Sprinkle', 'Spread')}</div>
+    <div id="fillTools" class="paper switch" hidden>${choices('Spread', 'Sprinkle')}</div>
     <div id="shapeTools" class="paper switch" hidden>${choices('Round', 'Oval')}</div>
     <div id="stretchTools" class="paper switch" role="group" aria-label="What to stretch the dough with" hidden>${choices('Roll', 'Hands')}</div>
     <div id="kinds" class="paper swatches" role="group" aria-label="What to put on" hidden></div>
@@ -124,7 +130,7 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
     (live ? 'Hand gestures' : 'Controls') +
     icon(collapsed ? 'ChevronDown' : 'ChevronUp', 17)
   button('toggle').setAttribute('aria-expanded', String(!collapsed))
-  el('controls').hidden = timed(stage)
+  el('controls').hidden = timed(stage) || document.body.dataset.plated === 'true'
   // Each row is an icon tile (a hand pose, or the mouse/key move), its name and what it does
   const mac = navigator.platform.startsWith('Mac')
   let moves: [string, string, string][] = live
@@ -182,12 +188,12 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
   if (stage === 'fill')
     moves = live
       ? [
-          ['🤏', 'Pinch over the dough', 'Sprinkle or spread'],
-          ['☝️', 'Point', 'Sprinkle or spread'],
+          ['🤏', 'Pinch over the dough', 'Spread or sprinkle'],
+          ['☝️', 'Point', 'Spread or sprinkle'],
         ]
       : [
-          ['Drag', 'Hold and move', 'Sprinkle'],
           ['Drag', 'Drag', 'Spread a paste'],
+          ['Drag', 'Hold and move', 'Sprinkle'],
         ]
   if (stage === 'fold')
     moves = live
@@ -244,8 +250,8 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
           ['🤏', 'Pinch a thin spot', 'Close it up'],
         ],
     fill: [
-      ['🤌', 'Pinched fingertips', 'Sprinkle'],
       ['☝️', 'One or two straight fingers', 'Spread the paste'],
+      ['🤌', 'Pinched fingertips', 'Sprinkle'],
     ],
     fold: [
       ['🤏', 'Pinch a side, carry it across', 'Fold it over'],

@@ -1,9 +1,10 @@
+import { bowlX, windowY } from './bowl.ts'
 import type { Background, Sky } from './calendar.ts'
 
 // Window panes in the source photos. The weather canvas uses the same
 // cover crop as the room, including in the exported bake photo.
 const panes = {
-  // The seasonal photos share the two right panes. The left panes
+  // The seasonal photos share the right panes. The left panes
   // stop short of the fruit, leaves and decorations in each photo.
   winter: [[51, 0, 215, 145], [249, 0, 432, 132]],
   easter: [[52, 86, 215, 145], [252, 0, 430, 142]],
@@ -97,7 +98,15 @@ export function windowWeather() {
     mist.height = layer.height
     glass = new Path2D()
     width = height = 0
-    const windows = [...panes[room], [470, 0, 645, 198], [680, 21, 990, 201]]
+    const kitchen = room
+    const windows = panes[kitchen].map(([x, y, right, bottom]) => [
+      bowlX(x), windowY(kitchen, y), bowlX(right), windowY(kitchen, bottom),
+    ])
+    windows.push(
+      [bowlX(490), 0, bowlX(645), 198],
+      [bowlX(685), 21, 645, 198],
+      [680, 21, 990, 201],
+    )
     for (const [x, y, right, bottom] of windows) {
       glass.rect(x, y, right - x, bottom - y)
       // Each pane ends at a different height behind the bowl or the sill.

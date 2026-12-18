@@ -211,6 +211,9 @@ export function buildLoaf() {
       cutBig: { value: new Array<number>(maxCuts).fill(1) },
     },
     vertexShader: `
+    uniform sampler2D smear,fenceMap;
+    uniform vec4 smearLook;
+    uniform float smearFlat;
     uniform vec2 bounds;
     uniform vec4 slab;
     uniform float keep;
@@ -245,6 +248,14 @@ export function buildLoaf() {
       if(keep>.5){
         float d=dot(position,slab.xyz);
         lifted=mix(position,lifted,smoothstep(.12,.25,min(d-bounds.x,bounds.y-d)));
+      }
+      // Use the rest coordinates for sampling so the filling stays attached
+      // as the sheet lifts. Only its upper face carries paste.
+      if(smearLook.x>.5){
+        vec2 at=(mix(W.xz,laid.xy,smearFlat)+vec2(3.4,2.6))/vec2(6.8,5.2);
+        float up=mix(smoothstep(.25,.65,N.y),laid.z,smearFlat);
+        float depth=.115*texture2D(smear,at).r*smoothstep(.45,.6,texture2D(fenceMap,at).r);
+        lifted+=normalize(normal)*depth*up;
       }
       surface=lifted;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(lifted,1.);
@@ -519,25 +530,37 @@ export function buildLoaf() {
           vec2 at=(spot+vec2(3.4,2.6))/vec2(6.8,5.2);
           float room=texture2D(fenceMap,at).r,up=mix(step(.3,normal.y),F.z,smearFlat);
           if(smearLook.x>0.){
-            vec2 px=vec2(2.5/680.,2.5/520.);
+            vec2 px=1./vec2(textureSize(smear,0));
             float t=texture2D(smear,at).r;
-            vec2 rise=vec2(texture2D(smear,at+vec2(px.x,0.)).r-texture2D(smear,at-vec2(px.x,0.)).r,texture2D(smear,at+vec2(0.,px.y)).r-texture2D(smear,at-vec2(0.,px.y)).r);
-            float bevel=clamp(dot(rise,vec2(.45,.8))*6.,-1.,1.);
-            float ragged=n(vec3(spot,0.).xzy*6.)*.6+n(vec3(spot,0.).xzy*17.)*.4;
-            float laid=t+(ragged-.5)*.2;
-            float on=smoothstep(.36,.47,laid)*smoothstep(.44,.56,room)*up;
-            float thick=smoothstep(.45,.95,t);
+            vec2 rise=vec2(texture2D(smear,at+vec2(px.x,0.)).r-texture2D(smear,at-vec2(px.x,0.)).r,
+                           texture2D(smear,at+vec2(0.,px.y)).r-texture2D(smear,at-vec2(0.,px.y)).r);
+            float ragged=n(vec3(spot*18.,0.))-.5;
+            float on=smoothstep(.055,.15,t+.095*ragged)*smoothstep(.44,.56,room)*up;
+            float thick=smoothstep(.12,.55,t);
             vec3 photo=texture2D(smearArt,spot*.19*smearTone.x+.5).rgb*vec3(1.05,1.,.93);
-            // A clear jam holds the light: brighter and richer than its
-            // photo, most of all at its thin edge.
-            photo=mix(photo,pow(photo,vec3(.86))*1.1,smearTone.y);
-            float brink=1.-smoothstep(.47,.7,laid);
-            photo*=1.+.22*smearTone.y*brink;
-            vec3 paste=photo*(1.+.34*bevel*(1.-.5*thick));
-            paste+=(.1+.35*smearLook.y)*smoothstep(.2,.8,bevel)*brink;
-            paste=mix(paste,c*photo*1.7,smearLook.z*(1.-thick));
-            paste*=1.-smearLook.w*brink*smoothstep(-.1,.6,-bevel);
-            c*=1.-.3*smoothstep(.1,.36,laid)*(1.-on)*smoothstep(0.,.5,-bevel)*up;
+            float pulp=dot(photo,vec3(.5,.35,.15))+.18*ragged;
+            // Broad, wet reflections on spoon ridges, fine glints on the pulp.
+            vec2 grain=vec2(dFdx(pulp),-dFdy(pulp));
+            vec2 slope=rise*(.115/.04)+clamp(grain*1.25,vec2(-.27),vec2(.27));
+            vec3 wet=normalize(normal-vec3(slope.x,0.,slope.y));
+            vec3 eye=normalize(vec3(0.,5.15,8.57));
+            float gleam=max(0.,dot(wet,normalize(eye+sun)));
+            float gloss=smearLook.y*(.3+.7*thick);
+            photo=mix(photo,pow(photo,vec3(.86))*1.06,smearTone.y);
+            // Paste darkens where the spoon has pushed a bead up.
+            float bank=smoothstep(.38,.69,t);
+            vec3 paste=photo*(.58+.57*max(dot(wet,sun),0.)+.20*smearTone.y*(1.-thick));
+            paste*=1.-.18*bank*smearTone.y;
+            paste=mix(paste,c*photo*1.55,smearLook.z*(1.-thick));
+            paste+=vec3(1.,.94,.84)*gloss*(.19*pow(gleam,16.)+.66*pow(gleam,80.));
+            paste*=1.-smearLook.w*(1.-thick)*smoothstep(.0,.7,-dot(wet,sun));
+            // The lip casts a short, soft shadow towards the viewer.
+            vec2 offset=vec2(1.7,1.15)*px;
+            float near=texture2D(smear,at-offset).r;
+            float far=texture2D(smear,at-2.*offset).r;
+            float contact=.32*smoothstep(.02,.48,near)+.16*smoothstep(.08,.54,far);
+            c*=1.-contact*up*smoothstep(.38,.54,room);
+            paste*=1.-.23*smoothstep(.05,.29,near-t);
             c=mix(c,paste,on);
           }
           // (Folded, the paste keeps the light it had lying flat.)

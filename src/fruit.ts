@@ -27,21 +27,20 @@ export function fruitShape(kind: Fruit, cell: number, pixels: Uint8ClampedArray)
   }
   // Radius and height as fractions of diameter, from bottom to crown.
   const rings = berry
-    ? Array.from({ length: 23 }, (_, i) => {
-        const a = (Math.PI * i) / 22
-        return [Math.sin(a), 0.418 * (1 - Math.cos(a)) - 0.042 * Math.exp(-((22 - i) ** 2) / 2)]
+    ? Array.from({ length: 33 }, (_, i) => {
+        const a = (Math.PI * i) / 32
+        // A squat berry with a recessed blossom end.
+        return [Math.sin(a), 0.403 * (1 - Math.cos(a)) - 0.085 * Math.exp(-((32 - i) ** 2) / 8)]
       })
     : [
         [0, 0],
-        [0.83, 0],
-        [0.965, 0.035],
-        [1, 0.08],
-        [1, 0.15],
-        [0.98, 0.197],
-        [0.92, 0.219],
-        [0.78, 0.225],
-        [0.47, 0.232],
-        [0, 0.235],
+        [0.84, 0],
+        [0.95, 0.015],
+        [0.993, 0.043],
+        [1, 0.103],
+        [0.994, 0.139],
+        [0.972, 0.158],
+        ...Array.from({ length: 16 }, (_, i) => [0.947 * (1 - i / 15), 0.167 + 0.009 * Math.sin(i * 0.15)]),
       ]
   rings.forEach(([r, h], k) => {
     for (let j = 0; j < n; j++) {
@@ -53,9 +52,17 @@ export function fruitShape(kind: Fruit, cell: number, pixels: Uint8ClampedArray)
       const d = r * radius
       const x = d * Math.cos(a),
         y = d * Math.sin(a)
-      const ripple = 0.009 * r * Math.sin(5 * a + cell)
-      pos.push(size * x, size * y, size * (h + ripple))
-      const skin = berry ? 0.96 : 0.925 + 0.055 * Math.min(1, h / 0.22)
+      // Uneven knife cut across the flesh; the skin curls just at the rim.
+      const edge = 0.009 * r * Math.sin(5 * a + cell)
+      let depth = h
+      if (berry) depth += edge * (1 + 2 * Math.exp(-((k - 29) ** 2) / 2))
+      else {
+        const cut = x * Math.cos(cell * 2.2) + y * Math.sin(cell * 2.2)
+        const pulp = pixels[(Math.floor(64 - y * 128) * 128 + Math.floor(64 + x * 128)) * 4 + 1] / 255
+        depth += Math.min(1, h / 0.12) * (0.049 * cut + edge + 0.009 * (pulp - 0.5))
+      }
+      pos.push(size * x, size * y, size * depth)
+      const skin = berry ? 0.964 : 0.982 - 0.058 * Math.max(0, 1 - h / 0.16)
       uv.push((cell + 0.5 + skin * x) / pieces, 0.5 + skin * y)
       if (!k) continue
       const l = k * n + j,
@@ -74,6 +81,7 @@ export function fruitShape(kind: Fruit, cell: number, pixels: Uint8ClampedArray)
 function model(kind: Fruit, photo: HTMLImageElement, cell: number) {
   if (!atlases.has(kind)) {
     const t = new T.Texture(photo)
+    t.anisotropy = 8
     t.needsUpdate = true
     atlases.set(kind, t)
   }
@@ -93,6 +101,7 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
   const placed: { mesh: T.Mesh; u: number; v: number; r: number; height: number }[] = []
   const materials = new Map<Fruit, T.ShaderMaterial>()
   let clearance = 0
+  const previous = new Map<Fruit, number>()
   const wide = section.width,
     high = section.high - section.low
   function settle(on: Daub) {
@@ -105,7 +114,8 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
           on.height(u, v + (k * r * 0.55) / high),
         ]),
       )
-      mesh.position.z = base * 0.82 + 0.003
+      const tilt = mesh.quaternion.x ** 2 + mesh.quaternion.y ** 2
+      mesh.position.z = base * 0.85 + 0.002 + height * tilt
       clearance = Math.max(clearance, mesh.position.z + height)
     }
   }
@@ -119,7 +129,12 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
     turn: number,
   ) {
     if (!photo.complete || !photo.naturalWidth) return false
-    const r = fruits[kind].size * 0.47
+    // Keep the silhouette, clearance and contact shadow at the same scale.
+    let scale = 0.76 + Math.random() * 0.46
+    // Avoid a string of identical berries even on a single drag.
+    if (Math.abs(scale - (previous.get(kind) ?? 0)) < 0.1) scale += scale < 0.99 ? 0.21 : -0.21
+    const diameter = fruits[kind].size * scale
+    const r = diameter * 0.47
     if (!inside(section, section.from + u * wide, section.low + v * high, r * 0.85)) return false
     if (placed.some((p) => Math.hypot((u - p.u) * wide, (v - p.v) * high) < (p.r + r) * 0.97)) return false
     const geo = model(kind, photo, cell)
@@ -127,35 +142,73 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
       materials.set(
         kind,
         new T.ShaderMaterial({
-          uniforms: { map: { value: atlases.get(kind) }, shade, berry: { value: kind === 'blueberry' } },
+          uniforms: {
+            map: { value: atlases.get(kind) },
+            shade,
+            berry: { value: kind === 'blueberry' },
+            kiwi: { value: kind === 'kiwi' },
+          },
           vertexShader: `
-          varying vec3 N,P;
+          varying vec3 N,P,local;
           varying vec2 coord;
           varying float up;
           void main(){
             coord=uv;
+            local=position;
             up=normal.z;
             N=normalize(mat3(modelMatrix)*normal);
             P=(modelMatrix*vec4(position,1.)).xyz;
             gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
           }`,
           fragmentShader: `
-          varying vec3 N,P;
+          varying vec3 N,P,local;
           varying vec2 coord;
           varying float up;
           uniform sampler2D map;
           uniform float shade;
-          uniform bool berry;
+          uniform bool berry,kiwi;
+          float hash(vec3 p){
+            p=fract(p*.1031);
+            p+=dot(p,p.yzx+33.33);
+            return fract((p.x+p.y)*p.z);
+          }
           void main(){
-            vec3 n=normalize(N);
             vec3 sun=normalize(vec3(-.88,.93,-.48));
             vec3 eye=normalize(cameraPosition-P);
-            vec3 c=texture2D(map,coord,-.55).rgb;
-            float spec=pow(max(0.,dot(n,normalize(eye+sun))),berry?15.:36.);
-            c*=.61+.20*n.y+.39*max(0.,dot(n,sun));
-            c*=.63+.37*smoothstep(-.8,.1,up);
-            if(!berry) c+=.13*c*smoothstep(.25,.92,up);
-            c+=vec3(1.,.96,.9)*spec*(berry?.13:.29);
+            vec3 c=texture2D(map,coord,-.72).rgb;
+            float grain=hash(floor(local*330.))-.5;
+            // The atlas supplies real pulp and seeds. Use the local variations
+            // in luminance as surface relief, keeping the light in room space.
+            float bump=dot(c,vec3(.24,.6,.16))+.07*grain;
+            vec3 n=normalize(N);
+            vec3 dx=dFdx(P),dy=dFdy(P);
+            vec3 a=cross(dy,n),b=cross(n,dx);
+            float det=dot(dx,a);
+            vec3 grad=sign(det)*(dFdx(bump)*a+dFdy(bump)*b);
+            n=normalize(n-grad*(berry?.002:.008)/max(.000001,abs(det)));
+            float light=max(0.,dot(n,sun));
+            float facing=max(0.,dot(n,eye));
+            float reflection=max(0.,dot(n,normalize(eye+sun)));
+            float cut=smoothstep(.3,.92,up);
+            if(berry){
+              // Powdery wax scatters the window light over the berry.
+              float bloom=smoothstep(.16,.58,c.b);
+              c*=.76+.23*light+.12*n.y;
+              c+=vec3(.09,.112,.14)*bloom*(.35+.6*light+.42*grain);
+              c+=vec3(.15,.16,.19)*pow(1.-facing,3.)*bloom;
+              c+=.085*pow(reflection,12.);
+            }else{
+              // Thin slices let warm light through their sides. The cut
+              // surface stays moist, with broken glints rather than a glaze.
+              vec3 rind=kiwi ? vec3(.62,.67,.16) : vec3(.91,.16,.07);
+              float translucency=max(0.,dot(-n,sun));
+              c=mix(c,rind,(1.-cut)*(.21+.11*grain));
+              c*=.71+.33*light+.09*n.y;
+              c+=rind*(.12+.13*translucency)*(1.-cut);
+              c+=vec3(1.,.96,.88)*(.11*pow(reflection,14.)+.45*pow(reflection,67.))*(.65+.35*cut);
+              c+=.045*grain;
+            }
+            c*=.61+.39*smoothstep(-.76,.13,up);
             gl_FragColor=vec4(c*(1.-shade),1.);
           }`,
         }),
@@ -163,10 +216,20 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
     }
     const mesh = new T.Mesh(geo, materials.get(kind))
     mesh.position.set(u * wide, v * high, 0)
+    mesh.scale.setScalar(scale)
     mesh.rotation.z = turn
+    if (kind === 'blueberry') {
+      // Roll the crown towards the viewer a little. Rotate around the
+      // centre of the berry so its bottom stays on the jam.
+      mesh.rotateX(0.38 + 0.23 * Math.sin(cell + turn))
+      const axis = new T.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
+      mesh.position.x -= axis.x * diameter * 0.4
+      mesh.position.y -= axis.y * diameter * 0.4
+    }
     mesh.layers.enable(1)
     parent.add(mesh)
-    const height = fruits[kind].size * (kind === 'blueberry' ? 0.85 : 0.25)
+    const height = diameter * (kind === 'blueberry' ? 0.85 : 0.203)
+    previous.set(kind, scale)
     placed.push({ mesh, u, v, r, height })
     on.contact(u, v, r)
     settle(on)
