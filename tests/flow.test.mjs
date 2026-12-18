@@ -6,6 +6,7 @@ import {
   flow,
   built,
   canGoBack,
+  canSkip,
   snapshotFor,
   newRecipe,
   recipeName,
@@ -36,6 +37,21 @@ test('back moves one step, but never from a baked loaf to before the bake', () =
   assert.equal(canGoBack(steps, oven + 1), false) // slice -> bake
   assert.equal(canGoBack(steps, oven + 2), true) // photo -> slice
   assert.equal(canGoBack(flow(), flow().indexOf('photo')), false)
+})
+
+test('Skip is available only during Rise, Proof and Bake waits', () => {
+  for (const stage of fullFlow) {
+    const idle = ['rise', 'proof', 'bake'].includes(stage)
+    assert.equal(canSkip(stage, 0, false), idle, stage)
+    assert.equal(canSkip(stage, 0.99, false), idle, stage)
+    assert.equal(canSkip(stage, 1, false), false, stage)
+  }
+})
+
+test('a covered bake must pause for the player to lift the lid', () => {
+  assert.ok(canSkip('bake', 0.4, true))
+  assert.equal(canSkip('bake', 0.5, true), false)
+  assert.ok(canSkip('bake', 0.5, false))
 })
 
 test('going back shows the right saved dough', () => {

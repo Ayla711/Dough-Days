@@ -1,4 +1,6 @@
 import {
+  Menu,
+  ChevronsRight,
   ArrowRight,
   ArrowUp,
   ChevronDown,
@@ -38,6 +40,8 @@ import {
   type IconNode,
 } from 'lucide'
 export const glyph = {
+  Menu,
+  ChevronsRight,
   ArrowRight,
   ArrowUp,
   ChevronDown,
@@ -77,7 +81,7 @@ export const glyph = {
 }
 export function icon(name: keyof typeof glyph, size = 21) {
   const paths: IconNode = glyph[name]
-  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths
     .map(
       ([k, attrs]) =>
         '<' +
@@ -116,5 +120,5 @@ const drawings = {
   Butter: `<g stroke-linejoin="round" stroke-width="1.6"><path d="M7.5 19.5 16.5 13h20l-9 6.5Z" fill="#f6d79b" stroke="#f6d79b"/><path d="M7.5 19.5h20V31h-20Z" fill="#e3a44c" stroke="#e3a44c"/><path d="M27.5 19.5 36.5 13v11.5l-9 6.5Z" fill="#cf8f3b" stroke="#cf8f3b"/></g><path d="M3.5 35h37"/>`,
 }
 export function art(name: keyof typeof drawings) {
-  return `<svg class="art" aria-hidden="true" viewBox="0 0 44 44" fill="none" stroke="#8a4a1b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
+  return `<svg class="art" aria-hidden="true" viewBox="0 0 44 44" fill="none" stroke="#8a4a1b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${drawings[name]}</svg>`
 }
