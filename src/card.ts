@@ -13,8 +13,8 @@ const size = [1536, 1024]
 const shots = {
   pot: { file: 'pot-side', front: true, at: [763, 492], half: 445, tilt: 0.054 },
   plate: { file: 'plate-side', front: true, at: [764, 722], half: 456, tilt: 0.136 },
-  // The board a cut bake lies on; its size is half its width.
-  board: { file: 'board-side', front: false, at: [770, 646], half: 572, tilt: 0.0735 },
+  // The live board and its shadow are drawn over a bare worktop.
+  board: { file: 'worktop-side', front: false, at: [768, 650], half: 552, tilt: 0.125 },
 } as const
 export type Shot = keyof typeof shots
 
@@ -43,8 +43,9 @@ export function closeUp(
     canvas = box.querySelector('canvas')!,
     mist = box.querySelector('.mist') as HTMLElement
   let renderer: T.WebGLRenderer | undefined
-  const camera = new T.OrthographicCamera()
-  camera.layers.set(layer)
+  const flat = new T.OrthographicCamera()
+  const perspective = new T.PerspectiveCamera()
+  let camera: T.Camera = flat
   let open = false,
     timer = 0,
     closed = () => {},
@@ -91,15 +92,27 @@ export function closeUp(
     if (s.front) front.src = './props/' + s.file + '-front.webp'
     // One unit is half / radius pixels; the anchor lands on pixel `at`.
     const unit = s.half / radius
-    camera.left = -s.at[0] / unit
-    camera.right = (size[0] - s.at[0]) / unit
-    camera.top = s.at[1] / unit
-    camera.bottom = -(size[1] - s.at[1]) / unit
-    camera.near = 0.01
-    camera.far = 100
-    camera.position.set(0, Math.sin(s.tilt) * 20, Math.cos(s.tilt) * 20).add(anchor)
+    let distance = 20
+    if (shot === 'board') {
+      // Match the low-angle kitchen photo. The back of the board is
+      // about 85% as wide as its front, with the loaf on the same lens.
+      distance = 12.5 * radius
+      perspective.fov = T.MathUtils.radToDeg(2 * Math.atan(size[1] / (2 * unit * distance)))
+      perspective.setViewOffset(size[0], size[1], size[0] / 2 - s.at[0], size[1] / 2 - s.at[1], size[0], size[1])
+      camera = perspective
+    } else {
+      flat.left = -s.at[0] / unit
+      flat.right = (size[0] - s.at[0]) / unit
+      flat.top = s.at[1] / unit
+      flat.bottom = -(size[1] - s.at[1]) / unit
+      flat.near = 0.01
+      flat.far = 100
+      flat.updateProjectionMatrix()
+      camera = flat
+    }
+    camera.layers.set(layer)
+    camera.position.set(0, Math.sin(s.tilt) * distance, Math.cos(s.tilt) * distance).add(anchor)
     camera.lookAt(anchor)
-    camera.updateProjectionMatrix()
     box.querySelector('figcaption')!.textContent = caption
     const cast = box.querySelector('.cast') as HTMLElement,
       touch = box.querySelector('.touch') as HTMLElement

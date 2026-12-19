@@ -1,11 +1,31 @@
 import { Quaternion, Vector3 } from 'three'
 import { flat } from './plate.ts'
-import type { Cut } from './slice.ts'
+import { mostCuts, type Cut } from './slice.ts'
 
 const up = new Vector3(0, 1, 0)
 // A slight angle exposes the crumb between the remaining slices.
 const yaw = 0.15
 export const cutGap = 0.075
+const rowFront = 0.12
+const front = rowFront + 0.4
+const maxRowHalf = 2.24, maxRadius = 1.56, maxHeight = 1.5
+
+// Reserve the whole row and one flat slice from the first cut. The
+// board does not change size or move when the pieces are rearranged.
+export function boardBounds(radius: number, size: number) {
+  const standing = (radius + mostCuts * cutGap / 2) * size
+  // Project the angled row and the flat slice onto the two board axes.
+  // Keep the crust inside the channel, including at the rounded corners.
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const behind = 2 * maxRadius - rowFront
+  const rim = 0.29
+  return {
+    half: Math.max(standing, maxRowHalf * c + behind * s) + rim,
+    back: -Math.max(standing, behind * c + maxRowHalf * s) - rim,
+    front: Math.max(standing, (front + maxHeight) * c + maxRadius * s) + rim,
+  }
+}
+
 const forward = new Vector3(0, 0, 1)
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 function ease(t: number) {
@@ -34,11 +54,9 @@ export function serving(
   for (let i = 1; i < last; i++) padding.push(padding[i - 1] + Math.max(0.15, gaps[i - 1] ?? 0))
   const total = padding[last - 1]
   const halfRow = (edges[last] - edges[0] + total) / 2
-  const size = Math.min(originalSize, 2.24 / halfRow, 1.56 / radius, 1.5 / height)
+  const size = Math.min(originalSize, maxRowHalf / halfRow, maxRadius / radius, maxHeight / height)
   const depth = radius * size
-  const rowFront = 0.12
   const rowZ = rowFront - depth
-  const front = rowFront + 0.4
   const angle = Math.atan2(nz, nx) - turn
   const delta = Math.atan2(Math.sin(angle), Math.cos(angle))
   const slots = edges.slice(1).map((right, i) => {
@@ -135,14 +153,5 @@ export function serving(
     return poses
   }
 
-  const backEdge = rowZ - depth - 0.42
-  const frontEdge = front + height * size + 0.42
-  return {
-    slots,
-    pose,
-    plate,
-    boardWidth: Math.max(2.5, halfRow * size + 0.46),
-    boardDepth: (frontEdge - backEdge) / 2,
-    boardZ: (frontEdge + backEdge) / 2,
-  }
+  return { slots, pose, plate }
 }

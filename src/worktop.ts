@@ -21,7 +21,7 @@ function ramp(y: number, a: number, b: number) {
 export function clearAt(y: number) {
   const row = sourceY(y)
   const left = bowlX(488 - 60 * ramp(row, 312, 409) - 141 * ramp(row, 409, 454) - 310 * ramp(row, 454, 499))
-  const right = 1120 + 105 * ramp(y, 360, 402) + 175 * ramp(y, 426, 459) + 300 * ramp(y, 477, 511)
+  const right = 1440 + 232 * ramp(y, 425, 481)
   return { left, right }
 }
 
@@ -70,44 +70,53 @@ export function pinSpace(width: number, height: number, pixels: number, origin: 
   }
 }
 
-// Project the rear edge and corners before choosing the focal length.
-// The board, loaf, plate and picking rays all use the resulting camera.
+// A single horizon for the worktop. Match the inclination of the bowl
+// rim near the window and the larger flour ellipse closer to the viewer.
+// Measure the lens in photo pixels: a cover crop cannot change perspective.
+export const boardSlope = 0.465
+export const boardThickness = 0.21
+const cos = 1 / Math.hypot(1, boardSlope)
+const sin = boardSlope * cos
+
 export function boardFrame(
   w: number,
   h: number,
-  requested: number,
   half: number,
   back: number,
   front: number,
 ) {
   const room = worktop(w, h)
-  const distance = 34,
-    origin = 0.588
-  const cos = 1 / Math.hypot(0.51, 1),
-    sin = 0.51 * cos
-  const screen = (z: number) => distance / (distance - z * cos)
-  const cap = Math.min(
-    requested,
-    (0.476 * w) / (half * screen(front)),
-    (0.213 * h) / (front * sin * screen(front)),
-  )
-  let low = 0,
-    high = cap
-  for (let i = 0; i < 14; i++) {
-    const scale = (low + high) / 2
-    let fit = true
-    for (let j = 0; j <= 12; j++) {
-      const z = back + ((front - back) * j) / 12
-      const px = (scale * screen(z)) / room.k
-      const y = room.y(origin) + z * sin * px
+  const focal = 3940 * room.k
+  const origin = 0.575
+  // Reserve the controls, the thickness of the plank and its contact
+  // shadow. The bottom-right corner of the linen rises towards the right.
+  const bottom = Math.max(0.72 * h, Math.min(h * 0.85, h - (h <= 540 ? 74 : 108)))
+  const mid = room.y(origin)
+  function fits(scale: number) {
+    const distance = focal / scale
+    for (let i = 0; i <= 16; i++) {
+      const z = back + (front - back) * i / 16
+      const px = scale * distance / (distance - z * cos)
+      const span = half * px
+      const y = mid + z * sin * px / room.k
       const { left, right } = clearAt(y)
-      if (y < 268 || room.x - half * px < left || room.x + half * px > right) {
-        fit = false
-        break
-      }
+      // The lower rim projects towards the viewer, but is farther
+      // from the camera than the top at the same z.
+      const near = mid + (z * sin + boardThickness * cos) * focal /
+        ((distance - z * cos + boardThickness * sin) * room.k)
+      const edge = 1610 - 552 * ramp(near, 598, 941)
+      if (span > 0.468 * w || y < 266 || near > room.y(bottom / h) ||
+          room.x - span / room.k < left || room.x + span / room.k > Math.min(edge, right))
+        return false
     }
-    if (fit) low = scale
+    return true
+  }
+  let low = 0
+  let high = Math.min(h * 0.228, w * 0.173, 0.345 * 1672 * room.k / half)
+  for (let i = 0; i < 16; i++) {
+    const scale = (low + high) / 2
+    if (fits(scale)) low = scale
     else high = scale
   }
-  return { distance, origin, scale: low }
+  return { distance: focal / low, origin, scale: low }
 }
