@@ -1,79 +1,108 @@
 import { bowlScale, bowlY, windowCut, type Kitchen } from './bowl.ts'
 import type { Background } from './calendar.ts'
 
-// The back edge turns towards the camera behind the spice jar. The small
-// exposed strip of oven below the door is common to all eight photographs.
-// Fade into the glass above it and stop at the lip of the butter dish.
-export function ovenCorner(image: HTMLImageElement) {
-  const layer = document.createElement('canvas')
-  layer.width = 204
-  layer.height = 70
-  const ctx = layer.getContext('2d')!
-  ctx.translate(-1468, -204)
-  ctx.beginPath()
-  ctx.moveTo(1468, 204)
-  ctx.lineTo(1672, 204)
-  ctx.lineTo(1672, 256)
-  ctx.quadraticCurveTo(1646, 258, 1621, 268)
-  ctx.lineTo(1501, 245)
-  ctx.quadraticCurveTo(1485, 242, 1468, 241)
-  ctx.closePath()
-  ctx.clip()
-  ctx.drawImage(image, 1300, 0)
-  ctx.globalCompositeOperation = 'destination-in'
-  const fade = ctx.createLinearGradient(0, 204, 0, 237)
-  fade.addColorStop(0, 'transparent')
-  fade.addColorStop(1, 'black')
-  ctx.fillStyle = fade
-  ctx.fillRect(1468, 204, 204, 70)
-  const side = ctx.createLinearGradient(1468, 0, 1492, 0)
-  side.addColorStop(0, 'transparent')
-  side.addColorStop(1, 'black')
-  ctx.fillStyle = side
-  ctx.fillRect(1468, 204, 204, 70)
-  return layer
+type Context = CanvasRenderingContext2D
+
+// Keep the glass, parchment, crockery and their shadows together. This
+// corner shares the oven position and the rear table edge of every season.
+export function drawPantry(ctx: Context, corner: HTMLImageElement) {
+  ctx.drawImage(corner, 1056, 0, 616, 530)
 }
 
-// Bake the bowl, its contents, towel and contact shadow into the room
-// once per kitchen change. The short strip above the rim is clear glass.
-function bowlGroup(photo: HTMLImageElement, room: Kitchen) {
-  const layer = document.createElement('canvas')
-  layer.width = 668
-  layer.height = 780
-  const ctx = layer.getContext('2d')!
-  const top = windowCut(room)
-  const span = layer.width / bowlScale
-  ctx.drawImage(photo, 0, 0, span, top, 0, 0, layer.width, bowlY(top))
-  ctx.drawImage(photo, 0, top, span, 941 - top, 0, bowlY(top), layer.width, (941 - top) * bowlScale)
-
-  // Join inside the open pane, then feather more widely across bare wood.
-  ctx.globalCompositeOperation = 'destination-out'
-  function fade(gradient: CanvasGradient, y: number, height: number) {
-    gradient.addColorStop(0, 'transparent')
-    gradient.addColorStop(1, 'black')
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, y, layer.width, height)
+function scenery(ctx: Context, photo: HTMLImageElement, room: Kitchen, corner?: HTMLImageElement) {
+  const tile = document.createElement('canvas')
+  tile.width = 1672
+  tile.height = 941
+  const paint = tile.getContext('2d')!
+  paint.imageSmoothingQuality = 'high'
+  // Soften the overlap between two regions of grain or out-of-focus glass.
+  function fade(x: number, y: number, endX: number, endY: number, height = tile.height) {
+    const mask = paint.createLinearGradient(x, y, endX, endY)
+    mask.addColorStop(0, 'black')
+    mask.addColorStop(1, 'transparent')
+    paint.globalCompositeOperation = 'destination-out'
+    paint.fillStyle = mask
+    paint.fillRect(0, 0, tile.width, height)
+    paint.globalCompositeOperation = 'source-over'
   }
-  fade(ctx.createLinearGradient(556, 0, 640, 0), 0, 240)
-  fade(ctx.createLinearGradient(480, 0, layer.width, 0), 240, layer.height - 240)
-  fade(ctx.createLinearGradient(0, 665, 0, layer.height), 0, layer.height)
-  return layer
+  function place() {
+    ctx.drawImage(tile, 0, 0)
+    paint.clearRect(0, 0, tile.width, tile.height)
+  }
+
+  // The rising dough and weather masks use these same window coordinates.
+  // The third mullion of this group lines up with the next full-size pane.
+  const cut = windowCut(room)
+  const width = 620
+  paint.drawImage(photo, 0, 0, width / bowlScale, cut, 0, 0, width, bowlY(cut))
+  paint.drawImage(photo, 0, cut, width / bowlScale, 941 - cut, 0, bowlY(cut), width, bowlScale * (941 - cut))
+  fade(width, 0, 494, 0)
+  fade(0, bowlY(938), 0, 640)
+  place()
+
+  if (!corner) return
+
+  // Clear just the wedge of wood revealed by moving the linen closer
+  // to the right edge. Fade into the original grain below the dish.
+  paint.drawImage(photo, 530, 379, 412, 479, 800, 379, 872, 562)
+  fade(800, 0, 892, 0)
+  fade(0, 379, 0, 450)
+  place()
+
+  // The seasonal photo supplies the wood under the former spice sticks.
+  // Blend across this grain rather than cutting through a patch of light.
+  paint.drawImage(photo, 704, 240, 425, 220, 990, 240, 507, 220)
+  fade(990, 0, 1134, 0)
+  fade(1497, 0, 1398, 0)
+  fade(0, 460, 0, 398)
+  place()
+
+  // Keep the original wall above the old cork. Continue the defocused
+  // background below it until it meets the new oven surround.
+  if (room === 'december') {
+    paint.drawImage(photo, 1369, 41, 99, 80, 1230, 48, 238, 192)
+    fade(1230, 0, 1298, 0)
+    fade(0, 82, 0, 127)
+  } else if (room === 'summer') {
+    // Carry the same row of tiles underneath the leaves.
+    paint.drawImage(photo, 1082, 112, 107, 128, 1272, 112, 196, 128)
+    fade(1272, 0, 1300, 0)
+    fade(0, 112, 0, 126)
+  } else if (room === 'thanksgiving') {
+    // Nest the wheat stems in the cream crock from the shared corner.
+    paint.drawImage(corner, 324, 182, 402, 346, 1281, 87, 187, 153)
+    fade(1281, 0, 1300, 0)
+    fade(0, 87, 0, 111)
+  } else {
+    paint.drawImage(photo, 1270, 112, 198, 13, 1270, 112, 198, 128)
+    fade(1270, 0, 1297, 0)
+    fade(0, 112, 0, 126)
+  }
+  place()
+
+  drawPantry(paint, corner)
+  fade(1364, 0, 1466, 0, 240)
+  fade(1150, 0, 1440, 0)
+  fade(0, 530, 0, 425)
+  place()
+
+  // The linen stays at the near corner, independent of the butter.
+  const linen = 0.73
+  paint.drawImage(photo, 560, 474, 1112, 467, 1672 - 1112 * linen, 941 - 467 * linen, 1112 * linen, 467 * linen)
+  fade(862, 0, 1095, 0)
+  fade(0, 604, 0, 648)
+  place()
 }
 
-// Only the final CSS cover crop varies with the viewport. Keep all the
-// geometry in the photograph's own coordinate system.
 export function frameKitchen(
   canvas: HTMLCanvasElement,
   photo: HTMLImageElement,
-  corner?: HTMLCanvasElement,
+  corner?: HTMLImageElement,
   room?: Background,
 ) {
   canvas.width = photo.naturalWidth
   canvas.height = photo.naturalHeight
   const ctx = canvas.getContext('2d')!
   ctx.drawImage(photo, 0, 0)
-  if (room && room !== 'oven') {
-    ctx.drawImage(bowlGroup(photo, room), 0, 0)
-  }
-  if (corner) ctx.drawImage(corner, 1468, 204)
+  if (room && room !== 'oven') scenery(ctx, photo, room, corner)
 }

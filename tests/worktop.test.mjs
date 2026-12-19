@@ -1,11 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boardFrame, worktop, pinSpace, handleEnd } from '../src/worktop.ts'
+import { boardFrame, boardSlope, boardThickness, worktop, pinSpace, handleEnd } from '../src/worktop.ts'
+import { boardGeometry, boardHeightScale } from '../src/board.ts'
+import { boardBounds } from '../src/serving.ts'
 import { arrangement } from '../src/plating.ts'
 import { Quaternion, Vector3 } from 'three'
 
 const screens = [
   [1930, 1140],
+  [2048, 1191],
+  [320, 568],
+  [568, 320],
   [1440, 900],
   [1280, 720],
   [2200, 830],
@@ -17,8 +22,8 @@ const screens = [
 // Conservative silhouettes in all 12 months, independent of the solver.
 function check(x, y) {
   assert.ok(y >= 259, 'window edge ' + [x, y])
-  assert.ok(!((x < 379 && y < 299) || (x < 328 && y < 357) || (x < 280 && y < 387)), 'bowl ' + [x, y])
-  assert.ok(!((x > 1142 && y < 355) || (x > 1254 && y < 404) || (x > 1460 && y < 465)), 'spices ' + [x, y])
+  assert.ok(!((x < 320 && y < 284) || (x < 285 && y < 340) || (x < 224 && y < 366)), 'bowl ' + [x, y])
+  assert.ok(!((x > 1475 && y < 355) || (x > 1510 && y < 404) || (x > 1560 && y < 414)), 'spices ' + [x, y])
 }
 test('barrel and both handles stay clear at the rear and sides on every crop', () => {
   for (const [w, h] of screens) {
@@ -44,24 +49,53 @@ test('barrel and both handles stay clear at the rear and sides on every crop', (
   }
 })
 
-test('the projected board clears the props before and after laying out slices', () => {
+test('the projected board clears the props with round and long loaves', () => {
   for (const [w, h] of screens)
-    for (const [half, back, front] of [
-      [2.9, -2.175, 2.175],
-      [2.6, -3.42, 2.44],
-      [3.5, -2.625, 2.625],
-    ]) {
+    for (const {half, back, front} of [boardBounds(1.8, 1.14), boardBounds(2.8, 1.18)]) {
       const room = worktop(w, h)
-      const { distance, scale, origin } = boardFrame(w, h, Math.min(0.18 * w, 0.177 * h), half, back, front)
-      assert.ok(scale > 0)
+      const { distance, scale, origin } = boardFrame(w, h, half, back, front)
+      assert.ok(scale > 0 && Number.isFinite(distance))
       for (let i = 0; i <= 30; i++) {
         const z = back + ((front - back) * i) / 30
-        const px = (scale * distance) / (distance - z / Math.hypot(1, 0.51))
+        const px = (scale * distance) / (distance - z / Math.hypot(1, boardSlope))
         assert.ok(half * px < w / 2)
         for (const x of [-half, half])
-          check(room.x + (x * px) / room.k, room.y(origin) + (z * 0.454 * px) / room.k)
+          check(room.x + (x * px) / room.k, room.y(origin) + (z * boardSlope / Math.hypot(1, boardSlope) * px) / room.k)
       }
     }
+})
+
+test('a laid-out loaf fills the work area without touching the linen or the dock', () => {
+  const width = 2048, height = 1191
+  const room = worktop(width, height)
+  const { half, back, front } = boardBounds(1.8, 1.14)
+  const { distance, origin, scale } = boardFrame(width, height, half, back, front)
+  const zoom = z => scale / (1 - z / (distance * Math.hypot(1, boardSlope)))
+  const near = zoom(front), far = zoom(back)
+  assert.ok(2 * half * near > 0.58 * width && 2 * half * near < 0.73 * width)
+  assert.ok(far / near > 0.78 && far / near < 0.84)
+  const edge = (front * boardSlope + boardThickness) / Math.hypot(1, boardSlope) * zoom(front - boardThickness * boardSlope)
+  assert.ok(origin * height + edge < height - 120)
+  assert.ok(room.y(origin) + edge / room.k < 810)
+  assert.ok(room.x + half * near / room.k < 1380)
+})
+
+test('the routed board is a closed solid with a flat top and the thickness used by the camera', () => {
+  const geometry = boardGeometry()
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox
+  assert.equal(max.y, 0)
+  assert.ok(Math.abs(min.y * boardHeightScale + boardThickness) < 1e-6)
+  const index = geometry.index.array
+  const edges = new Map()
+  for (let i = 0; i < index.length; i++) {
+    const a = index[i], b = index[i % 3 === 2 ? i - 2 : i + 1]
+    const side = a + '/' + b
+    assert.ok(!edges.has(side))
+    edges.set(side, b + '/' + a)
+  }
+  for (const reverse of edges.values()) assert.ok(edges.has(reverse))
+  geometry.dispose()
 })
 
 function samplePlate() {

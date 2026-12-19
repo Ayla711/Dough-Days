@@ -1,7 +1,7 @@
 import { arrangement, type Placement } from './plating.ts'
-import { boardFrame } from './worktop.ts'
+import { boardFrame, boardSlope } from './worktop.ts'
 import { bowlScale, bowlX, bowlY } from './bowl.ts'
-import { frameKitchen, ovenCorner } from './framing'
+import { frameKitchen } from './framing'
 import './style.css'
 import { background } from './calendar.ts'
 import { kitchenPicker } from './kitchen'
@@ -56,7 +56,7 @@ import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { plate, plateSize, seat, well } from './plate'
-import { cutGap, serving } from './serving'
+import { boardBounds, cutGap, serving } from './serving'
 import { board } from './board'
 import { fermentation } from './ferment.ts'
 import { interior, fillingMap } from './interior.ts'
@@ -69,8 +69,6 @@ import {
   outline,
   room as cutRoom,
   mostCuts,
-  boardWide,
-  boardDeep,
   type Cut,
 } from './slice.ts'
 import { closeUp } from './card'
@@ -215,13 +213,13 @@ function resize() {
   camera.position.set(0, 5.15, 8.57)
   camera.lookAt(0, 0, 0)
   camera.updateProjectionMatrix()
-  // Match the shallow angle of the bowl rim and flour ring. A longer
-  // lens limits the flare at the near corners of the board. Picking
-  // uses this same projection for the bread and all its toppings.
+  // Keep picking, bread and the slab on one camera. The serving plate
+  // retains its own photographic tilt once the board has been put away.
   const { distance, origin, scale } = framing
-    ? boardFrame(w, h, usual * 0.925, framing.half, framing.back, framing.front)
+    ? boardFrame(w, h, framing.half, framing.back, framing.front)
     : { distance: 34, origin: 0.557, scale: usual * 0.925 }
-  boardCamera.position.set(0, 0.51, 1).setLength(distance)
+  boardCamera.position.set(0, framing ? boardSlope : 0.51, 1).setLength(distance)
+  boardCamera.far = distance + 40
   boardCamera.lookAt(0, 0, 0)
   boardCamera.aspect = w / h
   boardCamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * scale * distance)))
@@ -301,7 +299,7 @@ function frontView(stay: boolean) {
   if (plated)
     return card.show('plate', new T.Vector3(0, well, 0), plateRadius, 'Front view', { stay })
   if (halved)
-    return card.show('board', new T.Vector3(0, well, 0), plank.scale.x, 'Front view', { stay })
+    return card.show('board', new T.Vector3(0, well, plank.position.z), plank.scale.x, 'Front view', { stay })
   card.show(
     'plate',
     new T.Vector3(0, well, 0),
@@ -469,11 +467,9 @@ let halved: Cut | undefined,
   bakedFilling: ReturnType<typeof interior> = [],
   cuts: Face[] = [],
   pieces: Piece[] = [],
-  // How far the bake reaches across the cuts, half its width along
-  // them, how it was turned and where it stood when first cut.
+  // How far the bake reaches across the cuts, how it was turned and where it stood when first cut.
   span: [number, number] = [0, 0],
   along: [number, number] = [0, 0],
-  reach = 1,
   crownY = 0,
   wholeSize = 1,
   tray: ReturnType<typeof serving> | undefined,
@@ -646,9 +642,6 @@ function layOut() {
   el('toast').hidden = true
   const edges = [span[0], ...cuts.map(c => c.d), span[1]]
   tray = serving(halved.n, edges, along, low(), crownY, cutFrom, wholeSize)
-  plank.scale.set(tray.boardWidth, 1, tray.boardDepth / boardDeep)
-  plank.position.z = tray.boardZ
-  frameBoard()
   // Prefer a middle slice, or the smaller half for a single cut.
   active = cuts.length === 1
     ? Number(tray.slots[1].half < tray.slots[0].half)
@@ -717,7 +710,7 @@ function serveFrame(t: number) {
     const next = tray.pose(i, align, flat ? 1 : out)
     if (flat && out < 1) {
       const travel = 1 - T.MathUtils.smoothstep(out, 0, 1)
-      next.p.x += (camera.right * 1.3 + tray.boardWidth) * travel
+      next.p.x += (camera.right * 1.3 + plank.scale.x) * travel
       next.p.y += 0.32 * Math.sin(travel * Math.PI)
     }
     placeSlice(i, next)
@@ -733,7 +726,7 @@ function placeSlice(i: number, pose: { p: T.Vector3; q: T.Quaternion; size: numb
 }
 
 function frameBoard() {
-  const depth = plank.scale.z * boardDeep
+  const depth = plank.scale.z
   framing =
     halved && !plated
       ? { half: plank.scale.x, back: plank.position.z - depth, front: plank.position.z + depth }
@@ -872,9 +865,9 @@ function slice(cut: Cut) {
     if (d === null || cut.d < lo - 0.25 || cut.d > hi + 0.25)
       return toast('Drag right across the bake to cut it.')
     crownY = 0
-    let from = Infinity,
-      to = -Infinity
+    let radius2 = 0, from = Infinity, to = -Infinity
     for (let i = 0; i < xyz.length; i += 3) {
+      radius2 = Math.max(radius2, xyz[i] ** 2 + xyz[i + 2] ** 2)
       crownY = Math.max(crownY, xyz[i + 1])
       const t = -cut.n[1] * xyz[i] + cut.n[0] * xyz[i + 2]
       from = Math.min(from, t)
@@ -884,7 +877,6 @@ function slice(cut: Cut) {
     span = [lo, hi]
     along = [from, to]
     wholeSize = loaf.scale.x
-    reach = (to - from) / 2
     cutFrom = loaf.rotation.y
     home.copy(loaf.position)
     spin = 0
@@ -892,9 +884,10 @@ function slice(cut: Cut) {
     plank.visible = true
     dish.visible = false
     for (const s of served) s.visible = false
-    const r = boardWide * reach * loaf.scale.x
-    plank.scale.set(r, 1, r)
-    plank.position.z = 0
+    const { half, back, front } = boardBounds(Math.sqrt(radius2), wholeSize)
+    plank.scale.x = half
+    plank.scale.z = (front - back) / 2
+    plank.position.z = (back + front) / 2
     frameBoard()
     cut = halved
     toast('Cut again for slices, up to ' + mostCuts + ' cuts, or lay it out.')
@@ -919,6 +912,7 @@ function slice(cut: Cut) {
     front: cutSurface(grid, profile, low(), cut.n, 1, dough, filling),
     back: cutSurface(grid, profile, low(), cut.n, -1, dough, filling),
   }
+  plank.scatter(cut, face, wholeSize, cutFrom, cuts.length === 0)
   cuts.push(face)
   cuts.sort((p, q) => p.d - q.d)
   fifth = cuts.length === mostCuts
@@ -1174,7 +1168,7 @@ function draw() {
     renderer.render(scene, boardCamera)
     renderer.autoClear = true
   } else renderer.render(scene, camera)
-  if (!kit || stage === 'bake') return
+  if (!kit || stage === 'bake' || halved) return
   renderer.autoClear = false
   renderer.render(kit.scene, camera)
   renderer.autoClear = true
@@ -1677,8 +1671,8 @@ import('./props').then(async ({ props }) => {
   dirty = true
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
 const trim = new Image()
-trim.src = './props/oven-corner.webp'
-const corner = trim.decode().then(() => ovenCorner(trim)).catch(() => undefined)
+trim.src = './props/pantry.webp'
+const corner = trim.decode().then(() => trim).catch(() => undefined)
 const oven = new Image()
 oven.src = './oven.webp'
 let started = 0,
@@ -2647,7 +2641,7 @@ function update(t: number, dt: number) {
       a.material.uniforms.shade.value = b.material.uniforms.shade.value = shade
     }
     if (plated) lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts)
-    else lighting.update(2 * plank.scale.x, 2 * plank.scale.z * boardDeep, plank.position.z, pieces, parts)
+    else lighting.update(2 * plank.scale.x, 2 * plank.scale.z, plank.position.z, pieces, parts)
     dirty = true
     if (k === 1) {
       settled = true

@@ -39,22 +39,25 @@ test('the whole photograph is drawn once at native scale for every kitchen', asy
   }
 })
 
-test('the rear corner is a separate native-scale layer behind the butter dish', async () => {
-  const { frameKitchen } = await import('../src/framing.ts')
-  const photo = { naturalWidth: 1672, naturalHeight: 941 }
-  const corner = { width: 204, height: 70 }
+test('the oven, jar and butter share one projection with the kitchen worktop', async () => {
+  const { drawPantry } = await import('../src/framing.ts')
+  const corner = { naturalWidth: 1352, naturalHeight: 1163 }
   const draws = []
-  const canvas = { getContext: () => ({ drawImage: (...args) => draws.push(args) }) }
-  frameKitchen(canvas, photo, corner)
-  assert.deepEqual(draws, [[photo, 0, 0], [corner, 1468, 204]])
-  assert.equal(draws[1][1] + corner.width, photo.naturalWidth)
+  drawPantry({ drawImage: (...args) => draws.push(args) }, corner)
+  assert.equal(draws.length, 1)
+  const [[image, x, y, width, height]] = draws
+  assert.equal(image, corner)
+  assert.equal(x + width, 1672)
+  assert.ok(Math.abs(height - width * corner.naturalHeight / corner.naturalWidth) < 1)
+  assert.ok(Math.abs(y + 528 * height / corner.naturalHeight - 240) < 1)
 })
 
 test('the bowl keeps its aspect ratio, contact depth and animation registration', async () => {
   const { bowlX, bowlY, sourceY, windowY, windowCut } = await import('../src/bowl.ts')
-  assert.equal(bowlX(480), 384)
+  assert.ok(Math.abs(bowlX(480) - 326.4) < 1e-8)
+  assert.ok(Math.abs(bowlX(661) - 449) < 1, "the window frames align")
   assert.equal(bowlY(240), 240)
-  assert.equal(bowlY(430) - bowlY(150), bowlX(280))
+  assert.ok(Math.abs(bowlY(430) - bowlY(150) - bowlX(280)) < 1e-8)
   for (const y of [126.5, 215, 222, 286, 303, 318.5, 430])
     assert.ok(Math.abs(sourceY(bowlY(y)) - y) < 1e-8)
   for (let month = 1; month <= 12; month++) {

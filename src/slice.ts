@@ -157,14 +157,6 @@ export function outline(xyz: ArrayLike<number>, index: ArrayLike<number>, cut: C
   return { from: lo, step, tops, half: (hi - lo) / 2, mid: (hi + lo) / 2, deep }
 }
 
-/** How much wider than the cut face the board is, and its depth to width. */
-export const boardWide = 1.42,
-  boardDeep = 0.75,
-  // For slices the board lies this much deeper, and its middle this far
-  // back, in half-widths of the bake.
-  boardLong = 1.24,
-  boardBack = 0.12
-
 /**
  * Where a piece left standing is laid on the board. `keep` is 1 for the half on the side
  * the plane's normal points to, -1 for the other; `size` the dough's scale,

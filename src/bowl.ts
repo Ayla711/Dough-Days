@@ -1,7 +1,7 @@
 import type { Background } from './calendar.ts'
 
 // Photograph coordinates. Pin the group to the rear edge of the worktop.
-export const bowlScale = 0.8
+export const bowlScale = 0.68
 export const bowlX = (x: number) => x * bowlScale
 export const bowlY = (y: number) => 240 + (y - 240) * bowlScale
 export const sourceY = (y: number) => 240 + (y - 240) / bowlScale
