@@ -6,6 +6,10 @@ import type { Background, Sky } from './calendar.ts'
 const panes = {
   // The seasonal photos share the right panes. The left panes
   // stop short of the fruit, leaves and decorations in each photo.
+  valentine: [[58, 113, 206, 145], [247, 0, 427, 128]],
+  wisteria: [[54, 92, 208, 136], [249, 0, 425, 123]],
+  lake: [[57, 97, 201, 147], [242, 0, 418, 135]],
+  peach: [[143, 0, 204, 143], [242, 0, 418, 128]],
   winter: [[51, 0, 215, 145], [249, 0, 432, 132]],
   easter: [[52, 86, 215, 145], [252, 0, 430, 142]],
   summer: [[51, 108, 213, 152], [245, 0, 428, 114]],

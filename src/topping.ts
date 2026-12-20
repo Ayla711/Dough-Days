@@ -2,9 +2,17 @@
 // brushed on, and cuts scored with a blade. Plain data and rules, so tests
 // can load it.
 
+import { spreads as fillings, type Spread } from './spreads.ts'
+
 export type Powder = 'flour' | 'cinnamon' | 'cocoa' | 'matcha' | 'sugar'
 export type Glaze = 'butter' | 'egg' | 'honey' | 'milk'
-export type Spread = 'jam' | 'chocolate' | 'sesame' | 'cheese'
+export type { Spread }
+
+// Creams and preserves use the same macro photographs before and after baking.
+export function garnishPhoto(key: Spread | Fruit) {
+  if (key in fruits) return './fruit/' + key + '.webp'
+  return (spreads[key as Spread].shared ? './fill/' : './spreads/') + key + '.webp'
+}
 
 /** `colour` is the powder on raw dough, in the dough shader's colour space.
  *  Dark powders bake a shade darker; the shader works that out from it. */
@@ -38,18 +46,22 @@ export const glazes: Record<
 }
 
 /** What can be spread on a slice of the bake. `colour` is the spread
- *  itself, 0 to 1; how much it shines follows from how dark it is. */
+ *  itself, 0 to 1; gloss sets the wet highlight strength. */
 export const spreads: Record<
   Spread,
-  { name: string; swatch: string; colour: [number, number, number] }
+  { name: string; swatch: string; colour: [number, number, number]; gloss: number; shared?: boolean }
 > = {
-  jam: { name: 'Strawberry jam', swatch: '#c2223a', colour: [0.66, 0.07, 0.12] },
-  chocolate: { name: 'Chocolate spread', swatch: '#5b3220', colour: [0.34, 0.18, 0.1] },
-  sesame: { name: 'Black sesame paste', swatch: '#3d3a3a', colour: [0.22, 0.21, 0.21] },
-  cheese: { name: 'Cream cheese', swatch: '#fbf6ea', colour: [0.9, 0.87, 0.8] },
+  jam: { gloss: 1, name: 'Strawberry jam', swatch: '#c2223a', colour: [0.66, 0.07, 0.12] },
+  chocolate: { gloss: .57, name: 'Chocolate spread', swatch: '#5b3220', colour: [0.34, 0.18, 0.1] },
+  sesame: { gloss: .24, name: 'Black sesame paste', swatch: '#3d3a3a', colour: [0.22, 0.21, 0.21] },
+  lemon: { ...fillings.lemon, colour: [.95, .67, .09], shared: true },
+  peanut: { ...fillings.peanut, colour: [.69, .38, .14], shared: true },
+  pistachioCream: { ...fillings.pistachioCream, colour: [.61, .66, .24], shared: true },
+  preserve: { ...fillings.preserve, colour: [.33, .055, .19], shared: true },
+  cheese: { gloss: .13, name: 'Cream cheese', swatch: '#fbf6ea', colour: [0.9, 0.87, 0.8] },
 }
 
-export type Fruit = 'strawberry' | 'blueberry' | 'kiwi'
+export type Fruit = 'strawberry' | 'blueberry' | 'kiwi' | 'banana' | 'fig'
 
 /** Fruit to lay on the cut bread, a piece at a time. `size` is how wide a
  *  piece is, in dough units (the loaf is about 3 wide); `pieces` how many
@@ -57,6 +69,8 @@ export type Fruit = 'strawberry' | 'blueberry' | 'kiwi'
 export const fruits: Record<Fruit, { name: string; swatch: string; size: number; pieces: number }> = {
   strawberry: { name: 'Strawberry slices', swatch: '#ee4b3a', size: 0.4, pieces: 8 },
   blueberry: { name: 'Blueberries', swatch: '#46507e', size: 0.21, pieces: 8 },
+  banana: { name: 'Banana slices', swatch: '#ffe0a3', size: 0.39, pieces: 4 },
+  fig: { name: 'Fresh figs', swatch: '#973849', size: 0.52, pieces: 4 },
   kiwi: { name: 'Kiwi slices', swatch: '#9bc53d', size: 0.5, pieces: 6 },
 }
 

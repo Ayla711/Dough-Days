@@ -8,7 +8,11 @@ const signs = { Sunny: 'Sun', Cloudy: 'Cloud', Rainy: 'CloudRain', Snowy: 'Snowf
 
 function sceneName(month: number) {
   const scene = theme(month)
-  return scene === 'december' ? 'Christmas' : scene[0].toUpperCase() + scene.slice(1)
+  const names: Partial<Record<ReturnType<typeof theme>, string>> = {
+    valentine: 'Valentine’s morning', wisteria: 'Wisteria garden',
+    lake: 'By the lake', peach: 'Peach harvest', december: 'Christmas',
+  }
+  return names[scene] ?? scene[0].toUpperCase() + scene.slice(1)
 }
 
 function sign(sky: Sky, size: number) {

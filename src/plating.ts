@@ -167,3 +167,37 @@ export function arrangement(
   }
   return { settings, layout, move, reset, shadows }
 }
+
+export type Layout = 'staggered' | 'fan' | 'neat'
+
+// Start with the measured fit for this loaf. Reuse the same lip and stack
+// constraints as a hand drag rather than setting arbitrary mesh heights.
+export function stylePlate(plate: ReturnType<typeof arrangement>, style: Layout, radius: number) {
+  plate.reset()
+  if (style === 'neat') return
+  const count = plate.settings.size
+  const entries = [...plate.settings]
+  entries.forEach(([i, home], j) => {
+    if (style === 'fan') {
+      // Two short fans for a full loaf so the front layer never hides
+      // all the decorated surfaces underneath it.
+      const split = count > 3 ? Math.ceil(count / 2) : count
+      const right = j >= split
+      const span = right ? count - split : split
+      const offset = span === 1 ? 0 : (right ? j - split : j) / (span - 1) - .5
+      const column = count > 3 ? (right ? .36 : -.36) : 0
+      plate.move(i, {
+        x: radius * (column + .34 * offset),
+        z: radius * (count === 2 ? .68 : span === 2 ? .44 : .73) * offset,
+        turn: -.18 + offset * .51,
+      })
+    } else {
+      const sign = j % 2 ? 1 : -1
+      plate.move(i, {
+        x: home.x + (count === 2 ? sign * radius * .083 : 0),
+        z: home.z,
+        turn: count === 1 ? .19 : count === 2 ? -.12 + sign * .16 : sign * .055,
+      })
+    }
+  })
+}

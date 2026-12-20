@@ -135,16 +135,26 @@ header .paper { height: var(--bar); padding: 4px; }
 #slicePicker { width: max-content; padding: 7px; }
 #slicePicker:not(:popover-open) { display: none; }
 #sliceButton svg { color: var(--muted); }
-#slicePicker button { position: relative; padding: 0; width: 38px; min-height: 38px; }
-#slicePicker button.dressed::after {
-  content: '';
-  position: absolute;
-  bottom: 2px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--wheat);
+#slicePicker #cleanSlice { margin-top: 4px; font-size: 12px; color: var(--muted); width: 100%; }
+#sliceList > div { display: flex; align-items: center; gap: 6px; }
+#slicePicker button { padding: 0 10px; min-height: 37px; }
+#slicePicker .piece { justify-content: space-between; width: 154px; }
+#slicePicker small { font-size: 12px; color: var(--muted); }
+#slicePicker [aria-pressed=true] { background: var(--hover); color: var(--wheat); }
+#slicePicker .include { border-radius: 50%; width: 30px; min-height: 30px; border: 1px solid var(--line); }
+#layouts:popover-open { display: flex; width: max-content; padding: 7px; }
+#layouts button { flex-direction: column; width: 77px; height: 68px; font-size: 12px; }
+#layouts i { display: grid; gap: 2px; transform: rotate(-10deg); }
+#layouts i::before, #layouts i::after {
+  content: ''; width: 22px; height: 10px; border: 1px solid var(--wheat);
+  border-radius: 14px 14px 3px 3px; background: #63412f;
 }
+#staggered i::after { transform: translateX(6px) rotate(-16deg); }
+#fan i::after { transform: translate(5px,-6px) rotate(-35deg); }
+#neat i { transform: none; }
+#kinds h3 { grid-column: 1/-1; margin: 6px 9px 0; font: 500 18px Newsreader, serif; }
+#kinds .sample { width: 24px; height: 24px; }
+#ingredient .sample { width: 19px; height: 19px; }
 #plateTools { padding-left: 8px; }
 
 /* One step, one instruction and one primary action. */
@@ -208,7 +218,7 @@ footer {
 #progress::after { content: ''; width: 100%; background: var(--line); }
 #progress i { background: var(--wheat); width: 0; }
 .actions { gap: 4px; }
-#next, #ok, #again, #slices, #cut {
+#next, #ok, #again, #slices, #cut, #sharePlate, #sendPhoto {
   padding: 0 19px;
   min-width: 119px;
   height: 46px;
@@ -220,7 +230,7 @@ footer {
   font-size: 14px;
   font-weight: 650;
 }
-:is(#next, #ok, #again, #slices, #cut):enabled:hover { background: #fffcf1; }
+:is(#next, #ok, #again, #slices, #cut, #sharePlate, #sendPhoto):enabled:hover { background: #fffcf1; }
 #next:disabled { box-shadow: none; color: #f9e4cf; background: #ffffff15; opacity: .78; }
 #next.skip { min-width: 90px; }
 body[data-stage='photo'] #next { display: none; }
@@ -373,7 +383,7 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
   .stepCopy { max-width: 185px; }
   #progress { min-width: 0; }
   .stepHead strong { font-size: 17px; }
-  #next, #cut, #slices { min-width: 0; padding: 0 14px; font-size: 13px; height: 42px; gap: 8px; }
+  #next, #cut, #slices, #sharePlate { min-width: 0; padding: 0 14px; font-size: 13px; height: 42px; gap: 8px; }
   #back { width: 28px; }
   .meter { width: 30px; height: 30px; font-size: 12px; }
   #recipeButton, #ingredient, #sliceButton { padding: 0 8px; gap: 7px; }
@@ -417,7 +427,7 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
   header .paper { padding: 2px; }
   footer.paper { padding: 4px 6px; border-radius: 16px; }
   #stepButton { min-height: 42px; }
-  #next, #cut, #slices { height: 38px; }
+  #next, #cut, #slices, #sharePlate { height: 38px; }
   #toast { bottom: calc(var(--bottom) + var(--dock) + 6px); }
   .stepCopy { gap: 0; }
   .stepHead strong { font-size: 17px; }
@@ -671,4 +681,30 @@ body[data-stage='bake'] #glow {
   box-shadow: 0 1px 4px rgba(70, 36, 10, 0.45);
   transform-origin: 0 50%;
   pointer-events: none;
+}
+
+body[data-plated=true] #slices {
+  min-width: 0; padding: 0 10px; gap: 6px; background: none; color: inherit; box-shadow: none;
+}
+body[data-plated=true] #slices:hover { background: var(--hover); }
+#sharePlate { gap: 9px; }
+@media (max-width: 405px) {
+  body[data-plated=true] #slices svg { display: none; }
+  #sharePlate { padding: 0 10px; gap: 5px; }
+  #sharePlate svg { display: none; }
+  #kinds .sample { width: 19px; height: 19px; }
+}
+
+#shareDialog { width: min(580px, 94vw); padding: 18px; }
+#shareDialog h1 { margin: 4px 38px 16px 3px; }
+#shareDialog .round { position: absolute; right: 14px; top: 14px; }
+#shareDialog .print { display: flex; justify-content: center; }
+#shareDialog canvas { max-width: 100%; max-height: 54dvh; object-fit: contain; border-radius: 11px; }
+#shareDialog p { margin: 10px 4px 0; font-size: 13px; }
+#shareDialog p:empty { display: none; }
+.exports { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-top: 15px; }
+#sendPhoto, #downloadPhoto { min-width: 0; padding: 0 12px; height: 40px; gap: 7px; font-size: 13px; }
+#downloadPhoto:has(+ [hidden]) { background: var(--hover); }
+@media (max-width: 360px) {
+  .exports button svg { display: none; }
 }

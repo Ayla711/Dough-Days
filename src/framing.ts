@@ -63,7 +63,7 @@ function scenery(ctx: Context, photo: HTMLImageElement, room: Kitchen, corner?: 
     paint.drawImage(photo, 1369, 41, 99, 80, 1230, 48, 238, 192)
     fade(1230, 0, 1298, 0)
     fade(0, 82, 0, 127)
-  } else if (room === 'summer') {
+  } else if (room === 'summer' || room === 'peach' || room === 'lake') {
     // Carry the same row of tiles underneath the leaves.
     paint.drawImage(photo, 1082, 112, 107, 128, 1272, 112, 196, 128)
     fade(1272, 0, 1300, 0)

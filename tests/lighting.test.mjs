@@ -96,9 +96,9 @@ test('a fresh stroke retains a ridge even on a covered face, and does not repain
   assert.equal(data[k + 44], old[k + 44])
 })
 
-test('all three fruits have physical sides, with a taller blueberry than kiwi', () => {
+test('all fruits have physical sides, with a taller blueberry than kiwi', () => {
   const image = new Uint8ClampedArray(128 * 128 * 4).fill(255)
-  const sizes = ['strawberry', 'kiwi', 'blueberry'].map((kind) => {
+  const sizes = ['strawberry', 'kiwi', 'blueberry', 'banana', 'fig'].map((kind) => {
     const shape = fruitShape(kind, 0, image)
     shape.computeBoundingBox()
     const height = shape.boundingBox.max.z
@@ -116,7 +116,7 @@ test('slicing selects the actual folded ingredients, including sparse and empty 
   const fill = { spread: null, strokes: [], pieces: [] }
   assert.deepEqual(interior(strip, fill, loaf, 0.16, []), [])
   const dough = buildLoaf()
-  for (const kind of ['walnuts', 'cranberries', 'chips', 'olives', 'petals']) {
+  for (const kind of ['walnuts', 'cranberries', 'chips', 'olives', 'petals', 'pistachios', 'raisins']) {
     fill.pieces = [{ x: 0.18, z: 0.36, kind, turn: 0.3, size: 1, cut: 0 }]
     const pieces = fermentation(strip, fill, dough.unit).finish(dough.pos.array, 0.16)
     const bits = interior(strip, fill, loaf, 0.16, pieces)

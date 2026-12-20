@@ -1,3 +1,5 @@
+import { fruits, garnishPhoto, type Fruit, type Spread } from './topping.ts'
+import { sprinkles, spreads, type Sprinkle } from './fill.ts'
 import { art, icon, type glyph } from './art'
 import { label, timed, type Step, type Flavour } from './flow'
 import { flavours } from './flavour'
@@ -53,7 +55,7 @@ export function mount() {
       <div id="plateTools" role="group" aria-label="Arrange the plate" hidden>
         <button id="turnLeft" title="Turn left" aria-label="Turn left">${icon('RotateCcw')}</button>
         <button id="turnRight" title="Turn right" aria-label="Turn right">${icon('RotateCw')}</button>
-        <button id="arrange" title="Reset arrangement" aria-label="Reset arrangement">${icon('LayoutGrid')}</button>
+        <button id="arrange" title="Plate layouts" aria-label="Plate layouts" popovertarget="layouts">${icon('LayoutGrid')}</button>
       </div>
       <div id="season" class="switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
       <div id="fillTools" class="switch" hidden>${choices('Spread', 'Sprinkle')}</div>
@@ -79,7 +81,15 @@ export function mount() {
     <div id="flavours" class="swatches" role="group" aria-label="Dough flavour">${flavourPicker()}</div>
   </div>
   <div id="kinds" class="paper panel swatches" role="group" aria-label="Ingredients" popover></div>
-  <div id="slicePicker" class="paper panel switch" role="group" aria-label="Choose a slice" popover></div>
+  <div class="paper panel" id="layouts" popover>
+    <button id="staggered"><i></i>Offset</button>
+    <button id="fan"><i></i>Fan</button>
+    <button id="neat"><i></i>Rows</button>
+  </div>
+  <div id="slicePicker" class="paper panel" role="group" aria-label="Choose a slice" popover>
+    <div id="sliceList"></div>
+    <button id="cleanSlice" hidden>${icon('RotateCcw', 15)}Clear this slice</button>
+  </div>
   <aside class="paper panel" id="menu" popover>
     <button id="shelf">${icon('Store')}My Bakery</button>
     <div id="controls" class="closed">
@@ -113,21 +123,23 @@ export function mount() {
     <div class="actions">
       <button class="round" id="photoButton" aria-label="Photo options" title="Photo options" popovertarget="photoOptions" hidden>${icon('Camera')}</button>
       <button id="cut" hidden></button><button id="slices" hidden></button>
+      <button id="sharePlate" hidden>${icon('Share2', 17)}Share</button>
       <button id="next"></button>
     </div>
   </footer>
   <div class="paper panel" id="photoOptions" popover>
     <button id="front">${icon('Camera', 17)}Front view</button>
+    <button id="shareBake">${icon('Share2', 17)}Share bake</button>
     <button id="save">${icon('Download', 17)}Save photo</button>
   </div>
   <nav id="steps" popover class="paper panel" aria-label="Baking steps"></nav>
   <dialog id="modal" class="paper"><button id="close" aria-label="Close">${icon('X')}</button><div id="message"></div><div id="options"></div></dialog>`
   // Native popovers handle Escape, light dismissal and focus return.
-  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'photoOptions']) {
+  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'layouts', 'photoOptions']) {
     const panel = el(id)
     panel.addEventListener('click', (e) => {
       const item = (e.target as Element).closest('button')
-      if (!item || item.id === 'toggle' || item.closest('#mode, #pick')) return
+      if (!item || item.classList.contains('include') || item.id === 'toggle' || item.closest('#mode, #pick')) return
       panel.hidePopover()
     })
   }
@@ -164,16 +176,24 @@ export function drawKinds(
       Array.from({ length: most }, (_, i) => `<b class="${i < cuts ? 'made' : ''}"></b>`).join('')
     return
   }
+  const finishing = 'strawberry' in kinds
+  function sample(key: string) {
+    const colour = kinds![key].swatch
+    const source = finishing ? garnishPhoto(key as Fruit | Spread)
+      : key in spreads || key in sprinkles ? './fill/' + key + '.webp' : ''
+    const cells = fruits[key as Fruit]?.pieces ?? sprinkles[key as Sprinkle]?.cuts.length
+    const style = cells
+      ? `#fff0d7 url("${source}") left top / ${cells * 100}% ${key in sprinkles ? 200 : 100}%`
+      : source ? `${colour} url("${source}") center / cover` : colour
+    return `<i class="sample" style='background:${style}'></i>`
+  }
   const current = kinds[chosen]
-  el('ingredient').innerHTML =
-    `<i class="sample" style="background:${current.swatch}"></i><span>${current.name}</span>${icon('ChevronDown', 15)}`
+  el('ingredient').innerHTML = sample(chosen) + `<span>${current.name}</span>${icon('ChevronDown', 15)}`
   el('ingredient').title = current.name
-  row.innerHTML = Object.entries(kinds)
-      .map(
-        ([k, v]) =>
-          `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"${off(k) ? ' class="off"' : ''}><i class="sample" style="background:${v.swatch}"></i>${v.name}</button>`,
-      )
-      .join('')
+  row.innerHTML = Object.entries(kinds).map(([k,v]) => {
+    const title = !finishing ? '' : k === 'jam' ? '<h3>Spreads</h3>' : k === 'strawberry' ? '<h3>Fresh fruit</h3>' : ''
+    return title + `<button data-kind="${k}" aria-label="${v.name}" title="${v.name}" aria-pressed="${k === chosen}"${off(k) ? ' class="off"' : ''}>${sample(k)}${v.name}</button>`
+  }).join('')
   row.querySelectorAll('button').forEach((b) => (b.onclick = () => pick(b.dataset.kind!)))
 }
 export function markSteps(at: number) {
@@ -341,6 +361,13 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
         ],
   }
   if (live && g2) moves = hands[stage] ?? moves
+  if (document.body.dataset.plated === 'true')
+    moves = [
+      ['Tap', 'Slice menu', 'Add or remove a slice'],
+      ['Drag', 'Drag a slice', 'Move it on the plate'],
+      ['Turn', 'Arrows or Shift-drag', 'Turn the selected slice'],
+      ['Layout', 'Layout menu', 'Offset, fan or rows'],
+    ]
   el('rows').innerHTML = moves
     .map(([tile, name, effect]) => {
       const gesture = /\p{Extended_Pictographic}/u.test(tile) ? `<i aria-hidden="true">${tile}</i>` : ''

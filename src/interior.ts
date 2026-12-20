@@ -107,7 +107,7 @@ export function fillingMap(bits: Bit[], fill: Filling, cut: Cut, face: Section) 
     const ink = ctx.createRadialGradient(-0.25, 0.24, 0.1, 0, 0, 1)
     ink.addColorStop(
       0,
-      { walnuts: '#f5d297', cranberries: '#d65049', chips: '#72422b', petals: '#f0898b', olives: '#705042' }[
+      { pistachios: '#c3cf63', raisins: '#f5b348', walnuts: '#f5d297', cranberries: '#d65049', chips: '#72422b', petals: '#f0898b', olives: '#705042' }[
         kind
       ],
     )

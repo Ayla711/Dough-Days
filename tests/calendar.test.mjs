@@ -15,9 +15,10 @@ test('manual and automatic months preserve independent weather choices', () => {
 
 test('all months use their seasonal kitchens, with the oven taking precedence', () => {
   const rooms = [
-    'winter', 'winter', 'spring', 'easter', 'spring', 'summer',
-    'summer', 'summer', 'autumn', 'halloween', 'thanksgiving', 'december',
+    'winter', 'valentine', 'spring', 'easter', 'wisteria', 'summer',
+    'lake', 'peach', 'autumn', 'halloween', 'thanksgiving', 'december',
   ]
+  assert.equal(new Set(rooms).size, 12)
   for (let month = 1; month <= 12; month++) {
     for (const portrait of [true, false]) {
       assert.equal(background(month, portrait, true), 'oven')
@@ -65,5 +66,17 @@ test('the bowl keeps its aspect ratio, contact depth and animation registration'
     assert.equal(windowY(room, 0), 0)
     assert.equal(windowY(room, windowCut(room)), bowlY(windowCut(room)))
     assert.equal(windowY(room, 146), bowlY(146))
+  }
+})
+
+test('the twelve month selections use twelve distinct files', async () => {
+  const { readFileSync } = await import('node:fs')
+  const files = []
+  for (let month = 1; month <= 12; month++) {
+    const scene = background(month, false, false)
+    const extension = scene === 'december' ? '.png' : '.webp'
+    const data = readFileSync(new URL('../public/' + scene + extension, import.meta.url))
+    assert.ok(!files.some(previous => previous.equals(data)), scene)
+    files.push(data)
   }
 })

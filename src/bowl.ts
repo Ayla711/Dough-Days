@@ -9,7 +9,7 @@ export const sourceY = (y: number) => 240 + (y - 240) / bowlScale
 // Keep the upper cut clear of cherry stems and the pumpkins at the left edge.
 export type Kitchen = Exclude<Background, 'oven'>
 export function windowCut(room: Kitchen) {
-  if (room === 'summer') return 110
+  if (['summer', 'peach', 'wisteria'].includes(room)) return 110
   if (room === 'thanksgiving' || room === 'halloween') return 75
   return 140
 }

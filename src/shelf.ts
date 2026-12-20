@@ -1,3 +1,4 @@
+import { sharePhoto } from './share'
 // The My Bakery window: a wall of every bake kept in this browser, and one
 // bake up close with its recipe card.
 import { all, put, remove, card, tidyName, when, fileName, limit, type Bake } from './bakery.ts'
@@ -31,7 +32,7 @@ export function shelf(on: {
         <small id="date"></small>
         <dl id="recipe"></dl>
         <button id="again">Bake this again${icon('ArrowRight', 19)}</button>
-        <div class="row"><button id="get">${icon('Download', 17)}Download</button><button id="bin">${icon('Trash2', 17)}Delete</button></div>
+        <div class="row"><button id="shareSaved">${icon('Share2', 17)}Share</button><button id="get">${icon('Download', 17)}Download</button><button id="bin">${icon('Trash2', 17)}Delete</button></div>
         <div id="sure" class="row" hidden><span>Delete this bake for good?</span><button id="keep">Keep</button><button id="gone">Delete</button></div>
       </div>
     </div>
@@ -102,6 +103,18 @@ export function shelf(on: {
     if (e.key === 'Enter') title.blur()
   }
   $('toWall').onclick = wall
+  $('shareSaved').onclick = async () => {
+    const photo = $<HTMLImageElement>('big')
+    const bake = shown
+    if (!bake) return
+    try { await photo.decode() } catch { return }
+    if (shown !== bake || !box.open) return
+    const picture = document.createElement('canvas')
+    picture.width = photo.naturalWidth
+    picture.height = photo.naturalHeight
+    picture.getContext('2d')!.drawImage(photo, 0, 0)
+    sharePhoto(picture, bake.name)
+  }
   $('get').onclick = () => {
     if (!shown) return
     const a = document.createElement('a')

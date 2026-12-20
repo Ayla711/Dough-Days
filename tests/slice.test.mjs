@@ -127,7 +127,7 @@ test('a half can be stood somewhere else, still facing the camera', () => {
 
 test('every spread has a name, a swatch and a colour within range', async () => {
   const { spreads } = await import('../src/topping.ts')
-  assert.deepEqual(Object.keys(spreads), ['jam', 'chocolate', 'sesame', 'cheese'])
+  assert.deepEqual(Object.keys(spreads), ['jam', 'chocolate', 'sesame', 'lemon', 'peanut', 'pistachioCream', 'preserve', 'cheese'])
   for (const s of Object.values(spreads)) {
     assert.ok(s.name && /^#[0-9a-f]{6}$/.test(s.swatch))
     assert.ok(s.colour.every((k) => k >= 0 && k <= 1))
@@ -136,11 +136,24 @@ test('every spread has a name, a swatch and a colour within range', async () => 
 
 test('every fruit has a name, a swatch, a size and some pieces', async () => {
   const { fruits, spreads } = await import('../src/topping.ts')
-  assert.deepEqual(Object.keys(fruits), ['strawberry', 'blueberry', 'kiwi'])
+  assert.deepEqual(Object.keys(fruits), ['strawberry', 'blueberry', 'banana', 'fig', 'kiwi'])
   for (const [k, f] of Object.entries(fruits)) {
     assert.ok(f.name && /^#[0-9a-f]{6}$/.test(f.swatch))
     assert.ok(f.size > 0.1 && f.size < 0.8 && f.pieces >= 1)
     // Spreads and fruit share one row of swatches.
     assert.ok(!(k in spreads))
   }
+})
+
+test('every filling and garnish resolves to a photograph, including the shared spreads', async () => {
+  const { existsSync } = await import('node:fs')
+  const { spreads, fruits, garnishPhoto } = await import('../src/topping.ts')
+  const { sprinkles } = await import('../src/fill.ts')
+  const photo = path => new URL('../public/' + path, import.meta.url)
+  for (const k of Object.keys({ ...spreads, ...sprinkles }))
+    assert.ok(existsSync(photo('fill/' + k + '.webp')), k)
+  for (const k of Object.keys({ ...spreads, ...fruits }))
+    assert.ok(existsSync(photo(garnishPhoto(k))), k)
+  for (const k of ['lemon', 'peanut', 'pistachioCream', 'preserve'])
+    assert.equal(garnishPhoto(k), './fill/' + k + '.webp')
 })
