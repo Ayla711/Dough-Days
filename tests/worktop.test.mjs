@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boardFrame, boardSlope, boardThickness, worktop, pinSpace, handleEnd } from '../src/worktop.ts'
+import { plateFrame, boardFrame, boardSlope, boardThickness, worktop, pinSpace, handleEnd } from '../src/worktop.ts'
 import { boardGeometry, boardHeightScale } from '../src/board.ts'
 import { boardBounds } from '../src/serving.ts'
-import { arrangement } from '../src/plating.ts'
+import { arrangement, stylePlate } from '../src/plating.ts'
 import { Quaternion, Vector3 } from 'three'
 
 const screens = [
@@ -136,4 +136,35 @@ test('an overlapping slice leans on its neighbour and a full stack stays separat
   assert.ok(Math.max(...corners(0).map((v) => v.dot(up))) <= floor + 0.001)
   tray.move(1, { x: 0, z: -0.73, turn: 0 })
   assert.ok(Math.min(...corners(1).map((v) => v.y)) >= 0.32)
+})
+
+test('serving views keep the ceramic rim on the worktop', () => {
+  for (const [w, h] of screens) {
+    const room = worktop(w, h)
+    const { scale, origin, distance } = plateFrame(w, h)
+    const c = 1 / Math.hypot(.72, 1)
+    for (let i = 0; i < 120; i++) {
+      const x = 2.66 * Math.cos(i * Math.PI / 60)
+      const z = 2.66 * Math.sin(i * Math.PI / 60)
+      const k = scale * distance / (distance - (z + .72 * .18) * c)
+      const dy = k * (z * .72 - .18) * c
+      check(room.x + x * k / room.k, room.y(origin) + dy / room.k)
+      assert.ok(Math.abs(x * k) < w / 2)
+      assert.ok(origin * h + dy < h - (h <= 540 ? 62 : 90))
+    }
+  }
+})
+test('arrangement presets preserve the pieces and reset their manual poses', () => {
+  const { tray, corners } = samplePlate()
+  const home = corners(0)
+  for (const style of ['staggered', 'fan', 'neat']) {
+    stylePlate(tray, style, 2.66)
+    assert.equal(tray.layout().size, 2)
+    if (style === 'neat') assert.deepEqual(corners(0), home)
+    else assert.notDeepEqual(corners(0), home)
+    for (const i of [0, 1]) for (const v of corners(i)) {
+      assert.ok(v.y >= -.001)
+      assert.ok(Math.hypot(v.x, v.z) < 2.66)
+    }
+  }
 })

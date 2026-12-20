@@ -1,5 +1,8 @@
 import {
   Menu,
+  Plus,
+  Share2,
+  Copy,
   ChevronsRight,
   ArrowRight,
   ArrowUp,
@@ -41,6 +44,9 @@ import {
 } from 'lucide'
 export const glyph = {
   Menu,
+  Plus,
+  Share2,
+  Copy,
   ChevronsRight,
   ArrowRight,
   ArrowUp,

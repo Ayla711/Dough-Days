@@ -76,3 +76,78 @@ export function seat(xyz: ArrayLike<number>, most = 0.24, step = 0.02) {
   while (k < rings.length - 1 && rings[k] < 0.94 * wide) k++
   return { sink: k * step, foot: rings[k] || wide, wide }
 }
+
+// The serving camera can look further down into the dish than the whole-loaf
+// photo. Revolve the cross-section so the foot, well and rim project together.
+export function stoneware(radius: number) {
+  const group = new T.Group()
+  group.visible = false
+  const profile = [
+    [0,-.097], [.62,-.097], [.66,-.105], [.68,-.122], [.71,-.122],
+    [.73,-.094], [.84,-.073], [.91,-.034], [.964,.038], [.991,.105],
+    [1,.148], [.999,.162], [.995,.174], [.988,.181], [.978,.176],
+    [.965,.161], [.946,.131], [.916,.075], [.89,.038], [.87,.018],
+    [.847,.007], [.817,.004], [0,.004],
+  ].map(([r,h]) => new T.Vector2(r,h / radius))
+  const surface = new T.Mesh(new T.LatheGeometry(profile, 256), new T.ShaderMaterial({
+    vertexShader: `
+      varying vec3 p,n,world;
+      void main(){
+        p=position;
+        world=(modelMatrix*vec4(position,1.)).xyz;
+        n=normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 p,n,world;
+      float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+      float line(float r,float at,float w){
+        float aa=max(fwidth(r)*.65,.0003);
+        return 1.-smoothstep(w-aa,w+aa,abs(r-at));
+      }
+      void main(){
+        float r=length(p.xz);
+        float a=atan(p.z,p.x);
+        vec3 normal=normalize(n);
+        vec3 sun=normalize(vec3(-.54,.88,-.42));
+        vec3 eye=normalize(cameraPosition-world);
+        float light=dot(normal,sun);
+        float grain=hash(floor(p.xz*528.));
+        float ring=r+.0009*sin(5.*a)+.00045*sin(18.*a);
+        float brush=line(ring,.967,.009)+line(ring,.932,.0023);
+        vec3 glaze=mix(vec3(.954,.908,.818),vec3(.18,.32,.40),brush*(.92+.07*sin(11.*a)));
+        glaze=mix(glaze,vec3(.61,.39,.21),line(ring,.994,.004));
+        // Iron specks in the clay and fine throwing rings under the glaze.
+        vec2 tile=p.xz*114.;
+        float fleck=hash(floor(tile));
+        vec2 offset=.24*vec2(sin(465.*fleck),cos(178.*fleck));
+        float spot=1.-smoothstep(.025,.23,length(fract(tile)-.5-offset));
+        glaze-=vec3(.32,.39,.43)*step(.951,fleck)*spot;
+        glaze+=.027*(grain-.5)+.005*sin(360.*r);
+        glaze*=.68+.39*light+.058*normal.y;
+        glaze*=1.-.052*exp(-240.*(r-.832)*(r-.832));
+        float sheen=max(0.,dot(normal,normalize(eye+sun)));
+        glaze+=vec3(1.,.976,.93)*(.18*pow(sheen,76.)+.32*pow(sheen,330.));
+        gl_FragColor=vec4(glaze,1.);
+      }`,
+  }))
+  group.add(surface)
+  // A soft offset cast shadow and a much tighter ring at the foot.
+  const cast = new T.Mesh(new T.PlaneGeometry(2.48,2.48), new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 q;
+      void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 q;
+      void main(){
+        float shade=1.-smoothstep(.79,1.16,length(q-vec2(.058,-.045)));
+        float foot=1.-smoothstep(.68,.92,length(q));
+        gl_FragColor=vec4(.105,.041,.016,.44*shade+.46*foot);
+      }`,
+  }))
+  cast.rotation.x = -Math.PI / 2
+  cast.position.y = -.124 / radius
+  cast.renderOrder = -2
+  group.add(cast)
+  group.scale.setScalar(radius)
+  return group
+}

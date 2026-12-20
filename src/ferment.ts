@@ -9,7 +9,7 @@ import { nest, type Shaped } from './shape.ts'
 // Approximate effective densities in kg/m³. A porous nut and a solid
 // chocolate chip slip differently through the same expanding dough.
 // These are game parameters, not measurements of a particular recipe.
-const density = { walnuts: 760, cranberries: 1160, chips: 1290, olives: 1040, petals: 540 }
+const density = { pistachios: 810, raisins: 1190, walnuts: 760, cranberries: 1160, chips: 1290, olives: 1040, petals: 540 }
 const ticks = 48
 const metre = 0.086
 const viscosity = 48000

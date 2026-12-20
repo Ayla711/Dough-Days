@@ -2,10 +2,11 @@
 // sprinkled on, and one paste spread over it. Plain data and rules, so
 // tests can load it.
 
+import { spreads, type Spread } from './spreads.ts'
 import { grid, heightAt, type Survey } from './sheet.ts'
+export { spreads, type Spread }
 
-export type Sprinkle = 'petals' | 'walnuts' | 'cranberries' | 'chips' | 'olives'
-export type Spread = 'jam' | 'chocolate' | 'sesame' | 'cheese'
+export type Sprinkle = 'petals' | 'walnuts' | 'cranberries' | 'chips' | 'olives' | 'pistachios' | 'raisins'
 export type Filler = Sprinkle | Spread
 
 /** One cut-out in a kind's picture (public/fill/<kind>.webp, a row of
@@ -102,6 +103,14 @@ export const sprinkles: Record<
       [0.501, 0.474, 0.558, 0.51, 0.748],
     ],
   },
+  pistachios: {
+    name: 'Pistachios', swatch: '#a8ae42', wide: 0.18, light: false, turn: 0.69,
+    cuts: Array.from({ length: 8 }, () => [0.5, 0.51, 0.82, 0.79, 0.89]),
+  },
+  raisins: {
+    name: 'Golden raisins', swatch: '#df8d2d', wide: 0.17, light: false, turn: 0.56,
+    cuts: Array.from({ length: 8 }, () => [0.5, 0.5, 0.85, 0.8, 0.89]),
+  },
   olives: {
     name: 'Olives',
     swatch: '#3a2530',
@@ -121,21 +130,6 @@ export const sprinkles: Record<
       [0.502, 0.493, 0.643, 0.582, 0.784],
     ],
   },
-}
-
-/** `gloss` is how strongly a paste shines, `clear` how much of the dough
- *  shows through where it is thin, `edge` how dark its rim is against the
- *  dough. Its look is a photo, public/fill/<kind>.webp; `fine` is how many
- *  times smaller than the others' the photo is laid (a jam's petals and
- *  ridges are small), and `glow` how much light a clear paste holds. */
-export const spreads: Record<
-  Spread,
-  { name: string; swatch: string; gloss: number; clear: number; edge: number; fine?: number; glow?: number }
-> = {
-  jam: { name: 'Rose jam', swatch: '#b4233c', gloss: 1, clear: 0.55, edge: 0.3, glow: 1 },
-  chocolate: { name: 'Chocolate spread', swatch: '#6b3d24', gloss: 0.7, clear: 0.1, edge: 0.45 },
-  sesame: { name: 'Black sesame paste', swatch: '#34312f', gloss: 0.5, clear: 0.1, edge: 0.5 },
-  cheese: { name: 'Cream cheese', swatch: '#f4eeda', gloss: 0.25, clear: 0, edge: 0.22 },
 }
 
 export const fillerName = (k: Filler) =>

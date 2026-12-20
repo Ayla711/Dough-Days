@@ -46,7 +46,7 @@ test('every sprinkle has cut-outs inside their cells, every paste a look', () =>
       assert.ok(y - h / 2 > 0 && foot < 1 && foot > y, k)
     }
   }
-  assert.deepEqual(Object.keys(spreads), ['jam', 'chocolate', 'sesame', 'cheese'])
+  assert.deepEqual(Object.keys(spreads), ['jam', 'chocolate', 'sesame', 'lemon', 'peanut', 'pistachioCream', 'preserve', 'cheese'])
 })
 
 test('a sprinkle lands on the sheet, near the hand, clear of the edge and of others', () => {
@@ -121,4 +121,15 @@ test('the fence keeps paste a margin in from the edge of the sheet', () => {
   assert.ok(at(0, 1.15) < 0.5)
   assert.ok(onSheet(s, 1.95, 0) && !onSheet(s, 1.95, 0, margin))
   assert.ok(onSheet(s, 1.5, 0, margin))
+})
+
+test('sprinkle atlases have a 192px piece and matching shadow for every cut', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const [key, kind] of Object.entries(sprinkles)) {
+    const data = readFileSync(new URL('../public/fill/' + key + '.webp', import.meta.url))
+    // Extended WebP stores canvas dimensions as two 24-bit values minus one.
+    assert.equal(data.toString('ascii', 12, 16), 'VP8X', key)
+    assert.equal(data.readUIntLE(24, 3) + 1, 192 * kind.cuts.length, key)
+    assert.equal(data.readUIntLE(27, 3) + 1, 384, key)
+  }
 })

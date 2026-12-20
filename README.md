@@ -36,11 +36,17 @@ In a full bake, each solid filling keeps its own position and size from folding 
 
 ## Slice and spread
 
-At Finish, select **Cut it** and drag across the bake. Repeat for parallel slices, then select **Lay it out**. The fifth cut does this automatically. Tap any piece in the back row or choose its number to bring it forward, cut side up. Drag a spread or fruit across the flat slice. Each slice keeps its own toppings when you switch. **Whole again** clears the cuts and toppings.
+At Finish, select **Cut it** and drag across the bake. Repeat for parallel slices, then select **Add toppings**. The fifth cut does this automatically. Tap any piece in the back row or choose its number to bring it forward, cut side up. Drag a spread or fruit across the flat slice. Each slice keeps its own toppings when you switch. Choose **Clear this slice** in the slice menu to start over on just that piece. **Whole again** clears all cuts and toppings.
+
+The filling menu includes pistachios and golden raisins. Lemon curd, peanut butter, pistachio cream and blueberry jam are available both inside the dough and on a cut slice. Fresh toppings include strawberry, blueberry, banana, fig and kiwi.
+
+**Plate up** starts with the topped pieces, or all slices if none have toppings. Open the slice menu to add or remove pieces. Try Offset, Fan or Rows from the layout menu, drag pieces into place and turn one with the arrows or Shift-drag. **Edit** brings the selected piece back for toppings.
+
+**Share** previews a photo without controls or camera input. The same option is available in the camera menu and My Bakery. Choose a destination in the system share sheet, copy the image on supported browsers, or save a PNG. The game does not upload photos.
 
 ## Kitchen scene
 
-Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. January and February use the winter kitchen, March and May the spring kitchen, June through August the summer kitchen, and September the autumn kitchen. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).
+Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. Each month has its own kitchen. February has heart biscuits, May has strawberries under wisteria, July has lakeside blueberries, and August has peaches. January, March, June and September keep the original seasonal scenes. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).
 
 The kitchens use the same camera framing across months. Each backdrop is shown at its native proportions with one shared cover crop. A single rolling pin rests at the lower left across seasons.
 

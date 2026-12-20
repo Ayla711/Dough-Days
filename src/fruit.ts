@@ -146,7 +146,10 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
             map: { value: atlases.get(kind) },
             shade,
             berry: { value: kind === 'blueberry' },
-            kiwi: { value: kind === 'kiwi' },
+            rind: { value: {
+              kiwi: [.62, .67, .16], banana: [.94, .74, .39], fig: [.25, .07, .18],
+              strawberry: [.91, .16, .07], blueberry: [.15, .19, .34],
+            }[kind] },
           },
           vertexShader: `
           varying vec3 N,P,local;
@@ -166,7 +169,8 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
           varying float up;
           uniform sampler2D map;
           uniform float shade;
-          uniform bool berry,kiwi;
+          uniform bool berry;
+          uniform vec3 rind;
           float hash(vec3 p){
             p=fract(p*.1031);
             p+=dot(p,p.yzx+33.33);
@@ -200,7 +204,6 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
             }else{
               // Thin slices let warm light through their sides. The cut
               // surface stays moist, with broken glints rather than a glaze.
-              vec3 rind=kiwi ? vec3(.62,.67,.16) : vec3(.91,.16,.07);
               float translucency=max(0.,dot(-n,sun));
               c=mix(c,rind,(1.-cut)*(.21+.11*grain));
               c*=.71+.33*light+.09*n.y;
@@ -238,6 +241,12 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
   return {
     add,
     settle,
+    clear() {
+      for (const item of placed) item.mesh.removeFromParent()
+      placed.length = 0
+      previous.clear()
+      clearance = 0
+    },
     get height() {
       return clearance
     },

@@ -20,8 +20,8 @@ export function settings(saved: string | null): Settings {
 }
 
 const themes = [
-  'winter', 'winter', 'spring', 'easter', 'spring', 'summer',
-  'summer', 'summer', 'autumn', 'halloween', 'thanksgiving', 'december',
+  'winter', 'valentine', 'spring', 'easter', 'wisteria', 'summer',
+  'lake', 'peach', 'autumn', 'halloween', 'thanksgiving', 'december',
 ] as const
 
 export function theme(month: number) {

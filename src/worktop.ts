@@ -1,6 +1,6 @@
 import { bowlX, sourceY } from './bowl.ts'
 
-// All eight kitchens have the same landmarks. Coordinates are in the
+// All twelve kitchens have the same landmarks. Coordinates are in the
 // original 1672 × 941 photograph, before the browser's cover crop.
 export function worktop(width: number, height: number) {
   const k = Math.max(width / 1672, height / 941)
@@ -119,4 +119,15 @@ export function boardFrame(
     else high = scale
   }
   return { distance: focal / low, origin, scale: low }
+}
+
+// Look further into the well while keeping the rear rim in front of the
+// window sill and the near edge clear of the action bar on short screens.
+export function plateFrame(w: number, h: number) {
+  const room = worktop(w, h)
+  const origin = .55
+  const back = (room.y(origin) - 259) * room.k
+  const front = h * (1 - origin) - (h <= 540 ? 68 : 98)
+  const scale = Math.min(w * .17, h * .178, back / 1.59, Math.max(h * .11, front / 1.68))
+  return { distance: 23, origin, scale }
 }

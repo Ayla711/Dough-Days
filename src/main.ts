@@ -1,5 +1,6 @@
-import { arrangement, type Placement } from './plating.ts'
-import { boardFrame, boardSlope } from './worktop.ts'
+import { sharePhoto } from './share'
+import { arrangement, stylePlate, type Layout, type Placement } from './plating.ts'
+import { boardFrame, boardSlope, plateFrame } from './worktop.ts'
 import { bowlScale, bowlX, bowlY } from './bowl.ts'
 import { frameKitchen } from './framing'
 import './style.css'
@@ -45,6 +46,7 @@ import {
   resample,
   pathLength,
   cutVerdict,
+  garnishPhoto,
   spreads as toppings,
   fruits,
   type Powder,
@@ -55,7 +57,7 @@ import {
 import { icon } from './art'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
-import { plate, plateSize, seat, well } from './plate'
+import { stoneware, plate, plateSize, seat, well } from './plate'
 import { boardBounds, cutGap, serving } from './serving'
 import { board } from './board'
 import { fermentation } from './ferment.ts'
@@ -214,11 +216,11 @@ function resize() {
   camera.lookAt(0, 0, 0)
   camera.updateProjectionMatrix()
   // Keep picking, bread and the slab on one camera. The serving plate
-  // retains its own photographic tilt once the board has been put away.
+  // gets a closer, higher view to reveal the cut faces and toppings.
   const { distance, origin, scale } = framing
     ? boardFrame(w, h, framing.half, framing.back, framing.front)
-    : { distance: 34, origin: 0.557, scale: usual * 0.925 }
-  boardCamera.position.set(0, framing ? boardSlope : 0.51, 1).setLength(distance)
+    : plateFrame(w, h)
+  boardCamera.position.set(0, framing ? boardSlope : .72, 1).setLength(distance)
   boardCamera.far = distance + 40
   boardCamera.lookAt(0, 0, 0)
   boardCamera.aspect = w / h
@@ -449,8 +451,7 @@ const plank = board(scene, () => (dirty = true))
 const lighting = boardLight(scene)
 const dressed = new Set<number>()
 const plateRadius = 2.66
-const platter = dish.clone()
-platter.scale.set(plateRadius, 1, plateRadius)
+const platter = stoneware(plateRadius)
 scene.add(platter)
 // A cut face: its outline, where its plane is, and its highest point.
 type Face = Section & {
@@ -514,7 +515,7 @@ let topping: Topping | Fruit = 'jam'
 const photos = Object.fromEntries(
   [...Object.keys(toppings), ...Object.keys(fruits)].map((k) => {
     const photo = new Image()
-    photo.src = (k in fruits ? './fruit/' : './spreads/') + k + '.webp'
+    photo.src = garnishPhoto(k as Topping | Fruit)
     return [k, photo]
   }),
 ) as Record<Topping | Fruit, HTMLImageElement>
@@ -544,6 +545,7 @@ function onFace(x: number, y: number, i = active) {
 function markDressed() {
   if (dressed.has(active)) return
   dressed.add(active)
+  if (platedSlices.length && !platedSlices.includes(active)) platedSlices.push(active)
   view()
 }
 
@@ -582,7 +584,7 @@ function spreadAt(id: number, x: number, y: number, at = onFace(x, y)) {
       0.21 / size,
       photos[paste],
       toppings[paste].colour,
-      { jam: 1, chocolate: .57, sesame: .24, cheese: .13 }[paste],
+      toppings[paste].gloss,
       i === 1 && from?.on !== on,
     )
   }
@@ -736,6 +738,8 @@ function frameBoard() {
 
 let servingPlate: ReturnType<typeof arrangement> | undefined
 let selected = -1
+let layoutStyle: Layout = 'staggered'
+let platedSlices: number[] = []
 let dragging: { id: number; start: T.Vector3; at: Placement; rotate: boolean } | undefined
 
 // Include raised toppings when a second slice rests on this one.
@@ -818,6 +822,53 @@ function dragPlated(e: PointerEvent) {
   displayPlate()
 }
 
+// A dressed slice joins the next plate automatically. Once the user
+// chooses a subset, keep that selection across trips back to the board.
+function plateSelection() {
+  if (platedSlices.length) return platedSlices
+  return dressed.size ? [...dressed] : [...pieces.keys()]
+}
+
+function setPlate(indices: number[]) {
+  const previous = servingPlate?.settings
+  servingPlate = arrangement(
+    tray!.plate(indices, plateRadius), tray!.slots, pieces, plateRadius, fruitSupports,
+  )
+  if (previous && previous.size === indices.length && indices.every((i) => previous.has(i))) {
+    for (const [i, at] of previous) servingPlate.move(i, at)
+  } else {
+    stylePlate(servingPlate, layoutStyle, plateRadius)
+  }
+  selected = indices.includes(active) ? active : indices[0]
+  displayPlate()
+}
+
+function includeSlice(i: number) {
+  if (!plated || !settled || !servingPlate) return
+  const ids = [...servingPlate.settings.keys()]
+  if (ids.length === 1 && ids[0] === i) return
+  platedSlices = ids.includes(i) ? ids.filter(k => k !== i) : [...ids, i]
+  setPlate(platedSlices)
+  if (platedSlices.includes(i)) selected = i
+  view()
+  keep()
+}
+
+function clearSlice() {
+  if (!tray || plated || !laid || !settled || !dressed.has(active)) return
+  const piece = pieces[active]
+  const side = tray.slots[active].side > 0 ? 1 : 0
+  const surface = side ? piece.hi!.front : piece.lo!.back
+  spreading.clear()
+  surface.coat(null)
+  surface.fruit.clear()
+  piece.sheets[side]?.dispose()
+  piece.sheets[side] = null
+  dressed.delete(active)
+  view()
+  keep()
+}
+
 function togglePlate() {
   if (!tray || !laid || !settled) return
   spreading.clear()
@@ -825,22 +876,10 @@ function togglePlate() {
   plank.visible = !plated
   frameBoard()
   if (plated) {
-    // With no toppings yet, offer a plate of plain slices.
-    const indices = dressed.size ? [...dressed] : [...tray.slots.keys()]
-    const previous = servingPlate?.settings
-    servingPlate = arrangement(
-      tray.plate(indices, plateRadius),
-      tray.slots,
-      pieces,
-      plateRadius,
-      fruitSupports,
-    )
-    if (previous && previous.size === indices.length && indices.every((i) => previous.has(i))) {
-      for (const [i, at] of previous) servingPlate.move(i, at)
-    }
-    selected = indices.includes(active) ? active : indices[0]
-    displayPlate()
+    setPlate(plateSelection())
   } else {
+    active = selected
+    returning = -1
     for (const cut of cuts) {
       cut.front.cover([], 0)
       cut.back.cover([], 0)
@@ -849,6 +888,9 @@ function togglePlate() {
   dragging = undefined
   // Refresh the face occlusion and contact shadows before taking a photo.
   move(1)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    canvas.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 210, easing: 'ease-out' })
+  }
   view()
 }
 
@@ -890,7 +932,7 @@ function slice(cut: Cut) {
     plank.position.z = (back + front) / 2
     frameBoard()
     cut = halved
-    toast('Cut again for slices, up to ' + mostCuts + ' cuts, or lay it out.')
+    toast('Cut again for slices, up to ' + mostCuts + ' cuts, or add toppings.')
   } else {
     const d = cutRoom(cuts.map((c) => c.d), cut.d, span[0], span[1])
     if (d === null) return toast('No room for another cut there.')
@@ -943,6 +985,8 @@ function mend(show = true) {
   platter.visible = plated = false
   dressed.clear()
   dragging = servingPlate = undefined
+  platedSlices = []
+  layoutStyle = 'staggered'
   loaf.visible = true
   active = returning = -1
   loaf.scale.setScalar(wholeSize)
@@ -1218,7 +1262,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
   dirty = true
   const info = h.size ? (g2 ? 'Open hand hovers' : 'Point or pinch') : 'Raise your hand'
   if (el('camInfo').textContent !== info) el('camInfo').textContent = info
-  if (picker.open() || el('modal').hasAttribute('open')) h = new Map()
+  if (picker.open() || document.querySelector('dialog[open]')) h = new Map()
   const actions = recognizers.map((recognizer, id) => {
     const hand = h.get(id)
     cursors[id].visible = false
@@ -2102,7 +2146,9 @@ function view() {
   el('stretchTools').hidden = stage !== 'stretch'
   el('season').hidden = stage !== 'score'
   const topped = stage === 'photo' && laid && !plated
-  const pieceRow = el('slicePicker')
+  const pieceRow = el('sliceList')
+  button('cleanSlice').hidden = !topped || !dressed.has(active)
+  button('cleanSlice').disabled = !settled
   el('plateTools').hidden = !plated
   const sliceButton = button('sliceButton')
   sliceButton.hidden = !topped && !plated
@@ -2111,18 +2157,25 @@ function view() {
     sliceButton.querySelector('span')!.textContent = 'Slice ' + (current + 1)
     sliceButton.disabled = !settled
     if (pieceRow.childElementCount !== pieces.length) {
-      pieceRow.innerHTML = pieces.map((_, i) => `<button>${i + 1}</button>`).join('')
-      pieceRow
-        .querySelectorAll('button')
-        .forEach((b, i) => (b.onclick = () => (plated ? choosePlated(i) : selectSlice(i))))
+      pieceRow.innerHTML = pieces.map((_, i) =>
+        `<div><button class="piece">Slice ${i+1}<small></small></button><button class="include"></button></div>`
+      ).join('')
     }
-    pieceRow.querySelectorAll('button').forEach((b, i) => {
-      b.hidden = plated && !servingPlate?.settings.has(i)
-      b.classList.toggle('dressed', !plated && dressed.has(i))
-      b.title = 'Slice ' + (i + 1) + (dressed.has(i) ? ' · Topped' : '')
-      b.setAttribute('aria-label', 'Edit ' + b.title)
+    Array.from(pieceRow.children).forEach((row, i) => {
+      const b = row.querySelector('button')!
+      const include = row.querySelector<HTMLButtonElement>('.include')!
+      const present = !!servingPlate?.settings.has(i)
+      b.querySelector('small')!.textContent = dressed.has(i) ? 'Topped' : 'Plain'
       b.setAttribute('aria-pressed', String(i === current))
-      b.setAttribute('aria-disabled', String(!settled))
+      b.disabled = !settled || (plated && !present)
+      b.onclick = () => plated ? choosePlated(i) : selectSlice(i)
+      include.hidden = !plated
+      include.disabled = !settled || (present && servingPlate!.settings.size === 1)
+      include.setAttribute('aria-pressed', String(present))
+      include.title = (present ? 'Remove slice ' : 'Add slice ') + (i + 1)
+      include.setAttribute('aria-label', include.title)
+      include.innerHTML = icon(present ? 'Check' : 'Plus', 16)
+      include.onclick = () => includeSlice(i)
     })
   }
   el('fillTools').hidden = stage !== 'fill'
@@ -2138,10 +2191,10 @@ function view() {
   button('slices').hidden = stage !== 'photo' || !halved
   button('slices').disabled = !settled
   const action = plated
-    ? 'Edit slices'
+    ? 'Edit'
     : laid
-      ? 'Plate up' + (dressed.size ? ' · ' + dressed.size : '')
-      : 'Lay it out'
+      ? 'Plate up · ' + plateSelection().length
+      : 'Add toppings'
   button('slices').innerHTML = icon(plated ? 'Undo2' : laid ? 'Utensils' : 'Slice', 18) + action
   button('slices').setAttribute('aria-label', action)
   canvas.classList.toggle(
@@ -2169,6 +2222,8 @@ function view() {
   el('progress').hidden = !timed(stage) && !['stretch', 'fold', 'shape'].includes(stage)
   button('undo').hidden = !['knead', 'score', 'stretch', 'fill', 'fold', 'shape'].includes(stage)
   button('undo').disabled = !history.length
+  button('sharePlate').hidden = !plated
+  button('sharePlate').disabled = !settled
   button('photoButton').disabled = !settled
   button('photoButton').hidden = stage !== 'photo'
   markSteps(at)
@@ -2189,7 +2244,7 @@ function view() {
   if (last) {
     if (plated || topped || halved || knife)
       el('stepName').textContent = plated ? 'Arrange' : topped ? 'Toppings' : 'Slice'
-    el('stepNote').textContent = plated ? 'Drag to arrange' : topped ? 'Drag to add toppings' : halved ? 'Cut or lay out' : knife ? 'Draw a straight line' : 'Drag to turn'
+    el('stepNote').textContent = plated ? 'Drag to move · Shift-drag to turn' : topped ? 'Drag to add toppings' : halved ? 'Cut again or decorate' : knife ? 'Draw a straight line' : 'Drag to turn'
     button('cut').setAttribute('aria-label', button('cut').title)
     button('next').title = 'Bake again'
     button('reset').innerHTML = icon('RotateCcw') + 'Bake again'
@@ -2515,7 +2570,7 @@ button('help').onclick = () =>
 <p><b>Start</b> · Open the flavour at the top to choose a full loaf or a quick bake. Drag to knead, hold Alt / Option to pull or Shift to smooth. Right-drag to turn.</p>
 <p><b>Follow the recipe</b> · The bottom bar shows your next move. Tap the step name for the full list. Use Skip during Rise, Proof or Bake to finish the wait.</p>
 <p><b>Decorate</b> · Pick a powder or glaze and drag to apply it. Use Score to make up to five cuts that open in the oven.</p>
-<p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Lay it out, tap a slice, then drag to add toppings. Plate up to arrange the slices. Use the arrows or Shift-drag to turn one.</p>
+<p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Add toppings, tap a slice, then drag to add toppings. Plate up, then open the slice list to add or remove pieces. Drag to place, use the arrows or Shift-drag to turn. Choose Share for a clean photo.</p>
 <p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>`,
     'Got it',
     () => {},
@@ -2589,18 +2644,28 @@ button('shelf').onclick = shelf({
   // Rise and bake wait while the window is open.
   open: pause,
 })
+button('sharePlate').onclick = button('shareBake').onclick = async () => {
+  await ready
+  if (stage !== 'photo' || !settled) return
+  sharePhoto(snap(), kept?.name || recipeName(recipe))
+}
 button('save').onclick = () => {
   const out = snap()
   keep()
   download(out)
 }
 button('front').onclick = () => frontView(true)
+button('cleanSlice').onclick = clearSlice
 button('turnLeft').onclick = () => rotatePlated(1)
 button('turnRight').onclick = () => rotatePlated(-1)
-button('arrange').onclick = () => {
-  servingPlate?.reset()
-  displayPlate()
-  keep()
+for (const style of ['staggered', 'fan', 'neat'] as const) {
+  button(style).onclick = () => {
+    if (!servingPlate || !plated) return
+    layoutStyle = style
+    stylePlate(servingPlate, style, plateRadius)
+    displayPlate()
+    keep()
+  }
 }
 button('slices').onclick = () => laid ? togglePlate() : layOut()
 button('cut').onclick = () => {
@@ -2750,7 +2815,7 @@ window.addEventListener('keydown', (e) => {
   if (
     (e.metaKey || e.ctrlKey) &&
     e.key.toLowerCase() === 'z' &&
-    !picker.open() && !el('modal').hasAttribute('open')
+    !picker.open() && !document.querySelector('dialog[open]')
   ) {
     e.preventDefault()
     undo()
