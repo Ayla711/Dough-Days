@@ -97,46 +97,10 @@ function model(kind: Fruit, photo: HTMLImageElement, cell: number) {
   return shapes.get(key)!
 }
 
-export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<number>) {
-  const placed: { mesh: T.Mesh; u: number; v: number; r: number; height: number }[] = []
-  const materials = new Map<Fruit, T.ShaderMaterial>()
-  let clearance = 0
-  const previous = new Map<Fruit, number>()
-  const wide = section.width,
-    high = section.high - section.low
-  function settle(on: Daub) {
-    for (const item of placed) {
-      const { mesh, u, v, r, height } = item
-      const base = Math.max(
-        on.height(u, v),
-        ...[-1, 1].flatMap((k) => [
-          on.height(u + (k * r * 0.55) / wide, v),
-          on.height(u, v + (k * r * 0.55) / high),
-        ]),
-      )
-      const tilt = mesh.quaternion.x ** 2 + mesh.quaternion.y ** 2
-      mesh.position.z = base * 0.85 + 0.002 + height * tilt
-      clearance = Math.max(clearance, mesh.position.z + height)
-    }
-  }
-  function add(
-    on: Daub,
-    kind: Fruit,
-    u: number,
-    v: number,
-    photo: HTMLImageElement,
-    cell: number,
-    turn: number,
-  ) {
-    if (!photo.complete || !photo.naturalWidth) return false
-    // Keep the silhouette, clearance and contact shadow at the same scale.
-    let scale = 0.76 + Math.random() * 0.46
-    // Avoid a string of identical berries even on a single drag.
-    if (Math.abs(scale - (previous.get(kind) ?? 0)) < 0.1) scale += scale < 0.99 ? 0.21 : -0.21
-    const diameter = fruits[kind].size * scale
-    const r = diameter * 0.47
-    if (!inside(section, section.from + u * wide, section.low + v * high, r * 0.85)) return false
-    if (placed.some((p) => Math.hypot((u - p.u) * wide, (v - p.v) * high) < (p.r + r) * 0.97)) return false
+// Shared silhouettes, relief and window highlights for fruit on bread or porcelain.
+export function fruitMesh(kind: Fruit, photo: HTMLImageElement, cell: number,
+  materials: Map<Fruit, T.ShaderMaterial>, shade: T.IUniform<number>,
+  plateLight?: { breadShadow: T.IUniform<T.Texture>; diameter: T.IUniform<number> }) {
     const geo = model(kind, photo, cell)
     if (!materials.has(kind)) {
       materials.set(
@@ -145,6 +109,7 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
           uniforms: {
             map: { value: atlases.get(kind) },
             shade,
+            ...plateLight,
             berry: { value: kind === 'blueberry' },
             rind: { value: {
               kiwi: [.62, .67, .16], banana: [.94, .74, .39], fig: [.25, .07, .18],
@@ -169,6 +134,7 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
           varying float up;
           uniform sampler2D map;
           uniform float shade;
+          ${plateLight ? 'uniform sampler2D breadShadow; uniform float diameter;' : ''}
           uniform bool berry;
           uniform vec3 rind;
           float hash(vec3 p){
@@ -212,12 +178,61 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
               c+=.045*grain;
             }
             c*=.61+.39*smoothstep(-.76,.13,up);
+            ${plateLight ? `
+            float occlusion=texture2D(breadShadow,.5+vec2(P.x,-P.z)/diameter).a;
+            c*=1.-.48*occlusion;
+            if(berry) c*=mix(vec3(.49,.41,.36),vec3(1.),smoothstep(.01,.102,local.z));
+            else c*=mix(vec3(.73,.65,.58),vec3(1.),smoothstep(.0,.04,local.z));
+            ` : ''}
             gl_FragColor=vec4(c*(1.-shade),1.);
           }`,
         }),
       )
     }
-    const mesh = new T.Mesh(geo, materials.get(kind))
+    return new T.Mesh(geo, materials.get(kind))
+}
+
+export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<number>) {
+  const placed: { mesh: T.Mesh; u: number; v: number; r: number; height: number }[] = []
+  const materials = new Map<Fruit, T.ShaderMaterial>()
+  let clearance = 0
+  const previous = new Map<Fruit, number>()
+  const wide = section.width,
+    high = section.high - section.low
+  function settle(on: Daub) {
+    for (const item of placed) {
+      const { mesh, u, v, r, height } = item
+      const base = Math.max(
+        on.height(u, v),
+        ...[-1, 1].flatMap((k) => [
+          on.height(u + (k * r * 0.55) / wide, v),
+          on.height(u, v + (k * r * 0.55) / high),
+        ]),
+      )
+      const tilt = mesh.quaternion.x ** 2 + mesh.quaternion.y ** 2
+      mesh.position.z = base * 0.85 + 0.002 + height * tilt
+      clearance = Math.max(clearance, mesh.position.z + height)
+    }
+  }
+  function add(
+    on: Daub,
+    kind: Fruit,
+    u: number,
+    v: number,
+    photo: HTMLImageElement,
+    cell: number,
+    turn: number,
+  ) {
+    if (!photo.complete || !photo.naturalWidth) return false
+    // Keep the silhouette, clearance and contact shadow at the same scale.
+    let scale = 0.76 + Math.random() * 0.46
+    // Avoid a string of identical berries even on a single drag.
+    if (Math.abs(scale - (previous.get(kind) ?? 0)) < 0.1) scale += scale < 0.99 ? 0.21 : -0.21
+    const diameter = fruits[kind].size * scale
+    const r = diameter * 0.47
+    if (!inside(section, section.from + u * wide, section.low + v * high, r * 0.85)) return false
+    if (placed.some((p) => Math.hypot((u - p.u) * wide, (v - p.v) * high) < (p.r + r) * 0.97)) return false
+    const mesh = fruitMesh(kind, photo, cell, materials, shade)
     mesh.position.set(u * wide, v * high, 0)
     mesh.scale.setScalar(scale)
     mesh.rotation.z = turn
@@ -246,6 +261,13 @@ export function fruitLayer(parent: T.Mesh, section: Section, shade: T.IUniform<n
       placed.length = 0
       previous.clear()
       clearance = 0
+    },
+    reveal(on: Daub, visible: (x: number, y: number, r: number) => boolean) {
+      on.resetContacts()
+      for (const {mesh,u,v,r} of placed) {
+        mesh.visible = visible(section.from+u*wide, section.low+v*high, r)
+        if (mesh.visible) on.contact(u,v,r)
+      }
     },
     get height() {
       return clearance

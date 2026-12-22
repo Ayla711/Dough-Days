@@ -128,6 +128,10 @@ export function daub(wide: number, high: number) {
     relief,
     paint,
     height,
+    resetContacts() {
+      ink.clearRect(0, 0, mask.width, mask.height)
+      shadows.needsUpdate = true
+    },
     contact,
     shadows,
     wide,

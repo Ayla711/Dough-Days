@@ -1,3 +1,5 @@
+import { biteEdge, bitePressure, crustOffset, nextBite, remains, tornEdge, tornMaterial, noBite, type Bite } from './bites.ts'
+import { garnishLayer, accents, type Accent } from './garnish.ts'
 import { sharePhoto } from './share'
 import { arrangement, stylePlate, type Layout, type Placement } from './plating.ts'
 import { boardFrame, boardSlope, plateFrame } from './worktop.ts'
@@ -62,9 +64,9 @@ import { boardBounds, cutGap, serving } from './serving'
 import { board } from './board'
 import { fermentation } from './ferment.ts'
 import { interior, fillingMap } from './interior.ts'
-import { section, inside, sectionGrid, type Section } from './section.ts'
+import { bottomAt, section, inside, sectionGrid, type Section } from './section.ts'
 import { cutSurface } from './cutSurface'
-import { boardLight, samples } from './boardLight'
+import { boardLight, samples, type Remainder } from './boardLight'
 import { daub, type Daub } from './daub'
 import {
   cutAlong,
@@ -461,7 +463,7 @@ type Face = Section & {
 }
 // A piece lies between two cut faces (an end piece has one), may have
 // something spread on either, and moves from one pose to another.
-type Piece = { points: T.Vector3[]; lo: Face | null; hi: Face | null; sheets: [Daub | null, Daub | null]; from: T.Vector3; to: T.Vector3 }
+type Piece = { remaining?: Remainder; points: T.Vector3[]; lo: Face | null; hi: Face | null; sheets: [Daub | null, Daub | null]; from: T.Vector3; to: T.Vector3 }
 let halved: Cut | undefined,
   // The cuts in order across the bake, and the pieces between them.
   batch: ReturnType<typeof fermentation> | undefined,
@@ -498,11 +500,14 @@ parts.forEach((mesh, i) => {
   mesh.onBeforeRender = (_r, _s, cam) => {
     const u = dough.material.uniforms,
       piece = halved && pieces[i]
+    u.bite.value = bites.get(i)?.edge ?? noBite
+    u.onPlate.value = plated
     u.keep.value = piece ? 1 : 0
     if (halved && piece) {
       unturn.copy(mesh.quaternion).invert()
       u.eye.value.set(0, 0, -1).transformDirection(cam.matrixWorld).applyQuaternion(unturn)
       u.bounds.value.set(piece.lo?.d ?? -1000, piece.hi?.d ?? 1000)
+      u.biteBounds.value.set(piece.lo?.d ?? span[0], piece.hi?.d ?? span[1])
       u.foot.value.set(0, -1, 0).applyQuaternion(mesh.quaternion)
       u.localEye.value.copy(cam.position).applyMatrix4(mesh.matrixWorld.clone().invert())
     }
@@ -521,7 +526,7 @@ const photos = Object.fromEntries(
 ) as Record<Topping | Fruit, HTMLImageElement>
 const spreading = new Map<number, { on: Daub; u: number; v: number }>()
 /** The cut face under a point of the screen, and where on it. */
-function onFace(x: number, y: number, i = active) {
+function onFace(x: number, y: number, i = active, intact = false) {
   if (!halved || !settled || !laid) return
   const ray = boardRay(x,y).ray
   const from = ray.origin, way = ray.direction, [nx,nz] = halved.n
@@ -539,6 +544,7 @@ function onFace(x: number, y: number, i = active) {
   o.addScaledVector(dir, tau)
   const xOnCut = -nz*o.x + nx*o.z
   if (!inside(face, xOnCut, o.y)) return
+  if (!intact && !remains(bites.get(i)?.edge ?? noBite,xOnCut,o.y)) return
   return { piece, k, face, distance: tau * mesh.scale.x,
     u: (xOnCut - face.from) / face.width, v: (o.y - low()) / (face.high - low()) }
 }
@@ -664,15 +670,15 @@ function selectSlice(i: number) {
 
 // The geometry still contains the whole loaf. Match shader clipping and
 // compare depths of the visible crusts and the cut faces between them.
-function pickSlice(x: number, y: number) {
-  if (!tray || !halved) return -1
+function pickSlice(x: number, y: number, intact = false) {
+  if (!tray || !halved) return { picked: -1, nearest: Infinity }
   const ray = boardRay(x,y)
   const [nx, nz] = halved.n
   let nearest = Infinity, picked = -1
   for (const [i, piece] of pieces.entries()) {
     const mesh = parts[i]
     if (!mesh.visible) continue
-    const at = onFace(x, y, i)
+    const at = onFace(x, y, i, intact)
     if (at) {
       const distance = at.distance
       if (distance < nearest) {
@@ -680,9 +686,32 @@ function pickSlice(x: number, y: number) {
         picked = i
       }
     }
+    if (plated) {
+      // The flat underside facing the player is made in the crust shader.
+      // Cast onto that plane too, since the uncut mesh curves below it.
+      const local = ray.ray.clone().applyMatrix4(mesh.matrixWorld.clone().invert())
+      const p = local.intersectPlane(new T.Plane(upright,-low()-.012),new T.Vector3())
+      if (p) {
+        const u = nx*p.z-nz*p.x, d = nx*p.x+nz*p.z
+        const left = piece.lo?.d ?? span[0], right = piece.hi?.d ?? span[1]
+        const edge = bites.get(i)?.edge ?? noBite
+        if (d >= left && d <= right && (intact || remains(edge,u,p.y,-crustOffset(edge,(d-left)/(right-left)))) &&
+            [piece.lo,piece.hi].some(face => face && inside(face,u,bottomAt(u,low())+.002))) {
+          const distance = ray.ray.origin.distanceTo(mesh.localToWorld(p))
+          if (distance < nearest) { picked = i; nearest = distance }
+        }
+      }
+      const wall = walls.get(i)
+      const fruit = [piece.lo?.back,piece.hi?.front].flatMap(f => f?.mesh.children ?? [])
+      const targets = fruit.filter(child => child.visible)
+      if (wall) targets.push(wall)
+      const hit = ray.intersectObjects(targets,false)[0]
+      if (hit && hit.distance < nearest) { picked = i; nearest = hit.distance }
+    }
     for (const hit of ray.intersectObject(mesh, false)) {
       if (hit.distance >= nearest) break
       const p = mesh.worldToLocal(hit.point)
+      if (!intact && !remains(bites.get(i)?.edge ?? noBite,nx*p.z-nz*p.x,p.y)) continue
       const d = nx * p.x + nz * p.z
       if (p.y >= low() && d >= (piece.lo?.d ?? -Infinity) && d <= (piece.hi?.d ?? Infinity)) {
         nearest = hit.distance
@@ -691,7 +720,7 @@ function pickSlice(x: number, y: number) {
       }
     }
   }
-  return picked
+  return { picked, nearest }
 }
 
 function serveFrame(t: number) {
@@ -747,7 +776,7 @@ function fruitSupports(i: number) {
   const piece = pieces[i]
   const surface = tray!.slots[i].side > 0 ? piece.hi?.front : piece.lo?.back
   if (!surface) return []
-  return surface.mesh.children.map((fruit) => {
+  return surface.mesh.children.filter(fruit=>fruit.visible).map((fruit) => {
     fruit.updateMatrix()
     const geometry = (fruit as T.Mesh).geometry
     if (!geometry.boundingBox) geometry.computeBoundingBox()
@@ -757,9 +786,115 @@ function fruitSupports(i: number) {
   })
 }
 
+const garnish = garnishLayer(scene, plateRadius, photos, lighting.map)
+let accent: Accent = 'mint'
+let plateMode: 'Arrange' | 'Garnish' | 'Eat' = 'Arrange'
+const bites = new Map<number,Bite>()
+const biteHistory: Array<() => void> = []
+const walls = new Map<number,T.Mesh>()
+const torn = tornMaterial(dough.material.uniforms.soft,dough.material.uniforms.crumb)
+
+
+function extent(i: number) {
+  const piece = pieces[i]
+  const face = tray!.slots[i].side > 0 ? piece.hi! : piece.lo!
+  return {left:face.from, right:face.from+face.width, low:low(), high:crownY, border:face.border}
+}
+
+function applyBite(i:number, bite?:Bite) {
+  const wall = walls.get(i)
+  wall?.removeFromParent()
+  wall?.geometry.dispose()
+  walls.delete(i)
+  const piece = pieces[i]
+  const [nx,nz] = halved!.n
+  if (bite) bites.set(i,bite)
+  else bites.delete(i)
+  const edge = bite?.edge ?? noBite
+  const thickness = (piece.hi?.d ?? span[1]) - (piece.lo?.d ?? span[0])
+  const visible = (u:number, y:number, r=0) => remains(edge,u,y,r*.78)
+  for (const s of [0,1] as const) {
+    const surface = s ? piece.hi?.front : piece.lo?.back
+    if (!surface) continue
+    surface.mesh.material.uniforms.bite.value = edge
+    surface.mesh.material.uniforms.pinch.value = bite ? bitePressure(thickness) : 0
+    const sheet = piece.sheets[s]
+    if (sheet) surface.fruit.reveal(sheet,visible)
+  }
+  if (!bite) piece.remaining = undefined
+  else if (bite.gone) piece.remaining = { points: [], n: [nx,nz], edge }
+  else {
+    const {geometry,samples} = tornEdge(clay.rest,dough.geo.index!.array,[nx,nz],
+      piece.lo?.d ?? span[0],piece.hi?.d ?? span[1],extent(i),edge)
+    const mesh = new T.Mesh(geometry,torn)
+    mesh.layers.enable(1)
+    parts[i].add(mesh)
+    walls.set(i,mesh)
+    const points = piece.points.filter(v => visible(nx*v.z - nz*v.x, v.y)).concat(samples)
+    piece.remaining = { points, n: [nx,nz], edge }
+  }
+  servingPlate!.refresh(i,piece.remaining?.points ?? piece.points)
+}
+
+function takeBite(e:PointerEvent, i:number) {
+  if (i<0 || !halved) return
+  const [nx,nz] = halved.n
+  const at = onFace(e.clientX,e.clientY,i)
+  const point = platePoint(e)
+  if (!point) return
+  const local = parts[i].worldToLocal(point)
+  const u = at ? at.face.from + at.u * at.face.width : nx*local.z-nz*local.x
+  const y = at ? low()+at.v*(at.face.high-low()) : local.y
+  const before = bites.get(i)
+  biteHistory.push(() => applyBite(i,before))
+  const bite = nextBite(extent(i),u,y,before)
+  // Crumbs leave the new edge, even if a finger stays on one spot.
+  const face = tray!.slots[i].side > 0 ? pieces[i].hi! : pieces[i].lo!
+  const edge = bite.edge
+  const x = biteEdge(edge,edge[3])
+  const origin = new T.Vector3(nx*face.d-nz*x,edge[3],nz*face.d+nx*x)
+  parts[i].localToWorld(origin).project(boardCamera)
+  applyBite(i,bite)
+  displayPlate()
+  fx.crunch(.5+.5*origin.x,.5-.5*origin.y)
+  view()
+}
+
+function restoreBread() {
+  for (const i of bites.keys()) applyBite(i)
+  garnish.show(true)
+  biteHistory.length = 0
+}
+
+function endPlateTool() {
+  if (plateMode === 'Eat') {
+    restoreBread()
+    displayPlate()
+  }
+  plateMode = 'Arrange'
+  view()
+}
+
+function updatePlateTools() {
+  const editing = plated && plateMode !== 'Arrange'
+  el('plateTools').hidden = !plated || editing
+  button('garnish').disabled = button('eat').disabled = !settled
+  el('finishTools').hidden = !editing
+  el('pickAccent').hidden = plateMode !== 'Garnish'
+  el('pickAccent').querySelector('span')!.textContent = accents[accent]
+  el('biteHint').hidden = plateMode !== 'Eat'
+  el('biteHint').textContent = servingPlate?.shadows.size || garnish.left ? 'Tap to eat' : 'All gone!'
+  button('finishUndo').disabled = !(plateMode === 'Eat' ? biteHistory.length : garnish.count)
+  button('finishUndo').title = plateMode === 'Eat' ? 'Undo bite' : 'Remove last garnish'
+  button('finishUndo').setAttribute('aria-label',button('finishUndo').title)
+  button('finishDone').textContent = plateMode === 'Eat' ? 'Back to plate' : 'Done'
+  canvas.classList.toggle('tasting',editing)
+  document.body.dataset.plateTool = plateMode
+}
+
 function displayPlate() {
   if (!servingPlate) return
-  const layout = servingPlate.layout()
+  const layout = servingPlate.layout(garnish.supports())
   const above: [number, number][][] = []
   for (const [i, outline] of [...servingPlate.shadows].reverse()) {
     const piece = pieces[i]
@@ -772,7 +907,7 @@ function displayPlate() {
     parts[i].visible = !!pose
     if (pose) placeSlice(i, pose)
   })
-  lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts)
+  lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts, true)
   dirty = true
 }
 
@@ -797,8 +932,31 @@ function platePoint(e: PointerEvent) {
 
 function grabPlated(e: PointerEvent) {
   if (!settled || dragging || !servingPlate) return
-  const i = pickSlice(e.clientX, e.clientY)
+  // Match the depth buffer even where a berry overlaps the front crust.
+  const { picked: i, nearest } = pickSlice(e.clientX, e.clientY)
+  const item = garnish.pick(boardRay(e.clientX,e.clientY), nearest)
+  if (plateMode === 'Eat') {
+    if (item >= 0) {
+      biteHistory.push(garnish.eat(item))
+      displayPlate()
+      fx.crunch(e.clientX / innerWidth, e.clientY / innerHeight, false)
+      view()
+      return
+    }
+    // Repeated taps on a bite mark keep eating, but visible food wins.
+    return takeBite(e, i >= 0 ? i : pickSlice(e.clientX,e.clientY,true).picked)
+  }
   const start = platePoint(e)
+  if (plateMode === 'Garnish') {
+    if (item >= 0) garnish.remove(item)
+    else if (!start || i !== -1 || !garnish.toggle(accent,start.x,start.z,servingPlate.shadows))
+      return toast('Tap an open spot inside the rim.')
+    displayPlate()
+    view()
+    keep()
+    return
+  }
+  if (item >= 0) return
   const at = servingPlate.settings.get(i)
   if (!at || !start) return
   choosePlated(i)
@@ -876,8 +1034,10 @@ function togglePlate() {
   plank.visible = !plated
   frameBoard()
   if (plated) {
+    garnish.show(true)
     setPlate(plateSelection())
   } else {
+    garnish.show(false)
     active = selected
     returning = -1
     for (const cut of cuts) {
@@ -964,6 +1124,9 @@ function slice(cut: Cut) {
 /** Makes the bake whole again, back on its plate. */
 function mend(show = true) {
   if (!halved) return
+  restoreBread()
+  garnish.clear()
+  plateMode = 'Arrange'
   for (const piece of pieces) for (const s of piece.sheets) s?.dispose()
   for (const cut of cuts) {
     for (const side of [cut.front, cut.back]) {
@@ -1073,7 +1236,7 @@ canvas.onpointerdown = (e) => {
   if (halved && laid) {
     if (settled && e.button !== 2) {
       const at = onFace(e.clientX, e.clientY)
-      if (!at) return selectSlice(pickSlice(e.clientX, e.clientY))
+      if (!at) return selectSlice(pickSlice(e.clientX, e.clientY).picked)
       canvas.setPointerCapture(e.pointerId)
       spreadAt(e.pointerId, e.clientX, e.clientY, at)
     }
@@ -2149,9 +2312,9 @@ function view() {
   const pieceRow = el('sliceList')
   button('cleanSlice').hidden = !topped || !dressed.has(active)
   button('cleanSlice').disabled = !settled
-  el('plateTools').hidden = !plated
+  updatePlateTools()
   const sliceButton = button('sliceButton')
-  sliceButton.hidden = !topped && !plated
+  sliceButton.hidden = !topped && (!plated || plateMode !== 'Arrange')
   if (topped || plated) {
     const current = plated ? selected : active
     sliceButton.querySelector('span')!.textContent = 'Slice ' + (current + 1)
@@ -2188,7 +2351,7 @@ function view() {
       topping = k as Topping | Fruit
       view()
     })
-  button('slices').hidden = stage !== 'photo' || !halved
+  button('slices').hidden = stage !== 'photo' || !halved || plateMode !== 'Arrange'
   button('slices').disabled = !settled
   const action = plated
     ? 'Edit'
@@ -2225,7 +2388,7 @@ function view() {
   button('sharePlate').hidden = !plated
   button('sharePlate').disabled = !settled
   button('photoButton').disabled = !settled
-  button('photoButton').hidden = stage !== 'photo'
+  button('photoButton').hidden = stage !== 'photo' || plateMode !== 'Arrange'
   markSteps(at)
   button('back').hidden = !canGoBack(steps, at)
   const lidOn = potted && !lifted
@@ -2243,8 +2406,10 @@ function view() {
   if (stage === 'score') el('stepNote').textContent = 'Drag to decorate'
   if (last) {
     if (plated || topped || halved || knife)
-      el('stepName').textContent = plated ? 'Arrange' : topped ? 'Toppings' : 'Slice'
+      el('stepName').textContent = plated ? plateMode : topped ? 'Toppings' : 'Slice'
     el('stepNote').textContent = plated ? 'Drag to move · Shift-drag to turn' : topped ? 'Drag to add toppings' : halved ? 'Cut again or decorate' : knife ? 'Draw a straight line' : 'Drag to turn'
+    if (plateMode === 'Garnish') el('stepNote').textContent = 'Tap the plate to add or remove'
+    if (plateMode === 'Eat') el('stepNote').textContent = 'Back to plate restores everything'
     button('cut').setAttribute('aria-label', button('cut').title)
     button('next').title = 'Bake again'
     button('reset').innerHTML = icon('RotateCcw') + 'Bake again'
@@ -2655,6 +2820,23 @@ button('save').onclick = () => {
   download(out)
 }
 button('front').onclick = () => frontView(true)
+button('garnish').onclick = () => { plateMode = 'Garnish'; view() }
+button('eat').onclick = () => { plateMode = 'Eat'; view() }
+button('finishDone').onclick = endPlateTool
+button('finishUndo').onclick = () => {
+  if (plateMode === 'Eat') {
+    biteHistory.pop()?.()
+    displayPlate()
+  } else {
+    garnish.undo()
+    displayPlate()
+    keep()
+  }
+  view()
+}
+for (const key of Object.keys(accents) as Accent[]) {
+  button('accent-'+key).onclick = () => { accent = key; view() }
+}
 button('cleanSlice').onclick = clearSlice
 button('turnLeft').onclick = () => rotatePlated(1)
 button('turnRight').onclick = () => rotatePlated(-1)
@@ -2705,7 +2887,7 @@ function update(t: number, dt: number) {
       const shade = !plated && a.parent?.visible && b.parent?.visible ? .38 * Math.exp(-2.5 * distance) : 0
       a.material.uniforms.shade.value = b.material.uniforms.shade.value = shade
     }
-    if (plated) lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts)
+    if (plated) lighting.update(2 * plateRadius, 2 * plateRadius, 0, pieces, parts, true)
     else lighting.update(2 * plank.scale.x, 2 * plank.scale.z, plank.position.z, pieces, parts)
     dirty = true
     if (k === 1) {

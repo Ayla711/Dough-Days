@@ -1,3 +1,4 @@
+import { biteGLSL, noBite } from './bites.ts'
 import * as T from 'three'
 import type { buildLoaf } from './loaf.ts'
 import type { Daub } from './daub.ts'
@@ -25,6 +26,8 @@ export function cutSurface(
       specks,
       soft,
       softened,
+      bite: { value: noBite },
+      pinch: { value: 0 },
       filling: { value: filling },
       filled: { value: !!filling },
       contact: { value: null as T.Texture | null },
@@ -38,6 +41,9 @@ export function cutSurface(
       shade: { value: 0 },
     },
     vertexShader: `
+      ${biteGLSL}
+      uniform vec2 offset;
+      uniform float pinch;
       attribute float edge;
       uniform bool painted, filled;
       uniform sampler2D filling;
@@ -59,6 +65,9 @@ export function cutSurface(
         p.z+=smoothstep(0.,.042,edge)*(.004*torn+.005*sin(mm.x*5.+mm.y*4.));
         p.z+=.026*lip*(1.-depth)+.115*depth;
         if(filled) p.z-=.009*texture2D(filling,coord).a*smoothstep(.08,.15,edge)*(1.-depth);
+        float gap=biteDistance(position.xy+offset);
+        p.z*=smoothstep(.0,.068,gap);
+        p.z-=pinch*smoothstep(.0,.135,position.y)*(1.-smoothstep(.0,.15,gap));
         world=(modelMatrix*vec4(p,1.)).xyz;
         outward=normalize(modelMatrix[2].xyz);
         across=normalize(modelMatrix[0].xyz);
@@ -66,6 +75,7 @@ export function cutSurface(
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: `
+      ${biteGLSL}
       uniform vec3 crumb, crust, dark, glow, speck;
       uniform float specks, softened, shade;
       uniform bool painted, filled;
@@ -85,6 +95,8 @@ export function cutSurface(
       }
       void main(){
         vec2 p=offset+coord*extent;
+        float gap=biteDistance(p);
+        if(gap<0.)discard;
         float fleck=grain(p*81.);
         float d=rim+.021*(grain(p*22.)-.5)+.013*(fleck-.5);
         vec3 pores=mix(vec3(1.),texture2D(soft,p*.46).rgb/vec3(.855,.8185,.7263),softened);
@@ -110,7 +122,8 @@ export function cutSurface(
         float wet=0., gloss=0., shadow=0.;
         if(painted){
           vec4 jam=texture2D(paint,coord);
-          wet=smoothstep(.09,.55,jam.a)*smoothstep(.002,.024,rim);
+          wet=smoothstep(.09,.55,jam.a)*smoothstep(.002,.024,rim)
+            *smoothstep(.0,.032,gap+.019*(fleck-.5));
           vec2 field=texture2D(relief,coord).rg;
           gloss=field.g;
           vec2 slope=vec2(texture2D(relief,coord+dx).r-texture2D(relief,coord-dx).r,
@@ -134,8 +147,8 @@ export function cutSurface(
         c*=light*(1.-.42*shadow);
         float shine=max(0.,dot(normal,normalize(sun+eye)));
         c+=vec3(1.,.95,.86)*wet*(.055+.54*gloss)*(.32*pow(shine,12.)+.68*pow(shine,54.));
-        if(painted) c*=1.-texture2D(contact,coord).a;
-        if(diameter>0.) c*=1.-.54*texture2D(overhead,.5+world.xz/diameter).a;
+        if(painted) c*=1.-.66*texture2D(contact,coord).a;
+        if(diameter>0.) c*=1.-.32*texture2D(overhead,.5+world.xz/diameter).a;
         gl_FragColor=vec4(c*glow*ao,1.);
       }`,
   })

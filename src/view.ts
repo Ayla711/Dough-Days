@@ -1,3 +1,4 @@
+import { accents } from './garnish.ts'
 import { fruits, garnishPhoto, type Fruit, type Spread } from './topping.ts'
 import { sprinkles, spreads, type Sprinkle } from './fill.ts'
 import { art, icon, type glyph } from './art'
@@ -56,6 +57,14 @@ export function mount() {
         <button id="turnLeft" title="Turn left" aria-label="Turn left">${icon('RotateCcw')}</button>
         <button id="turnRight" title="Turn right" aria-label="Turn right">${icon('RotateCw')}</button>
         <button id="arrange" title="Plate layouts" aria-label="Plate layouts" popovertarget="layouts">${icon('LayoutGrid')}</button>
+        <button id="garnish" class="toolText">${icon('Leaf',16)}Garnish</button>
+        <button id="eat" class="toolText">${icon('Cookie',16)}Eat</button>
+      </div>
+      <div id="finishTools" role="group" aria-label="Finish your plate" hidden>
+        <button id="pickAccent" popovertarget="accents">${icon('Leaf',16)}<span></span>${icon('ChevronDown',14)}</button>
+        <span id="biteHint" role="status"></span>
+        <button id="finishUndo" class="round">${icon('Undo2',16)}</button>
+        <button id="finishDone"></button>
       </div>
       <div id="season" class="switch" hidden>${choices('Dust', 'Glaze', 'Score')}</div>
       <div id="fillTools" class="switch" hidden>${choices('Spread', 'Sprinkle')}</div>
@@ -81,6 +90,10 @@ export function mount() {
     <div id="flavours" class="swatches" role="group" aria-label="Dough flavour">${flavourPicker()}</div>
   </div>
   <div id="kinds" class="paper panel swatches" role="group" aria-label="Ingredients" popover></div>
+  <div class="paper panel" id="accents" popover>
+    ${Object.entries(accents).map(([k,label]) =>
+      `<button id="accent-${k}"><i class="sample"></i>${label}</button>`).join('')}
+  </div>
   <div class="paper panel" id="layouts" popover>
     <button id="staggered"><i></i>Offset</button>
     <button id="fan"><i></i>Fan</button>
@@ -135,7 +148,7 @@ export function mount() {
   <nav id="steps" popover class="paper panel" aria-label="Baking steps"></nav>
   <dialog id="modal" class="paper"><button id="close" aria-label="Close">${icon('X')}</button><div id="message"></div><div id="options"></div></dialog>`
   // Native popovers handle Escape, light dismissal and focus return.
-  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'layouts', 'photoOptions']) {
+  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'accents', 'layouts', 'photoOptions']) {
     const panel = el(id)
     panel.addEventListener('click', (e) => {
       const item = (e.target as Element).closest('button')
@@ -368,6 +381,10 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
       ['Turn', 'Arrows or Shift-drag', 'Turn the selected slice'],
       ['Layout', 'Layout menu', 'Offset, fan or rows'],
     ]
+  if (document.body.dataset.plateTool === 'Garnish')
+    moves = [['Tap','Tap an empty spot','Place the selected garnish'], ['Tap','Tap a garnish','Remove it']]
+  if (document.body.dataset.plateTool === 'Eat')
+    moves = [['Tap','Tap a slice','Take a bite'], ['Undo','Back to plate','Restore your arrangement']]
   el('rows').innerHTML = moves
     .map(([tile, name, effect]) => {
       const gesture = /\p{Extended_Pictographic}/u.test(tile) ? `<i aria-hidden="true">${tile}</i>` : ''
