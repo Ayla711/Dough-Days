@@ -170,7 +170,7 @@ export function effects() {
       ctx.fillStyle = fade
       ctx.fillRect(q.x - r, q.y - r, 2 * r, 2 * r)
     }
-    if (stage !== 'photo' || reduced.matches) return
+    if (stage !== 'photo' || reduced.matches || document.body.dataset.plated === 'true') return
     const size = Math.min(sheet.width * 0.11, sheet.height * 0.177)
     for (let i = 0; i < 5; i++) {
       const age = (t * 0.00037 + i * 0.39) % 1
@@ -194,5 +194,18 @@ export function effects() {
       dirty = true
     }
   }
-  return { draw, dust, ding, steam, sheet }
+  function crunch(x: number, y: number, crumbs = true) {
+    if (!crumbs) return note(780, .08, .045, true)
+    note(1250, .09, .078, true)
+    note(360, .15, .04, true)
+    if (reduced.matches) return
+    for (let i = 0; i < 10; i++) {
+      motes.push({
+        x: x * sheet.width, y: y * sheet.height,
+        vx: (Math.random() - .5) * 155, vy: -22 - Math.random() * 68,
+        r: .9 + Math.random() * 1.5, time: 0, colour: i % 3 ? '#f1c586' : '#9a5527',
+      })
+    }
+  }
+  return { draw, dust, ding, steam, sheet, crunch }
 }

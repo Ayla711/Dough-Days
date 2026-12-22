@@ -42,6 +42,10 @@ The filling menu includes pistachios and golden raisins. Lemon curd, peanut butt
 
 **Plate up** starts with the topped pieces, or all slices if none have toppings. Open the slice menu to add or remove pieces. Try Offset, Fan or Rows from the layout menu, drag pieces into place and turn one with the arrows or Shift-drag. **Edit** brings the selected piece back for toppings.
 
+Choose **Garnish** to place mint, blueberries, strawberries or figs in the open spaces on the plate. Tap a garnish to remove it. Fruit in front of the crust stays visible. Drag a slice onto a garnish and the slice rests on it. Select **Done** to return to arranging.
+
+Choose **Eat** and tap either end of a slice to start. Each tap takes a small bite, including the spread and fruit. Tap an exposed garnish to eat it separately. Use the undo arrow to put back the last bite, or **Back to plate** to restore the whole arrangement for a photo or sharing.
+
 **Share** previews a photo without controls or camera input. The same option is available in the camera menu and My Bakery. Choose a destination in the system share sheet, copy the image on supported browsers, or save a PNG. The game does not upload photos.
 
 ## Kitchen scene

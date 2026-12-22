@@ -1,5 +1,7 @@
 import {
   Menu,
+  Leaf,
+  Cookie,
   Plus,
   Share2,
   Copy,
@@ -44,6 +46,8 @@ import {
 } from 'lucide'
 export const glyph = {
   Menu,
+  Leaf,
+  Cookie,
   Plus,
   Share2,
   Copy,

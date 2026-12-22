@@ -22,6 +22,14 @@ function overlaps(a: Point[], b: Point[]) {
   return true
 }
 
+function insideFootprint(point: Vector3, outline: Point[]) {
+  for (let i = 1; i < outline.length; i++) {
+    const [x, z] = outline[i - 1], [u, v] = outline[i]
+    if ((u - x) * (point.z - z) < (v - z) * (point.x - x)) return false
+  }
+  return true
+}
+
 export type Placement = { x: number; z: number; turn: number }
 export function arrangement(
   poses: Map<number, Pose>,
@@ -36,9 +44,14 @@ export function arrangement(
     const slot = slots[i]
     const centre = slot.pivot.clone().multiplyScalar(size).applyQuaternion(q).add(p)
     homes.set(i, { x: centre.x, z: centre.z, turn: 0 })
+    refresh(i,pieces[i].points)
+  }
+  function refresh(i:number, points:Vector3[]) {
+    const {q,size} = poses.get(i)!
+    const slot = slots[i]
     const local = (v: Vector3) => v.clone().sub(slot.pivot).applyQuaternion(q).multiplyScalar(size)
     const outline = hull(
-      pieces[i].points.map((v) => {
+      points.map((v) => {
         const { x, z } = local(v)
         return [x, z]
       }),
@@ -71,13 +84,14 @@ export function arrangement(
     for (const [i, at] of homes) settings.set(i, at)
   }
   const shadows = new Map<number, Point[]>()
-  function layout() {
+  function layout(garnishes: Vector3[] = []) {
     shadows.clear()
     const placed: Footprint[] = []
     const result = new Map<number, Pose>()
     for (const [i, { x, z, turn }] of settings) {
       const { q, size } = poses.get(i)!,
         { rim, extras } = geometry.get(i)!
+      if (!rim.length) continue
       const centre = new Vector3(x, 0, z)
       const spin = new Quaternion().setFromAxisAngle(up, turn)
       const half = slots[i].half * size
@@ -88,8 +102,13 @@ export function arrangement(
       // supporting slice; when centred on top it lies level again.
       const normal = up.clone()
       let lift = 0
-      if (under.length) {
-        const support = under.flatMap((item) => item.top)
+      const support = under.flatMap((item) => item.top)
+      // An overlap on screen need not be a physical overlap. Only samples
+      // under the slice's counterclockwise footprint can prop it up.
+      for (const point of garnishes) {
+        if (insideFootprint(point, outline)) support.push(point)
+      }
+      if (support.length) {
         // Find the shallowest supporting plane through a heel on the
         // plate and a point of crust or fruit. A line between the two
         // centres can leave the heel floating for diagonal arrangements.
@@ -165,7 +184,7 @@ export function arrangement(
     }
     return result
   }
-  return { settings, layout, move, reset, shadows }
+  return { settings, layout, move, reset, shadows, refresh }
 }
 
 export type Layout = 'staggered' | 'fan' | 'neat'

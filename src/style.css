@@ -708,3 +708,28 @@ body[data-plated=true] #slices:hover { background: var(--hover); }
 @media (max-width: 360px) {
   .exports button svg { display: none; }
 }
+
+#plateTools .toolText { width: auto; padding: 0 10px; gap: 6px; }
+#plateTools .toolText svg { color: var(--wheat); width: 16px; }
+#plateTools #garnish { border-left: 1px solid var(--line); border-radius: 0 10px 10px 0; margin-left: 4px; }
+#finishTools { display: flex; align-items: center; gap: 3px; }
+#finishTools > :not(.round) { padding: 0 10px; }
+#biteHint { color: var(--muted); }
+#finishDone { background: #ffddae25; color: var(--wheat); }
+#accents { width: 188px; padding: 7px; }
+#accents button { width: 100%; min-height: 41px; justify-content: flex-start; padding: 0 12px; gap: 12px; }
+#accents .sample { width: 24px; height: 24px; background: #fae6cd left center / auto 100% no-repeat; }
+#accent-mint .sample { background: #749038; border-radius: 85% 10%; transform: scale(.76); }
+#accent-blueberry .sample { background-image: url('/fruit/blueberry.webp'); }
+#accent-strawberry .sample { background-image: url('/fruit/strawberry.webp'); }
+#accent-fig .sample { background-image: url('/fruit/fig.webp'); }
+#scene.tasting { cursor: pointer; }
+@media (max-width: 1330px) {
+  #plateTools .toolText svg { display: none; }
+  #plateTools .toolText { padding: 0 7px; }
+}
+@media (max-width: 390px), (min-width: 741px) and (max-width: 860px) {
+  #plateTools .toolText { padding: 0 5px; font-size: 12px; }
+  #plateTools::before { display: none; }
+  #plateTools #garnish { margin-left: 0; }
+}

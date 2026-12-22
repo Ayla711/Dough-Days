@@ -1,3 +1,4 @@
+import { biteGLSL, noBite } from './bites.ts'
 import * as T from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
@@ -105,6 +106,9 @@ export function buildLoaf() {
   const material = new T.ShaderMaterial({
     uniforms: {
       bake: { value: 0 },
+      bite: { value: noBite },
+      biteBounds: { value: new T.Vector2() },
+      onPlate: { value: false },
       // How far the oven has sprung the scored cuts open. Under a lid
       // that happens before the crust takes colour, so it is apart from
       // bake.
@@ -263,6 +267,9 @@ export function buildLoaf() {
     fragmentShader: `
       uniform mat4 modelMatrix;
       uniform float fire,specks;
+      uniform bool onPlate;
+      ${biteGLSL}
+      uniform vec2 biteBounds;
       ${field}
       uniform vec3 raw,crust,dark,inside,speck;
       uniform sampler2D skin;
@@ -332,6 +339,9 @@ export function buildLoaf() {
             vec3 Y=surface;
             for(int i=0;i<5;i++) Y+=ray*((bench(Y,low)-Y.y)/ray.y);
             float by=dot(slab.xyz,Y);
+            float gap=biteDistance(vec2(dot(Y.xz,vec2(-slab.z,slab.x)),Y.y));
+            if(bite[0].x!=0.) gap+=crustOffset((by-biteBounds.x)/(biteBounds.y-biteBounds.x));
+            if(gap<0.)discard;
             if(by<ends.x||by>ends.y)discard;
             vec4 hit=projectionMatrix*viewMatrix*modelMatrix*vec4(Y,1.);
             gl_FragDepth=.5+.5*hit.z/hit.w;
@@ -350,10 +360,15 @@ export function buildLoaf() {
             float rim=min(by-bounds.x,bounds.y-by);
             float light=.8+.32*dot(bump,lamp);
             light*=.86+.14*smoothstep(.0,.084,rim);
-            c*=light*(1.-.57*exp(-max(h,0.)*10.));
+            // Small flakes expose the lighter inside along the broken crust.
+            c=mix(c,vec3(.94,.716,.43),.8*(1.-smoothstep(.0,.022,gap+.023*(fleck-.5))));
+            c*=light;
+            if(onPlate) c*=vec3(1.06,1.035,1.)*(1.-.26*exp(-max(h,0.)*14.));
+            else c*=1.-.57*exp(-max(h,0.)*10.);
             gl_FragColor=vec4(c*glow,1.);
             return;
           }
+          if(biteDistance(vec2(dot(surface.xz,vec2(-slab.z,slab.x)),surface.y))<0.)discard;
           if(along<ends.x||along>ends.y)discard;
         }
         // A sheet pulled too thin: sheer first, then a ragged hole.
@@ -431,7 +446,7 @@ export function buildLoaf() {
         if(keep>.5){
           ao=1.-exp(-max(0.,W.y-${well})*8.);
           lit-=.09*(1.-smoothstep(-.18,.78,key));
-          lit*=.78+.22*ao;
+          lit*=onPlate ? .9+.14*ao : .78+.22*ao;
         }
         // The crown, nearest the heat, toasts deepest; the colour pales
         // gently down the sides.

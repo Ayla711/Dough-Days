@@ -2,6 +2,9 @@ import * as T from 'three'
 
 /** Height the bake rests at: just above the plate's picture. */
 export const well = 0.012
+/** Surface of the ceramic inside the lip, in world units. */
+export const glazeHeight = 0.004
+
 /** Fraction of the radius that is flat well before the rim lifts. */
 export const flat = 0.75
 
@@ -87,7 +90,7 @@ export function stoneware(radius: number) {
     [.73,-.094], [.84,-.073], [.91,-.034], [.964,.038], [.991,.105],
     [1,.148], [.999,.162], [.995,.174], [.988,.181], [.978,.176],
     [.965,.161], [.946,.131], [.916,.075], [.89,.038], [.87,.018],
-    [.847,.007], [.817,.004], [0,.004],
+    [.847,.007], [.817,glazeHeight], [0,glazeHeight],
   ].map(([r,h]) => new T.Vector2(r,h / radius))
   const surface = new T.Mesh(new T.LatheGeometry(profile, 256), new T.ShaderMaterial({
     vertexShader: `
@@ -109,13 +112,13 @@ export function stoneware(radius: number) {
         float r=length(p.xz);
         float a=atan(p.z,p.x);
         vec3 normal=normalize(n);
-        vec3 sun=normalize(vec3(-.54,.88,-.42));
+        vec3 sun=normalize(vec3(-.88,.93,-.48));
         vec3 eye=normalize(cameraPosition-world);
         float light=dot(normal,sun);
         float grain=hash(floor(p.xz*528.));
         float ring=r+.0009*sin(5.*a)+.00045*sin(18.*a);
         float brush=line(ring,.967,.009)+line(ring,.932,.0023);
-        vec3 glaze=mix(vec3(.954,.908,.818),vec3(.18,.32,.40),brush*(.92+.07*sin(11.*a)));
+        vec3 glaze=mix(vec3(.967,.906,.80),vec3(.225,.33,.37),brush*(.92+.07*sin(11.*a)));
         glaze=mix(glaze,vec3(.61,.39,.21),line(ring,.994,.004));
         // Iron specks in the clay and fine throwing rings under the glaze.
         vec2 tile=p.xz*114.;
@@ -124,7 +127,10 @@ export function stoneware(radius: number) {
         float spot=1.-smoothstep(.025,.23,length(fract(tile)-.5-offset));
         glaze-=vec3(.32,.39,.43)*step(.951,fleck)*spot;
         glaze+=.027*(grain-.5)+.005*sin(360.*r);
-        glaze*=.68+.39*light+.058*normal.y;
+        glaze*=.70+.34*light+.073*normal.y;
+        float windowLight = smoothstep(-1.1,1.2,-p.x-.57*p.z);
+        glaze*=mix(vec3(.94,.895,.85),vec3(1.065,1.055,1.035),windowLight);
+        glaze+=vec3(.105,.067,.029)*max(0.,1.-normal.y);
         glaze*=1.-.052*exp(-240.*(r-.832)*(r-.832));
         float sheen=max(0.,dot(normal,normalize(eye+sun)));
         glaze+=vec3(1.,.976,.93)*(.18*pow(sheen,76.)+.32*pow(sheen,330.));
@@ -139,9 +145,9 @@ export function stoneware(radius: number) {
       void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 q;
       void main(){
-        float shade=1.-smoothstep(.79,1.16,length(q-vec2(.058,-.045)));
-        float foot=1.-smoothstep(.68,.92,length(q));
-        gl_FragColor=vec4(.105,.041,.016,.44*shade+.46*foot);
+        float shade=1.-smoothstep(.86,1.135,length(q-vec2(.085,-.052)));
+        float foot=1.-smoothstep(.69,.985,length(q));
+        gl_FragColor=vec4(.205,.083,.022,.31*shade+.48*foot);
       }`,
   }))
   cast.rotation.x = -Math.PI / 2
