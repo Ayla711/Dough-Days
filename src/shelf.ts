@@ -2,12 +2,13 @@ import { sharePhoto } from './share'
 // The My Bakery window: a wall of every bake kept in this browser, and one
 // bake up close with its recipe card.
 import { all, put, remove, card, tidyName, when, fileName, limit, type Bake } from './bakery.ts'
-import { type Recipe } from './flow'
+import { flavourName, type Recipe } from './flow'
 import { icon } from './art'
 
 export function shelf(on: {
-  /** Start a new bake from this recipe. */
-  again: (r: Recipe) => void
+  /** Start a new bake from this recipe; `close` shuts the window once the
+   *  player has agreed to leave what is on the counter. */
+  again: (r: Recipe, close: () => void) => void
   /** The window opened or closed; the kitchen waits while it is open. */
   open: (is: boolean) => void
 }) {
@@ -28,10 +29,11 @@ export function shelf(on: {
     <div class="pair">
       <img id="big" alt="">
       <div class="side">
-        <input id="title" maxlength="40" aria-label="Name of this bake" spellcheck="false">
+        <label id="naming" title="Rename this bake"><input id="title" maxlength="40" aria-label="Name of this bake" spellcheck="false">${icon('Pencil', 16)}</label>
         <small id="date"></small>
         <dl id="recipe"></dl>
         <button id="again">Bake this again${icon('ArrowRight', 19)}</button>
+        <small id="againNote"></small>
         <div class="row"><button id="shareSaved">${icon('Share2', 17)}Share</button><button id="get">${icon('Download', 17)}Download</button><button id="bin">${icon('Trash2', 17)}Delete</button></div>
         <div id="sure" class="row" hidden><span>Delete this bake for good?</span><button id="keep">Keep</button><button id="gone">Delete</button></div>
       </div>
@@ -83,6 +85,9 @@ export function shelf(on: {
     $<HTMLImageElement>('big').src = link(b.photo ?? b.thumb)
     $<HTMLInputElement>('title').value = b.name
     $('date').textContent = when(b.at)
+    const r = b.recipe
+    $('againNote').textContent =
+      `Starts a new ${r?.shape === 'muffin' ? 'quick muffin' : r?.quick === false ? 'full bake' : 'quick bread'} with ${(flavourName[r?.flavour] || 'plain').toLowerCase()} dough. Toppings start fresh.`
     $('recipe').replaceChildren(
       ...card(b.recipe).flatMap(([k, v]) => {
         const dt = document.createElement('dt'),
@@ -122,7 +127,11 @@ export function shelf(on: {
     a.href = link(shown.photo)
     a.click()
   }
-  $('bin').onclick = () => ($('sure').hidden = false)
+  $('bin').onclick = () => {
+    $('sure').hidden = false
+    // On a small screen the question would open below the window's edge.
+    $('sure').scrollIntoView({ block: 'nearest' })
+  }
   $('keep').onclick = () => ($('sure').hidden = true)
   $('gone').onclick = async () => {
     if (!shown) return
@@ -133,9 +142,7 @@ export function shelf(on: {
   }
   $('again').onclick = () => {
     if (!shown) return
-    const r = shown.recipe
-    box.close()
-    on.again(r)
+    on.again(shown.recipe, () => box.close())
   }
   $('shut').onclick = () => box.close()
   box.onclose = () => {

@@ -123,7 +123,7 @@ header .paper { height: var(--bar); padding: 4px; }
 .switch { gap: 2px; }
 .switch button { padding: 0 13px; font-size: 13px; color: var(--muted); }
 .switch button[aria-pressed='true'] { background: #ffddae25; color: var(--wheat); }
-#ingredient::before, #cutCount::before, #plateTools::before {
+#ingredient::before, #cutCount::before, #plateTools::before, #touchTools::before {
   content: '';
   height: 18px;
   border-left: 1px solid var(--line);
@@ -233,7 +233,12 @@ footer {
 :is(#next, #ok, #again, #slices, #cut, #sharePlate, #sendPhoto):enabled:hover { background: #fffcf1; }
 #next:disabled { box-shadow: none; color: #f9e4cf; background: #ffffff15; opacity: .78; }
 #next.skip { min-width: 90px; }
-body[data-stage='photo'] #next { display: none; }
+/* At Finish the next thing to do is cut, top or share; Bake again waits
+   quietly before those. */
+body[data-stage='photo'] #next {
+  order: -1; min-width: 0; padding: 0 10px; gap: 7px; background: none; color: inherit; box-shadow: none; font-size: 13px;
+}
+body[data-stage='photo'] #next:hover { background: var(--hover); }
 #cut:has(+ #slices:not([hidden])) { background: none; box-shadow: none; color: inherit; font-size: 0; min-width: 0; width: 34px; padding: 0; gap: 0; }
 #cut:has(+ #slices:not([hidden])):hover { background: var(--hover); }
 #toast {
@@ -249,6 +254,9 @@ body[data-stage='photo'] #next { display: none; }
   pointer-events: none;
 }
 #ui:has(#steps:popover-open) #toast { display: none; }
+/* A message with something to do about it. */
+#toast.act:not([hidden]) { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 15px; pointer-events: auto; }
+#toast button { height: 30px; padding: 0 11px; border-radius: 9px; color: var(--wheat); font-weight: 650; background: #ffddae25; }
 
 /* Secondary controls open on demand. */
 .panel, dialog.paper {
@@ -339,6 +347,7 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
 #options, #bakery .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #options { justify-content: flex-end; margin-top: 20px; }
 #ok, #again { height: 40px; min-width: 98px; }
+#againNote { color: var(--muted); font-size: 12px; line-height: 1.35; }
 #bakery { width: min(960px, 94vw); }
 #bakery .note, #date, .bake small, #recipe dt { color: var(--muted); font-size: 13px; }
 #none { text-align: center; margin: 42px 0; }
@@ -350,7 +359,10 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
 #toWall { margin-bottom: 16px; }
 #one .pair { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(260px,1fr); gap: 20px; }
 .side { display: flex; flex-direction: column; gap: 9px; }
-#title { width: 100%; font: 500 22px Newsreader, serif; background: none; border: none; border-bottom: 1px solid var(--line); padding: 6px 0; }
+#naming { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: text; }
+#naming svg { flex: none; color: var(--muted); }
+#naming:focus-within svg { color: var(--wheat); }
+#title { flex: 1; min-width: 0; font: 500 22px Newsreader, serif; background: none; border: none; padding: 6px 0; }
 #recipe { display: grid; grid-template-columns: auto 1fr; gap: 9px 13px; padding: 12px; margin: 4px 0; border-radius: 10px; background: var(--hover); }
 #recipe dd { margin: 0; }
 #bakery .row button, #cancel { padding: 0 12px; }
@@ -374,7 +386,9 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
 }
 @media (max-width: 740px) {
   #one .pair { display: block; }
-  #big { margin-bottom: 12px; }
+  /* A photo taken on an upright phone would fill the first screen and push
+     the name, the recipe and the buttons below it. */
+  #big { margin-bottom: 12px; max-height: 40dvh; object-fit: cover; object-position: 50% 58%; }
   #menu { top: calc(var(--top) + var(--bar) + 8px); }
   :root { --panel-top: calc(var(--top) + 2 * var(--bar) + 16px); --dock: 62px; }
   .work-tools { top: calc(var(--bar) + 8px); max-width: 100%; }
@@ -403,6 +417,9 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
   .k-brand { gap: 0; }
   .k-brand #kitchen { padding: 0 5px; }
   .work-tools:has(#season:not([hidden])) #ingredient span { display: none; }
+  .work-tools:has(#touchTools:not([hidden])) #flavourName { display: none; }
+  body[data-stage='photo'] #next { padding: 0 7px; }
+  body[data-stage='photo'] #next svg { display: none; }
   header .tools button, .round { width: 33px; }
   .switch button { font-size: 12px; padding: 0 9px; }
   body[data-stage='photo'] :is(.meter, #stepNote) { display: none; }
@@ -732,4 +749,60 @@ body[data-plated=true] #slices:hover { background: var(--hover); }
   #plateTools .toolText { padding: 0 5px; font-size: 12px; }
   #plateTools::before { display: none; }
   #plateTools #garnish { margin-left: 0; }
+}
+
+
+/* Small screens and fingers. */
+/* Fingers need more than the bars' 34 px: each button answers a little
+   above and below what is drawn. */
+@media (pointer: coarse) {
+  header .paper button, footer .round, #plateTools button, #finishTools button { position: relative; }
+  :is(header .paper button, footer .round, #plateTools button, #finishTools button)::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
+  }
+  #back { width: 36px; }
+  #kMonths button, #followMonth, #dismissKitchen, #toWall, #bakery .row button, #shut, #close { min-height: 44px; }
+  #dismissKitchen, #shut, #close { width: 44px; }
+}
+@media (max-width: 470px) {
+  /* The powder or glaze keeps its name beside Dust / Glaze / Score. */
+  .work-tools:has(#season:not([hidden])) #ingredient span { display: block; max-width: 86px; white-space: nowrap; }
+  /* At Finish the bar has no room for the hint under the step's name, so
+     it rides above the bar; a message takes its place while it shows. */
+  body[data-stage='photo'] #stepNote {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 88vw;
+    padding: 4px 11px;
+    border-radius: 10px;
+    background: rgba(66, 37, 22, .78);
+    color: var(--ink);
+    pointer-events: none;
+  }
+  #ui:has(#toast:not([hidden])) #stepNote { visibility: hidden; }
+  /* The wall: two bakes to a row. */
+  #grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bake { padding: 5px; }
+  #bakery { padding: 16px; }
+}
+@media (max-width: 385px) {
+  .work-tools:has(#season:not([hidden])) #ingredient span { max-width: 62px; }
+}
+/* A phone on its side: panels spread sideways rather than run off the
+   bottom of the screen. */
+@media (max-height: 540px) {
+  #menu { width: min(430px, 94vw); }
+  #rows { display: grid; grid-template-columns: 1fr 1fr; }
+  #kinds:popover-open { width: min(640px, 96vw); grid-template-columns: repeat(4, 1fr); }
+  #bakery { padding: 14px 16px; max-height: 94dvh; }
+  #toWall { margin-bottom: 6px; }
+  #recipe { grid-template-columns: auto 1fr auto 1fr; }
+  .side { gap: 6px; }
+  #big { max-height: calc(94dvh - 90px); object-fit: cover; }
 }
