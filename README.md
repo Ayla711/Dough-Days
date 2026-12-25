@@ -28,7 +28,7 @@ The game opens in the full bake: knead, stretch the dough into a sheet, fill it,
 | Turn | Right-drag, or drag normally after baking | Rotate the line between two open palms |
 | Dust & score | Pick Dust, Glaze or Score, choose a powder or glaze, and drag. With Score, each drag across the dough is one cut (up to five) | Pick the tool, then pinch or point over the surface |
 
-Enable the camera and allow video when prompted. Move your hands into the light until their outlines appear. The view is mirrored. Use the colored cursor to find the surface, then point to try a dent. Use the preview chevron to hide the preview. Select Camera on to stop capture. You can use the mouse even with the camera on. Phones support touch dragging for the main flow. Use a computer for hand tracking and modifier keys.
+Enable the camera and allow video when prompted. Move your hands into the light until their outlines appear. The view is mirrored. Use the colored cursor to find the surface, then point to try a dent. Use the preview chevron to hide the preview. Select Camera on to stop capture. You can use the mouse even with the camera on. On a touch screen a Press / Pull / Smooth switch at Knead says what a drag does, and twisting with two fingers turns the dough at Knead and Dust & score. Use a computer for hand tracking.
 
 The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier steps are clickable. Returning to one restores that step and discards subsequent changes. Save photo downloads a PNG of the scene with no controls or camera preview. Shapes live only in the current tab.
 

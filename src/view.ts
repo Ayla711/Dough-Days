@@ -23,7 +23,7 @@ const round = (id: string, name: Glyph, label: string) =>
   `<button id="${id}" class="round" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
 /** What a switch's buttons say when it isn't their id. */
 const said: Record<string, string> = { Roll: 'Rolling pin' }
-function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval' | 'Roll' | 'Hands')[]) {
+function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval' | 'Roll' | 'Hands' | 'Press' | 'Pull' | 'Smooth')[]) {
   return names.map((n) => `<button id="${n}">${said[n] ?? n}</button>`).join('')
 }
 function flavourPicker() {
@@ -50,6 +50,7 @@ export function mount() {
       <button id="recipeButton" popovertarget="bakes" title="Bake settings">
         <span id="bakeName"></span><i class="sample"></i><span id="flavourName"></span>${icon('ChevronDown', 15)}
       </button>
+      <div id="touchTools" class="switch" role="group" aria-label="What a drag does" hidden>${choices('Press', 'Pull', 'Smooth')}</div>
       <button id="sliceButton" popovertarget="slicePicker" hidden>
         <span></span>${icon('ChevronDown', 15)}
       </button>
@@ -225,6 +226,12 @@ export function markSteps(at: number) {
       b.classList.toggle('ahead', i > at)
     })
 }
+/** Whether the player works with fingers on the screen: there is no Alt,
+ *  Shift or right button, so the controls are worded for touch. */
+let fingers = false
+export function byTouch(is: boolean) {
+  fingers = is
+}
 export function guidance(stage: Step, live: boolean, g2 = false) {
   const collapsed = el('controls').classList.contains('closed')
   button('toggle').innerHTML =
@@ -250,6 +257,14 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
         ['⇧ Drag', 'Shift + drag', 'Smooth'],
         ['Right drag', 'Right-drag', 'Rotate'],
       ]
+  // On a touch screen a switch at the top says what a drag does.
+  if (!live && fingers)
+    moves = [
+      ['Drag', 'Drag', 'Press'],
+      ['Drag', 'Choose Pull, then drag', 'Pull'],
+      ['Drag', 'Choose Smooth, then drag', 'Smooth'],
+      ['Twist', 'Twist with two fingers', 'Rotate'],
+    ]
   // Gesture 2.0 (?g2): a hand hovers until it comes down on the dough.
   if (live && g2)
     moves = [
@@ -276,11 +291,16 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
             ['🤏', 'Pinch a thin spot', 'Close it up'],
           ]
       : pin
-        ? [
-            ['Drag', 'Drag any direction', 'Roll the pin'],
-            [mac ? '⌥ Drag' : 'Alt Drag', mac ? 'Option + drag an edge' : 'Alt + drag an edge', 'Pull it out'],
-            ['⇧ Drag', 'Shift + drag a thin spot', 'Close it up'],
-          ]
+        ? fingers
+          ? [
+              ['Drag', 'Drag any direction', 'Roll the pin'],
+              ['Drag', 'Choose Hands', 'Pull an edge or close a thin spot'],
+            ]
+          : [
+              ['Drag', 'Drag any direction', 'Roll the pin'],
+              [mac ? '⌥ Drag' : 'Alt Drag', mac ? 'Option + drag an edge' : 'Alt + drag an edge', 'Pull it out'],
+              ['⇧ Drag', 'Shift + drag a thin spot', 'Close it up'],
+            ]
         : [
             ['Drag', 'Pin at bottom left', 'Pick up and roll'],
             ['Drag', 'Drag the middle', 'Press flat'],
@@ -325,7 +345,7 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
         ]
       : [
           ['Drag', 'Drag', 'Dust, glaze or cut'],
-          ['Right drag', 'Right-drag', 'Rotate'],
+          fingers ? ['Twist', 'Twist with two fingers', 'Rotate'] : ['Right drag', 'Right-drag', 'Rotate'],
         ]
   if (stage === 'photo')
     moves =
@@ -378,7 +398,7 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
     moves = [
       ['Tap', 'Slice menu', 'Add or remove a slice'],
       ['Drag', 'Drag a slice', 'Move it on the plate'],
-      ['Turn', 'Arrows or Shift-drag', 'Turn the selected slice'],
+      ['Turn', fingers ? 'Arrow buttons' : 'Arrows or Shift-drag', 'Turn the selected slice'],
       ['Layout', 'Layout menu', 'Offset, fan or rows'],
     ]
   if (document.body.dataset.plateTool === 'Garnish')
@@ -393,10 +413,26 @@ export function guidance(stage: Step, live: boolean, g2 = false) {
     .join('')
 }
 let messageTimer = 0
-export function toast(text: string, delay = 3500) {
+export function toast(
+  text: string,
+  delay = 3500,
+  /** A button at the end of the message, for something to do about it. */
+  action?: { label: string; run: () => void },
+) {
   clearTimeout(messageTimer)
-  el('toast').innerText = text
-  el('toast').hidden = false
+  const box = el('toast')
+  box.innerText = text
+  box.classList.toggle('act', !!action)
+  if (action) {
+    const b = document.createElement('button')
+    b.textContent = action.label
+    b.onclick = () => {
+      box.hidden = true
+      action.run()
+    }
+    box.append(b)
+  }
+  box.hidden = false
   messageTimer = window.setTimeout(() => (el('toast').hidden = true), delay)
 }
 export function modal(
