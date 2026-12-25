@@ -29,7 +29,7 @@ export function shelf(on: {
     <div class="pair">
       <img id="big" alt="">
       <div class="side">
-        <input id="title" maxlength="40" aria-label="Name of this bake" spellcheck="false">
+        <label id="naming" title="Rename this bake"><input id="title" maxlength="40" aria-label="Name of this bake" spellcheck="false">${icon('Pencil', 16)}</label>
         <small id="date"></small>
         <dl id="recipe"></dl>
         <button id="again">Bake this again${icon('ArrowRight', 19)}</button>

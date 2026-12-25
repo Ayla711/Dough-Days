@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { card, tidyName, when, thumbCrop, fileName, limit } from '../src/bakery.ts'
+import { card, tidyName, freshName, when, thumbCrop, fileName, limit } from '../src/bakery.ts'
 import { newRecipe } from '../src/flow.ts'
 
 test('recipe card lists dough, shape, dusting, scoring and bake', () => {
@@ -62,6 +62,24 @@ test('thumbnail crop is 4:3 and stays inside wide and tall pictures', () => {
     assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= w && c.y + c.h <= h)
     assert.ok(Math.abs(c.x + c.w / 2 - w / 2) < 1e-9)
   }
+})
+
+test('thumbnail of an upright phone picture shows the whole plate', () => {
+  // On a wide screen the bake sits in the middle 62%; on an upright phone it
+  // reaches nearly from side to side, so the crop does too.
+  assert.ok(Math.abs(thumbCrop(1672, 941).w / (941 * 4 / 3) - 0.62) < 1e-9)
+  assert.ok(thumbCrop(390, 844).w / 390 > 0.9)
+  const square = thumbCrop(1000, 1000).w / 1000
+  assert.ok(square > 0.62 && square < 0.96)
+})
+
+test('a second bake of the same name gets a number', () => {
+  assert.equal(freshName('Country Loaf', []), 'Country Loaf')
+  assert.equal(freshName('Country Loaf', ['Matcha Loaf']), 'Country Loaf')
+  assert.equal(freshName('Country Loaf', ['Country Loaf']), 'Country Loaf 2')
+  assert.equal(freshName('Country Loaf', ['Country Loaf', 'Country Loaf 2']), 'Country Loaf 3')
+  // A gap left by a deleted or renamed bake is filled.
+  assert.equal(freshName('Country Loaf', ['Country Loaf', 'Country Loaf 3']), 'Country Loaf 2')
 })
 
 test('download names are plain lowercase file names', () => {

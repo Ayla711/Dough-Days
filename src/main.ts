@@ -78,7 +78,7 @@ import {
 } from './slice.ts'
 import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
-import { add, put, thumbCrop, type Bake } from './bakery.ts'
+import { add, all, put, thumbCrop, freshName, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 import { stretching, type Move, type Report } from './stretch'
 import { filling } from './filling'
@@ -2808,8 +2808,10 @@ button('next').onclick = () => {
   if (canSkip(stage, progress, potted && !lifted)) {
     // Run the same final frame as the clock. This also finishes the filling
     // simulation before the next stage reads it. Lid lifting stays manual.
+    // Skipping ends the wait, not the step: the risen or baked dough is
+    // there to look at, and the button now leads on.
     advanceTimer(performance.now(), true)
-    if (progress < 1) return
+    return
   }
   if (potted && !lifted) liftLid()
   else if (at === steps.length - 1) bakeAgain()
@@ -2894,7 +2896,9 @@ async function keep(): Promise<boolean> {
       await put(Object.assign(kept, { photo, thumb }))
       return false
     }
-    const bake = { at: Date.now(), name: recipeName(recipe), recipe: { ...recipe }, photo, thumb }
+    // A second Country Loaf is "Country Loaf 2", so the wall tells them apart.
+    const name = freshName(recipeName(recipe), (await all()).map((b) => b.name))
+    const bake = { at: Date.now(), name, recipe: { ...recipe }, photo, thumb }
     const id = await add(bake)
     if (id === undefined) {
       toast('My Bakery is full. Delete a bake there to keep new ones.', 6000)
