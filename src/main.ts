@@ -8,6 +8,7 @@ import { frameKitchen } from './framing'
 import './style.css'
 import { background } from './calendar.ts'
 import { kitchenPicker } from './kitchen'
+import { guide } from './guide'
 import { windowWeather } from './weather'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
@@ -1946,6 +1947,7 @@ function remember(save: Snapshot) {
   touched = true
   el('hint').hidden = true
   button('undo').disabled = false
+  tutor.acted(byHand)
 }
 function begin(id: number, tool: Tool, x: number, y: number) {
   const save = tool !== 'rotate' && clay.cast(x, y) ? snapshot() : null
@@ -2187,6 +2189,24 @@ function undo() {
     button('undo').disabled = !history.length
   }
 }
+// The first visit: the opening film, the welcome card, a tip at each step
+// and the first lesson with the camera on (guide.ts). tour=off in the
+// address opens straight into the game; ?intro plays the film while it is
+// still made of stand-ins.
+let byHand = false
+const tutor = guide({
+  g2,
+  quiet: asked.get('tour') === 'off',
+  preview: asked.has('intro'),
+  kitchen: () =>
+    ready.then(
+      () =>
+        new Promise<string>((done) =>
+          room.toBlob((b) => done(b ? URL.createObjectURL(b) : ''), 'image/jpeg', 0.9),
+        ),
+    ),
+  cameraOff: () => webcam.stop(),
+})
 function setCam(s: string, reason?: string) {
   camState = s
   const busy = s === 'asking' || s === 'loading',
@@ -2209,13 +2229,15 @@ function setCam(s: string, reason?: string) {
       : 'Use your hands'
   button('cam').classList.toggle('live', live)
   guidance(stage, live, g2)
+  tutor.camera(live)
   if (reason) toast(reason, 5500)
   el('hint').querySelector('span')!.textContent = live
     ? g2
       ? 'Palm down, push down'
       : 'Point to press'
     : 'Drag to knead'
-  if (live)
+  // The first time, the lesson says this instead.
+  if (live && !tutor.teaching())
     toast(
       g2
         ? 'Raise your hand. An open hand only moves the cursor: turn your palm down and push down to press the dough.'
@@ -2228,7 +2250,16 @@ const webcam = cameraInput(
   document.querySelector('video')!,
   el('overlay') as HTMLCanvasElement,
   setCam,
-  onHands,
+  (hands, time) => {
+    tutor.hands(hands.size)
+    // What the dough is made to do meanwhile is a hand's doing.
+    byHand = true
+    try {
+      onHands(hands, time)
+    } finally {
+      byHand = false
+    }
+  },
   g2 ? 300 : 0,
 )
 setCam('off')
@@ -2421,6 +2452,7 @@ function view() {
   document.body.dataset.topping = String(topped)
   document.body.dataset.plated = String(plated)
   guidance(stage, camState === 'on', g2)
+  tutor.step(stage, camState === 'on')
 }
 // What the Next button says when it leads to each step.
 const nextLabel: Partial<Record<Step, string>> = {
@@ -2728,7 +2760,7 @@ button('toggle').onclick = () => {
 }
 button('undo').onclick = undo
 button('reset').onclick = () => stage === 'photo' ? startOver() : confirmReset()
-button('help').onclick = () =>
+button('help').onclick = () => {
   modal(
     'How to play',
     `
@@ -2736,10 +2768,25 @@ button('help').onclick = () =>
 <p><b>Follow the recipe</b> · The bottom bar shows your next move. Tap the step name for the full list. Use Skip during Rise, Proof or Bake to finish the wait.</p>
 <p><b>Decorate</b> · Pick a powder or glaze and drag to apply it. Use Score to make up to five cuts that open in the oven.</p>
 <p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Add toppings, tap a slice, then drag to add toppings. Plate up, then open the slice list to add or remove pieces. Drag to place, use the arrows or Shift-drag to turn. Choose Share for a clean photo.</p>
-<p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>`,
+<p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>
+<div class="again"><button id="tourAgain">${icon('RotateCcw', 16)}Show the tips again</button>${
+      tutor.filmable ? `<button id="filmAgain">${icon('Video', 16)}Watch the opening</button>` : ''
+    }</div>`,
     'Got it',
     () => {},
   )
+  // The tour and the film can be had again from here.
+  const shut = () => (el('modal') as HTMLDialogElement).close()
+  button('tourAgain').onclick = () => {
+    shut()
+    tutor.replay()
+  }
+  if (tutor.filmable)
+    button('filmAgain').onclick = () => {
+      shut()
+      tutor.film()
+    }
+}
 /** The kitchen and the bake as one picture, without the buttons. */
 function snap() {
   const out = document.createElement('canvas')
@@ -3044,3 +3091,4 @@ function compact() {
 compact()
 narrow.addEventListener('change', compact)
 portraitRoom.addEventListener('change', compact)
+tutor.open()
