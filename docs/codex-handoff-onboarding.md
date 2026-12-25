@@ -8,6 +8,8 @@ Files beside this document: `storyboard.png`, `camera-paths.png`, `onboarding-fl
 
 Dough Days needs a 14-second opening film rendered from the 3D kitchen scene: four shots that travel from the window light to the worktop and end on the view the game is played in. Codex renders them. The web player that shows them is already built on branch `claude/project-thread-tc3ebp` of `Ayla711/Dough-Days` and stays off until the files arrive.
 
+It also needs two models that already exist in the scene, the bread knife and the butter knife, as standalone files, so that the player can pick them up to cut and to spread.
+
 **Division of work (Ayla, 2026-12-23).** 3D modelling and rendering belong to Codex only. Claude builds the web page and the onboarding flow and wrote this plan. Claude does not edit, rebuild, commit or push any 3D file.
 
 **Every camera value here is provisional.** The shots were planned from three preview screenshots (a view B frame, the 09/10 bread comparison and the 12/13 jar comparison), not from the verified v14 scene. The local `Dough-Days.glb` of 2026-12-22 21:05 is an old scene and was not used as a source of truth. Where a number and a shot’s “in frame” description disagree in v14, the description wins. Report the camera actually used.
@@ -15,7 +17,7 @@ Dough Days needs a 14-second opening film rendered from the 3D kitchen scene: fo
 **Order of work for Codex**
 
 1. Verify the workspace before rendering anything (Verify first).
-2. Render the four shots (required).
+2. Render the four shots and export the two knife models (both required).
 3. Render the welcome picture (optional).
 4. Hand back the files with the short report listed under Delivery.
 
@@ -115,6 +117,26 @@ cwebp -q 85 frames/s1/0123.png -o public/intro/s1.webp
 
 The web side sets the exact pan and zoom values once it has the stills.
 
+## Models needed: bread knife and spreading knife
+
+The game needs the bread knife and the butter knife from the 3D scene as two standalone model files. Ayla wants cutting the bake and spreading on the slices done with a tool the player picks up, the way the rolling pin already works at the Stretch step (Ayla, 2026-12-25). Codex has modelled both knives; the web side builds the picking up, cutting and spreading once the files arrive.
+
+**The pattern they follow.** The rolling pin is `public/props/rolling-pin.glb`: 0.89 MB, one mesh of 9,343 vertices, one material whose base colour, metallic-roughness and normal textures are embedded as WebP. It is in metres at real size (45 cm long, 6.4 cm thick), lies along X and rests on Y = 0. The game loads it with three.js, draws it in real time with the game’s own window light and makes its shadow from the model’s outline.
+
+| Item | What the web side needs |
+| --- | --- |
+| Files | `public/props/bread-knife.glb` and `public/props/spreading-knife.glb`, one knife per file |
+| Format | glTF 2.0 binary with textures embedded (WebP with `EXT_texture_webp`, PNG or JPEG). No cameras, lights or animation. No Draco or meshopt compression: the game’s loader has no decoder set up |
+| Units and size | Metres, at the size modelled in the scene |
+| Pose | Lying flat on its side, as it rests on a table. Y up, lowest point at Y = 0. Long axis along X with the handle toward -X and the tip toward +X. Cutting edge toward +Z. Origin at the middle of its length and width |
+| Geometry | Blade and handle may be one mesh or separate meshes. Under about 15,000 vertices per knife |
+| Material | Metallic-roughness PBR with base colour, metallic-roughness and normal maps, up to 1024 px. No lighting, shadows or reflections baked into the textures |
+| Spreading knife | A clean blade: the game draws the chosen spread. Optional: a small separate mesh named `spread` lying on the end of the blade, which the game shows and tints to the spread in use |
+| Shadow | None. The game makes it from the model’s outline |
+| File size | Under 1 MB each |
+
+**Tell the web side in the report, for each knife:** overall length, the X where the blade starts and the X of the tip, which way the cutting edge faces, vertex count, texture sizes and file size. Say also whether the preview’s ink lines come from a shader or are painted into the textures. A shader’s lines do not travel with a GLB file, so the knives would appear in the game without them, lit like the rolling pin.
+
 ## Onboarding flow and where 3D is needed
 
 Only the opening film needs 3D renders. The rest of the onboarding is the live game with web cards and drawn 2D demos, and has two optional picture slots.
@@ -135,9 +157,9 @@ The film plays once, before the welcome card, and again only when asked for from
 
 ## Delivery
 
-Codex delivers picture files only; no game code has to change on its side.
+Codex delivers picture and model files only; no game code has to change on its side.
 
-- **Where the files go.** A pull request to `Ayla711/Dough-Days` that adds only the files under `public/intro/` (and `public/tour/`, if any), for Ayla to merge. If pushing is not possible, a zip with the same folder layout works as well.
+- **Where the files go.** A pull request to `Ayla711/Dough-Days` that adds only the files under `public/intro/` (and `public/tour/`, if any) and the two knife models under `public/props/`, for Ayla to merge. If pushing is not possible, a zip with the same folder layout works as well.
 - **What switches them on.** The web side names the files in `src/renders.ts` and sets `ready = true`. Until then the files sit unused. The player itself is on branch `claude/project-thread-tc3ebp`, not yet merged on 2026-12-25.
 - **How to preview.** On that branch, set `file: './intro/s1.mp4'` and `poster: './intro/s1.webp'` for each entry of `shots` in `src/renders.ts`, run `npm ci` and `npm run dev`, and open the page with `?intro` in the address.
 - **What stays in the Codex workspace.** The frame sequences, the camera paths and all scene sources. They do not go into the game repository with this delivery.
@@ -164,3 +186,5 @@ Codex delivers picture files only; no game code has to change on its side.
 - The film ends in the ink-style 3D kitchen, with its window on the right, and the game begins in the painted kitchen of the month, with its window across the back. The plan matches only the dough across that dissolve. If the change of kitchen reads as a jump, the web side can pass through a short warm-white bloom between the two; that needs no 3D work.
 - The rolling pin lies on the right in the 3D scene and at the lower left in the game. The plan leaves it where the scene has it.
 - The title “Dough Days” and the caption are web text and can be reworded at any time without new renders.
+
+* The rolling pin is drawn in the game with realistic wood and the game’s own light, not with ink lines. The two knives will be drawn the same way unless their ink lines are painted into the textures.
