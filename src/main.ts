@@ -79,6 +79,7 @@ import {
 import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
 import { add, all, put, thumbCrop, freshName, type Bake } from './bakery.ts'
+import { store, stored, forget, usable, reminder, type Progress } from './progress.ts'
 import { shelf } from './shelf'
 import { stretching, type Move, type Report } from './stretch'
 import { filling } from './filling'
@@ -1972,6 +1973,12 @@ type Snapshot = {
 }
 const snapshots: Partial<Record<Step, Snapshot>> = {},
   history: Snapshot[] = []
+// The bake in the making is kept in this browser (see `stash`), but not
+// before the one kept earlier has been looked at, nor while it is being
+// picked up.
+let stashing = false,
+  resuming = false,
+  stashSoon = 0
 // Which powders and glaze ended up on the dough.
 const toppingsUsed = () => [...finish.powders, ...(finish.glaze ? [finish.glaze] : [])]
 function selectDough(f: Flavour) {
@@ -2020,6 +2027,7 @@ function remember(save: Snapshot) {
   touched = true
   el('hint').hidden = true
   button('undo').disabled = false
+  stashSoon ||= setTimeout(stash, 1500, false)
 }
 function begin(id: number, tool: Tool, x: number, y: number) {
   const save = tool !== 'rotate' && clay.cast(x, y) ? snapshot() : null
@@ -2699,6 +2707,7 @@ function go(next: number) {
   }
   view()
   update(started, 0)
+  stash()
   if (stage === 'photo' && arrived) {
     // Once the close-up has gone, say where the bake was put.
     const saved = keep()
@@ -2708,6 +2717,110 @@ function go(next: number) {
         toast('Saved to My Bakery', 6500, { label: 'View', run: openShelf })
     })
   }
+}
+/** Keeps the bake in the making in this browser, so that a reloaded page,
+ *  or a tab a phone put away, can pick it up: the dough as each hands-on
+ *  step so far was left, and as it is now. Called on every change of step
+ *  and when the page is hidden. A finished bake is in My Bakery, and
+ *  untouched dough is nothing to come back to. */
+function stash(whole = true) {
+  clearTimeout(stashSoon)
+  stashSoon = 0
+  if (!stashing || resuming) return
+  if (stage === 'photo' || (stage === 'knead' && !touched)) return void forget()
+  const left: Partial<Record<Step, Snapshot>> = {}
+  if (whole) for (const s of steps.slice(0, at)) if (snapshots[s]) left[s] = snapshots[s]
+  store({
+    v: 1,
+    when: Date.now(),
+    quick: !full,
+    muffin,
+    recipe: { ...recipe },
+    step: stage,
+    left,
+    live: timed(stage) ? undefined : snapshot(),
+    home: (dough.home.array as Float32Array).slice(),
+  } satisfies Progress<Snapshot>, whole)
+}
+// Leaving the page may not give the browser time to keep anything, so the
+// dough is also kept a moment after each stroke.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stash(false)
+})
+addEventListener('pagehide', () => stash(false))
+addEventListener('pointerup', () => {
+  if (touched && !timed(stage) && stage !== 'photo') stashSoon ||= setTimeout(stash, 1500, false)
+})
+/** Picks up a bake that was kept: plays it through again from the dough
+ *  each step was left with, as going on from step to step does, so that
+ *  everything a step works out on arriving is worked out again. */
+function resume(p: Progress<Snapshot>) {
+  resuming = true
+  try {
+    if (p.quick === full) useBake(p.quick)
+    selectDough(p.recipe.flavour)
+    startOver(p.muffin)
+    const to = steps.indexOf(p.step)
+    // The sheet's surface is fixed while it is stretched, and the steps
+    // after it take it from there.
+    const surface = () => {
+      if (stage !== 'stretch' || p.home?.length !== dough.home.array.length) return
+      dough.home.array.set(p.home)
+      dough.home.needsUpdate = true
+    }
+    for (let i = 0; i < to; i++) {
+      const was = p.left[steps[i]]
+      if (was) restore(was)
+      // A wait that was over.
+      else if (stage === 'rise') rise(1)
+      else if (stage === 'proof') proofing(1)
+      surface()
+      go(i + 1)
+    }
+    if (p.live) restore(p.live)
+    surface()
+    recipe = { ...p.recipe }
+    touched = true
+    el('hint').hidden = true
+    view()
+  } finally {
+    resuming = false
+  }
+}
+/** On opening the game: offers the bake that was left, if there is one. */
+async function pickUp() {
+  const p = await stored<Snapshot>()
+  if (!usable(p, clay.rest.length) || !p) {
+    stashing = true
+    return
+  }
+  let taken = false
+  modal(
+    'Continue your bake?',
+    `<p>${reminder(p)}</p>`,
+    'Continue',
+    () => {
+      taken = true
+      try {
+        resume(p)
+      } catch {
+        startOver(false)
+        toast("That bake couldn't be picked up, so here is fresh dough.", 5000)
+      }
+    },
+    'Start fresh',
+  )
+  // Enter takes the bake up again, rather than closing the question.
+  button('ok').focus()
+  el('modal').addEventListener(
+    'close',
+    () => {
+      stashing = true
+      if (!taken) forget()
+      else stash()
+    },
+    { once: true },
+  )
 }
 function startOver(m = muffin) {
   spread = 'jam'
@@ -3104,6 +3217,7 @@ function advanceTimer(t: number, skip = false) {
 drawSteps(steps)
 selectDough(recipe.flavour)
 startOver(false)
+pickUp()
 let lastDust = 0
 canvas.addEventListener('pointermove', (e) => {
   const stroke = clay.strokes.get(e.pointerId)
