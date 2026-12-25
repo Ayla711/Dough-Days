@@ -5,8 +5,7 @@ import {
   shots,
   dissolve,
   hold,
-  welcome,
-  pictures,
+  opens,
   film,
   length,
   at,
@@ -23,8 +22,20 @@ test('until the renders are in, the film is off and made of stand-ins', () => {
   assert.equal(ready, false)
   assert.ok(shots.length > 0)
   for (const s of shots) assert.equal(s.file, '', s.id)
-  assert.equal(welcome, '')
-  assert.deepEqual(pictures, {})
+})
+
+test('a visit opens with the film once, when there is one, unless told not to', () => {
+  // opens(seen, real, preview, quiet)
+  assert.equal(opens(false, true, false, false), true)
+  assert.equal(opens(true, true, false, false), false, 'not a second time')
+  assert.equal(opens(false, false, false, false), false, 'no renders yet')
+  assert.equal(opens(false, true, false, true), false, '?intro=off')
+  assert.equal(opens(true, false, true, false), true, '?intro plays it whatever')
+})
+
+test('a shot that shows a step names one the game has', async () => {
+  const { fullFlow } = await import('../src/flow.ts')
+  for (const s of shots) if (s.step) assert.ok(fullFlow.includes(s.step), s.id)
 })
 
 test('each shot has a name, a time and two frames to move between', () => {

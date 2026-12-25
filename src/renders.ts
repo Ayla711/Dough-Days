@@ -1,11 +1,10 @@
-// Every picture the onboarding takes from the 3D kitchen, in one place: the
-// opening film's shots, the welcome card's picture and the pictures beside
-// the step tips. Until the renders exist the film is put together from
-// stand-ins (the painted kitchen that is on screen, moved in 2D) and only
-// plays when asked for with ?intro. Whoever delivers the renders puts the
-// files in public/intro/ and public/tour/, names them here and sets `ready`.
+// The opening film, shot by shot: the pictures it takes from the 3D kitchen
+// and the words the page puts over them. Until the renders exist it is put
+// together from stand-ins (the painted kitchen that is on screen, moved in
+// 2D) and only plays when asked for with ?intro. Whoever delivers the
+// renders puts the files in public/intro/, names them here and sets `ready`.
 // docs/codex-handoff-onboarding.md has the sizes and the camera for each.
-// Pure, so tests can load it; guide.ts plays it.
+// Pure, so tests can load it; opening.ts plays it.
 
 import type { Step } from './flow.ts'
 
@@ -28,6 +27,9 @@ export type Shot = {
   /** The game's name over the shot, and a line of words under it. */
   title?: string
   caption?: string
+  /** The baking step the shot shows: its number and name go before the
+   *  caption, as the game's step bar has them. */
+  step?: Step
 }
 
 /** True once the real renders are in: the film then opens the first visit. */
@@ -46,10 +48,11 @@ export const dissolve = 0.6
 /** Seconds each shot's last frame is shown for when motion is reduced. */
 export const hold = 1.6
 
-/** The picture on the welcome card ('' for none). */
-export const welcome = ''
-/** A picture beside a step's tip, in place of the drawn demo. */
-export const pictures: Partial<Record<Step, string>> = {}
+/** Whether a visit opens with the film: once, when there is one (`ready`),
+ *  or whenever it is asked for by address (`preview`); never when the
+ *  address turns it off (`quiet`). */
+export const opens = (seen: boolean, real: boolean, preview: boolean, quiet: boolean) =>
+  preview || (real && !seen && !quiet)
 
 export const film = (file: string) => /\.(webm|mp4)$/i.test(file)
 export const length = (list: readonly Shot[] = shots) => list.reduce((sum, s) => sum + s.seconds, 0)
