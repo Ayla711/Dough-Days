@@ -69,7 +69,7 @@ The web player also shows a small step chip on the Act 2 shots, using the game�
 
 The sketches show the end framing of each shot, not the look. Dough and bread are drawn in the accent colour. A dashed frame means the shot needs a scene state that does not exist yet.
 
-**Scene states.** The film needs eleven states of the scene. Four were seen in the previews or reported by the session; seven are new modelling for Codex. If a new state cannot be made in this round, leave its shot out and say so. The web side then fills that slot with a clip of the real game at that step, and the film still runs.
+**Scene states.** The film needs eleven states of the scene. Four were seen in the previews or reported by the session; seven are new modelling for Codex. If a new state cannot be made in this round, leave its shot out and say so. The web player leaves out a shot whose film is missing, so the film still runs without it.
 
 | State | Used by | Exists | What it shows |
 | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ cwebp -q 80 frames/s01/0123.png -o public/intro/s01.webp
 
 Raise or lower `-crf` until the fourteen films fit the 8 MB. If the ink lines break up at that size, say so in the report instead of shrinking the picture.
 
-**If not every shot can be a film.** Any shot may be delivered as one still instead: 3840 x 2160, WebP quality 80, under about 700 KB, under the same name (`s05.webp` and so on), rendered at the shot’s end camera with the lens widened by a quarter. The web player then pans and zooms it in 2D. The step shots s03 to s13 suit this well, because their moves are small. s02 and s14 depend on parallax, so keep those two as films.
+**If not every shot can be a film.** A shot can be delivered as one still instead: 3840 x 2160, WebP quality 80, under about 700 KB, under the name of its poster (`s05.webp` and so on) and with no `.mp4`, rendered at the shot’s end camera with the lens widened by a quarter. Name the stills in the report. The player leaves out a shot that has no film, so a still does not appear until the web side adds a 2D pan and zoom for it, which it does once the report names the stills. Films are preferred for that reason. The step shots s03 to s13 suit a still best, because their moves are small. s02 and s14 depend on parallax, so keep those two as films.
 
 ## Models needed: bread knife and spreading knife
 
@@ -197,8 +197,8 @@ The film can be skipped at any moment and watched again from the menu. The welco
 Codex delivers picture and model files only; no game code has to change on its side.
 
 - **Where the files go.** A pull request to `Ayla711/Dough-Days` that adds only the files under `public/intro/` and the two knife models under `public/props/`, for Ayla to merge. If pushing is not possible, a zip with the same folder layout works as well.
-- **What switches them on.** The web side names the files in `src/renders.ts` and sets `ready = true`. Until then the files sit unused. The player itself is on branch `claude/project-thread-tc3ebp`, not yet merged on 2026-12-25.
-- **How to preview.** On that branch, set `file: './intro/s01.mp4'` and `poster: './intro/s01.webp'` for each entry of `shots` in `src/renders.ts`, run `npm ci` and `npm run dev`, and open the page with `?intro` in the address.
+- **What switches them on.** One line: set `ready = true` in `src/renders.ts`. The player finds the files by their names (`s01.mp4` to `s14.mp4` and `s01.webp` to `s14.webp` in `public/intro/`), so the `shots` list is not edited. Before it plays, the player asks for each film and leaves out any shot whose `.mp4` is missing, so a partial delivery such as the lean cut plays as it is. The player is on branch `claude/project-thread-tc3ebp`, not yet merged on 2026-12-25.
+- **How to preview.** On that branch, put the files in `public/intro/`, set `ready = true`, run `npm ci` and `npm run dev`, and open the page. After the first viewing, `?intro` in the address plays the film again.
 - **What stays in the Codex workspace.** The frame sequences, the camera paths and all scene sources. They do not go into the game repository with this delivery.
 
 **Hand-back report**
