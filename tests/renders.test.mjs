@@ -5,6 +5,8 @@ import {
   shots,
   dissolve,
   hold,
+  filed,
+  stepsOf,
   opens,
   film,
   length,
@@ -33,9 +35,29 @@ test('a visit opens with the film once, when there is one, unless told not to', 
   assert.equal(opens(true, false, true, false), true, '?intro plays it whatever')
 })
 
-test('a shot that shows a step names one the game has', async () => {
-  const { fullFlow } = await import('../src/flow.ts')
-  for (const s of shots) if (s.step) assert.ok(fullFlow.includes(s.step), s.id)
+test('a shot that shows a step names one the game has, and the steps come in the order they are played', async () => {
+  const { flow } = await import('../src/flow.ts')
+  const played = flow(false),
+    shown = shots.flatMap(stepsOf)
+  for (const step of shown) assert.ok(played.includes(step), step)
+  // Every step of the full bake has its shot.
+  assert.deepEqual([...new Set(shown)], played)
+  for (let i = 1; i < shown.length; i++) assert.ok(played.indexOf(shown[i]) >= played.indexOf(shown[i - 1]), shown[i])
+  assert.deepEqual(stepsOf({}), [])
+  assert.deepEqual(stepsOf({ step: 'knead' }), ['knead'])
+  assert.deepEqual(stepsOf({ step: ['shape', 'proof'] }), ['shape', 'proof'])
+})
+
+test('the film is fourteen shots, numbered so their files sort in order', () => {
+  assert.equal(shots.length, 14)
+  assert.equal(length(), 46.5)
+  shots.forEach((s, i) => assert.equal(s.id, 's' + String(i + 1).padStart(2, '0')))
+  assert.deepEqual(filed('s07'), { file: 'intro/s07.mp4', poster: 'intro/s07.webp' })
+  assert.equal(film(filed('s07').file), true)
+  assert.equal(film(filed('s07').poster), false)
+  // The game's name is over the first shot only; every other shot has a line.
+  assert.deepEqual(shots.filter((s) => s.title).map((s) => s.id), ['s01'])
+  for (const s of shots.slice(1)) assert.ok(s.caption, s.id)
 })
 
 test('each shot has a name, a time and two frames to move between', () => {
@@ -173,9 +195,6 @@ test('a push-in keeps one pace: half way through, the zoom is the geometric mean
   same(look({ ...shot, from: shot.to, to: shot.from }, 0.5), [0.5, 0.5, 2])
 })
 
-// s1 starts at y 0.14 with zoom 2.6, where the top of the picture would
-// show: inside() moves it down to about 0.192, so the shot's tilt is
-// shorter than written.
 test("no shot is written with a frame past the picture's edge", () => {
   for (const s of shots) {
     same(inside(s.from), s.from, s.id + ' from')

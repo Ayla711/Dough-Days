@@ -36,7 +36,7 @@ In a full bake, each solid filling keeps its own position and size from folding 
 
 ## Opening film
 
-The first visit opens with a short film that shows the kitchen, the loaf's journey from dough to plate and the tools you bake with, then ends on the Knead step. Skip, Escape, Enter or Space ends it at any time, and it does not play again by itself. To watch it again, open the menu and choose **How to play**, then **Watch the opening**. With less motion requested by the system, each shot is shown as a still.
+The first visit opens with a film of about 45 seconds that shows the kitchen, the tools you bake with and every step from dough to plate, each with its name and what you do there, then ends on the Knead step. Skip, Escape, Enter or Space ends it at any time, and it does not play again by itself. To watch it again, open the menu and choose **How to play**, then **Watch the opening**. With less motion requested by the system, each shot is shown as a still.
 
 The film stays off until its pictures are delivered. Add `?intro` to the address to preview it with stand-in pictures, or `?intro=off` to keep it away. Whether you have seen it is stored locally if the browser allows it.
 

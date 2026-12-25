@@ -6,7 +6,7 @@ Files beside this document: `storyboard.png`, `camera-paths.png`, `onboarding-fl
 
 ## Summary
 
-Dough Days needs a 14-second opening film rendered from the 3D kitchen scene: four shots that travel from the window light to the worktop and end on the view the game is played in. Codex renders them. The web player that shows them is already built on branch `claude/project-thread-tc3ebp` of `Ayla711/Dough-Days` and stays off until the files arrive.
+The opening CG is the game’s onboarding: a film of about 47 seconds, rendered from the 3D kitchen scene, that shows a new player the kitchen, the tools and every step of a bake, then hands over to the live game (Ayla, 2026-12-25). It has 14 shots in three acts. Codex renders them. The web player that shows them is on branch `claude/project-thread-tc3ebp` of `Ayla711/Dough-Days` and stays off until the files arrive.
 
 It also needs two models that already exist in the scene, the bread knife and the butter knife, as standalone files, so that the player can pick them up to cut and to spread.
 
@@ -17,8 +17,8 @@ It also needs two models that already exist in the scene, the bread knife and th
 **Order of work for Codex**
 
 1. Verify the workspace before rendering anything (Verify first).
-2. Render the four shots and export the two knife models (both required).
-3. Render the welcome picture (optional).
+2. Make the new scene states, render the 14 shots and export the two knife models (both required).
+3. If time is short, follow the order of priority under Renders needed.
 4. Hand back the files with the short report listed under Delivery.
 
 ## Verify first
@@ -36,20 +36,54 @@ None of the items below has been checked independently. They come from Ayla’s 
 
 ## Opening film storyboard
 
-The film follows the morning light from the window down to the dough, then rises to the game’s own view. It has four shots and runs 14 seconds. Only the camera moves: nothing in the scene is animated and the key light stays fixed. Shots dissolve into each other over 0.6 s, and the last one dissolves into the live game at its first step, Knead.
+The film is the onboarding. It runs 46.5 seconds in three acts: the kitchen, the bake step by step, and the hand-over to the player. Each shot of the second act shows one step of the game, with the dough in that step’s state and the tool the step uses, and carries the step’s name and its move as web text. Only the camera moves: nothing in the scene is animated and the key light stays fixed. Shots dissolve into each other over 0.6 s, and the last one dissolves into the live game at its first step, Knead. The player can skip at any time.
 
-1. **S1 Window light, 0.0 to 3.5 s.** Opens on the upper window, bright and quiet, seen from low over the counter. The camera tilts down to the sill and the sunlit worktop, where the window bars lay bands of shadow across the wood. The game’s name appears over it as web text.
-2. **S2 Along the counter, 3.5 to 7.5 s.** A low tracking shot, a hand’s height above the wood, travelling from the window side toward the middle of the counter. The sugar and salt jars and the butter slide past. It ends as the dough comes into frame, with the daisy bouquet on its gingham cloth behind it.
-3. **S3 The dough, 7.5 to 10.5 s.** A three-quarter view of the dough on the floured worktop, from the side view B looks from, with a slow push in. A caption appears as web text: “A ball of dough, and a morning to bake it.”
-4. **S4 To the worktop, 10.5 to 14.0 s.** The camera swings round to the front of the counter, rises a little and pulls back until it sits where the game’s camera sits: front on, 31° down, dough in the middle. It comes to rest and the live game fades in over it.
+**Act 1, the kitchen (0.0 to 10.5 s)**
 
-![Four shots take the camera from the window to the game view](storyboard.png)
+1. **s01 Window light, 3.5 s.** Opens on the upper window, bright and quiet, seen from low over the counter. The camera tilts down to the sill and the sunlit worktop, where the window bars lay bands of shadow across the wood. Web text: the title “Dough Days”.
+2. **s02 Along the counter, 4.0 s.** A low tracking shot, a hand’s height above the wood, travelling from the window side toward the middle of the counter. The sugar and salt jars and the butter slide past. It ends as the green bowl comes into frame, with the daisy bouquet on its gingham cloth behind it. Web text: “A small kitchen and a slow morning.”
+3. **s03 The tools, 3.0 s.** A glide from above over the tools lying on the worktop: the rolling pin, the bread knife and the butter knife. Web text: “Pick up the tools as you go.”
 
-*Four shots take the camera from the window to the game view (storyboard · 4 shots, start and end frames)*
+**Act 2, the bake (10.5 to 42.0 s)**
 
-The sketches show framing only, not the look. The dough is drawn in the accent colour, and dashed boxes mark where web text sits over the picture.
+4. **s04 Knead, 3.0 s.** The dough as a bare ball on the floured worktop, three-quarter view from the side view B looks from, slow push in. Web text: “Knead. Press and pull the dough into shape.”
+5. **s05 Stretch, 3.0 s.** From straight above: the dough rolled into a sheet, the rolling pin lying across it. Web text: “Stretch. Roll it into a sheet.”
+6. **s06 Fill, 3.0 s.** From above and closer: jam spread over the sheet and dried cranberries scattered on it, the jar and spoon at the edge. The cranberries match the ones in the cut loaf of s12. Web text: “Fill. Spread and sprinkle what you like.”
+7. **s07 Fold and roll, 3.0 s.** Low, from the end of the roll: the sheet rolled up most of the way, its spiral toward the camera. Web text: “Fold and roll. Fold it like a letter, then roll it up.”
+8. **s08 Rise, 3.0 s.** The dough domed in the green bowl, as in view B. Web text: “Rise. Let it rest.”
+9. **s09 Shape and proof, 3.0 s.** The tightened round loaf resting seam up in a floured cane basket. Web text: “Shape and proof. Draw it tight, then rest it in the basket.”
+10. **s10 Dust and score, 3.0 s.** A steep view of the floured loaf with three cuts across its top. Web text: “Dust and score. Flour it and cut the top.”
+11. **s11 Bake, 3.5 s.** A low view of the whole baked loaf, golden, its cuts opened. Web text: “Bake. Watch it rise and brown.”
+12. **s12 Slice, 3.5 s.** The loaf cut on the walnut board, cut face toward the camera, the bread knife in front; push in on the crumb. Web text: “Slice. Pick up the bread knife.”
+13. **s13 Top and serve, 3.5 s.** Slices on the plate with butter and jam, the butter knife resting on the plate’s edge. Web text: “Top it. Pick up the butter knife.”
 
-**One new scene state.** S3 and S4 need the dough as a bare ball on the floured worktop, in the middle of the counter, without the bowl round it, because that is how Knead starts in the game. This is the only modelling change the plan asks for. If it cannot be made, use the existing dough-in-bowl state for both shots; the bowl then disappears in the last dissolve, which is acceptable.
+**Act 3, your turn (42.0 to 46.5 s)**
+
+14. **s14 Your turn, 4.5 s.** The bare ball of dough again. The camera swings round to the front of the counter, rises a little and pulls back until it sits where the game’s camera sits: front on, 31° down, dough in the middle. It comes to rest and the live game fades in over it. Web text: “Your turn. Use the mouse, or turn on the camera and bake with your hands.”
+
+The web player also shows a small step chip on the Act 2 shots, using the game’s own step numbers: s04 is 01 Knead, s05 is 02 Stretch, s06 is 03 Fill, s07 is 04 Fold & roll, s08 is 05 Rise, s09 is 06 Shape and 07 Proof, s10 is 08 Dust & score, s11 is 09 Bake, and s12 and s13 are 10 Finish. Like the title and the captions it is web text, so no render carries it.
+
+![Fourteen shots: the kitchen, the bake step by step, then your turn](storyboard.png)
+
+*Fourteen shots: the kitchen, the bake step by step, then your turn (storyboard · 14 shots in three acts, end frames)*
+
+The sketches show the end framing of each shot, not the look. Dough and bread are drawn in the accent colour. A dashed frame means the shot needs a scene state that does not exist yet.
+
+**Scene states.** The film needs eleven states of the scene. Four were seen in the previews or reported by the session; seven are new modelling for Codex. If a new state cannot be made in this round, leave its shot out and say so. The web side then fills that slot with a clip of the real game at that step, and the film still runs.
+
+| State | Used by | Exists | What it shows |
+| --- | --- | --- | --- |
+| Kitchen at rest | s01, s02, s03 | Seen in view B. The two knives were reported made on 2026-12-25 | Counter, window, jars, butter, bouquet, green bowl with dough; rolling pin, bread knife and butter knife lying on the worktop |
+| Dough ball | s04, s14 | New | A bare ball of dough, about 24 cm across, in the middle of the floured worktop, with no bowl round it. This is how Knead starts in the game |
+| Sheet | s05 | New | The dough rolled into a rounded sheet of about 40 by 30 cm, the rolling pin lying across one end |
+| Filled sheet | s06 | New | The sheet with jam spread to about 2 cm from its edge and dried cranberries scattered on it; jam jar and spoon beside it |
+| Roll | s07 | New | The filled sheet rolled up three quarters of the way, the spiral showing at the roll’s end |
+| Dough in bowl | s08 | Seen in view B | Risen dough domed above the rim of the green bowl |
+| Loaf in basket | s09 | New | A round loaf lying seam up in a floured cane basket |
+| Scored loaf | s10 | New | The raw round loaf on the worktop, dusted with flour, three cuts across the top |
+| Baked loaf | s11 | New: the cut loaf of version 10 before it was cut | The whole baked round loaf on the walnut board |
+| Cut loaf on the board | s12 | Seen in the 09/10 comparison | Half the loaf and a slice on the walnut board, the bread knife in front |
+| Plated slices | s13 | Reported by the session, not seen | Slices on the plate, the rest of the loaf on the board at the side; the butter knife added on the plate’s edge |
 
 ## Shot and camera table
 
@@ -60,39 +94,51 @@ All values are provisional and must be rechecked against v14. Each camera is giv
 - **Tilt** is negative when looking down.
 - **Lens** is the full-frame equivalent: 35 mm is about 54° across, 50 mm about 40°, 60 mm about 33°, 85 mm about 24°.
 - Centimetres assume a bowl rim of about 26 cm and a dough ball of about 24 cm. Scale them to the real scene. The “in frame” column outranks every number.
-- **Film length** is the screen time, plus a 0.6 s lead-in for S2 to S4 (played under the dissolve from the shot before), plus a 0.6 s tail for every shot (played under the dissolve to the next shot or to the game). 30 frames a second. Every move eases in and out.
+- **Film length** is the screen time, plus a 0.6 s lead-in for every shot after s01 (played under the dissolve from the shot before), plus a 0.6 s tail for every shot (played under the dissolve to the next shot or to the game). 30 frames a second. Every move eases in and out.
 
 | Shot | Screen time | Film length | Camera at start | Camera at end | Move | In frame |
 | --- | --- | --- | --- | --- | --- | --- |
-| S1 Window light | 0.0 to 3.5 s | 4.1 s, 123 frames | Anchor: centre of the window glass. Azimuth -20°, height 22 cm, distance 110 cm, tilt +20° (up), 35 mm | Anchor: centre of the sill. Azimuth -20°, height 24 cm, distance 118 cm, tilt -6°, 35 mm | Tilt down 26° with a slight pull back | Start: upper window and wall, glass bright. End: sill on the upper third line, sunlit worktop with bar shadows below it. No hard edges behind the title (see framing rules). |
-| S2 Along the counter | 3.5 to 7.5 s | 5.2 s, 156 frames | Anchor: the jars, or whichever small props stand nearest the window. Height 12 cm, 45 cm in front of the props, azimuth 0°, tilt -8°, 50 mm, focus on the props | Same height, tilt, heading and lens, 60 to 70 cm further along the counter toward the dough | Sideways truck parallel to the backsplash, even speed through the middle | Jars and butter dish pass through; low sun across the wood grain. At the end the dough enters at the leading edge of the frame, with the bouquet and gingham cloth behind it. Soft background if depth of field is available. |
-| S3 The dough | 7.5 to 10.5 s | 4.2 s, 126 frames | Anchor: dough centre. Azimuth +25°, tilt -35°, distance 105 cm, 60 mm. Dough 38% of the frame’s width | Same angles, distance 88 cm. Dough 45% of the frame’s width, its centre 45% down the frame | Straight push in | Dough on floured wood, flour dust, raking light, bouquet soft at upper left. Bottom 22% of the frame calm for the caption. |
-| S4 To the worktop | 10.5 to 14.0 s | 4.7 s, 141 frames | Anchor: dough centre. Azimuth +25°, tilt -35°, distance 126 cm, 85 mm. Dough 45% of the frame’s width | Azimuth 0°, tilt -31°, distance about 177 cm, 85 mm or longer (orthographic is fine). Dough 32% of the frame’s width, its centre 50% across and 48% down; worktop’s back edge 25% from the top | Arc 25° round the dough to the front while rising and pulling back. At rest for the last 1.0 s (30 frames) | End: the game’s view. Dough centred on floured wood, the worktop’s back edge, wall and window above. No prop within the middle 60% of the width at the dough’s height. |
+| s01 Window light | 0.0 to 3.5 s | 4.1 s, 123 frames | Anchor: centre of the window glass. Azimuth -20°, height 22 cm, distance 110 cm, tilt +20° (up), 35 mm | Anchor: centre of the sill. Azimuth -20°, height 24 cm, distance 118 cm, tilt -6°, 35 mm | Tilt down 26° with a slight pull back | Start: upper window and wall, glass bright. End: sill on the upper third line, sunlit worktop with bar shadows below it. No hard edges behind the title |
+| s02 Along the counter | 3.5 to 7.5 s | 5.2 s, 156 frames | Anchor: the jars, or whichever small props stand nearest the window. Height 12 cm, 45 cm in front of the props, azimuth 0°, tilt -8°, 50 mm, focus on the props | Same height, tilt, heading and lens, 60 to 70 cm further along the counter toward the bowl | Sideways truck parallel to the backsplash, even speed through the middle | Jars and butter dish pass through; low sun across the wood grain. At the end the green bowl enters at the leading edge of the frame, with the bouquet and gingham cloth behind it |
+| s03 The tools | 7.5 to 10.5 s | 4.2 s, 126 frames | Anchor: the middle of the three tools. Azimuth +10°, tilt -70°, distance 80 cm, 50 mm | Same angles and distance, 25 cm further along the tools | Glide along the tools | Rolling pin, bread knife and butter knife on the wood with their shadows, each whole in frame at some moment. If the knives lie far from the pin in v14, lay them beside it for this shot |
+| s04 Knead | 10.5 to 13.5 s | 4.2 s, 126 frames | Anchor: dough centre. Azimuth +25°, tilt -35°, distance 105 cm, 60 mm. Dough 38% of the frame’s width | Same angles, distance 88 cm. Dough 45% of the frame’s width, its centre 45% down the frame | Straight push in | The bare dough ball on floured wood, flour dust, raking light |
+| s05 Stretch | 13.5 to 16.5 s | 4.2 s, 126 frames | Anchor: centre of the sheet. Straight down (tilt -90°), distance 120 cm, 50 mm, the rolling pin on a diagonal of the frame | Same, turned 8° about the vertical and 10% closer | Slow turn and push in | The sheet about 60% of the frame’s width, the rolling pin across it, flour on the wood round it |
+| s06 Fill | 16.5 to 19.5 s | 4.2 s, 126 frames | Anchor: centre of the filled sheet. Azimuth 0°, tilt -75°, distance 80 cm, 60 mm, framed on the sheet’s left half | Same angles and distance, 20 cm to the right | Drift across the filling | Jam, cranberries, the clean margin at the sheet’s edge, jar and spoon at the frame’s edge |
+| s07 Fold and roll | 19.5 to 22.5 s | 4.2 s, 126 frames | Anchor: the spiral end of the roll. Azimuth +60°, height 14 cm, distance 60 cm, tilt -12°, 60 mm | Azimuth +45°, same height, distance and tilt | Arc of 15° toward the front | The spiral sharp in the foreground, the roll running away from the camera, the unrolled part of the sheet in front of it |
+| s08 Rise | 22.5 to 25.5 s | 4.2 s, 126 frames | Anchor: bowl centre. Azimuth +25°, tilt -38°, distance 110 cm, 50 mm | Azimuth +25°, tilt -42°, distance 100 cm | Slight rise and push in | The view B frame: bowl about 45% of the frame’s width, dough domed above its rim, bouquet behind |
+| s09 Shape and proof | 25.5 to 28.5 s | 4.2 s, 126 frames | Anchor: basket centre. Azimuth -20°, tilt -40°, distance 95 cm, 60 mm | Azimuth -5°, same tilt and distance | Arc of 15° | Basket about 45% of the frame’s width, loaf seam up, cane rings and flour |
+| s10 Dust and score | 28.5 to 31.5 s | 4.2 s, 126 frames | Anchor: loaf centre. Azimuth +15°, tilt -55°, distance 100 cm, 60 mm | Same angles, distance 85 cm | Straight push in | The floured top of the loaf with its three cuts, a ring of flour on the wood |
+| s11 Bake | 31.5 to 35.0 s | 4.7 s, 141 frames | Anchor: baked loaf centre. Azimuth -30°, height 16 cm, distance 75 cm, tilt -10°, 60 mm | Azimuth -15°, same height, distance and tilt | Low arc of 15° | The loaf’s height, its crust and opened cuts, window light on its far side |
+| s12 Slice | 35.0 to 38.5 s | 4.7 s, 141 frames | Anchor: centre of the cut face. Azimuth +20°, tilt -22°, distance 95 cm, 60 mm | Same angles, distance 70 cm | Push in on the crumb | The cut loaf on the walnut board, cut face to the camera, bread knife in front, as in the 09/10 comparison frame |
+| s13 Top and serve | 38.5 to 42.0 s | 4.7 s, 141 frames | Anchor: plate centre. Azimuth +10°, tilt -40°, distance 100 cm, 60 mm | Same angles and distance, 15 cm to the left | Sideways slide | The plate with spread slices, the butter knife on its rim, the rest of the loaf on the board at the frame’s edge |
+| s14 Your turn | 42.0 to 46.5 s | 5.7 s, 171 frames | Anchor: dough centre. Azimuth +25°, tilt -35°, distance 126 cm, 85 mm. Dough 45% of the frame’s width | Azimuth 0°, tilt -31°, distance about 177 cm, 85 mm or longer (orthographic is fine). Dough 32% of the frame’s width, its centre 50% across and 48% down; worktop’s back edge 25% from the top | Arc 25° round the dough to the front while rising and pulling back. At rest for the last 1.0 s (30 frames) | End: the game’s view. The bare dough ball centred on floured wood, the worktop’s back edge, wall and window above. No prop within the middle 60% of the width at the dough’s height |
 
 ![The camera travels from the window side to the front of the dough](camera-paths.png)
 
 *The camera travels from the window side to the front of the dough (camera paths · plan view, provisional layout)*
 
-Dots are where each shot’s camera starts and arrows show where it goes. S1 stays in place and only tilts; S4 ends on the line the game’s camera looks along.
+Dots are where a shot’s camera starts and arrows show where it goes. s01 stays in place and only tilts. The ten step shots, s04 to s13, all work close round the middle of the worktop, where each scene state is laid. s14 ends on the line the game’s camera looks along.
 
-**The game’s camera, for S4’s last frame.** It is orthographic, at (0, 5.15, 8.57) looking at the origin, in game units where the dough ball is about 3.1 across: 31.0° down, no yaw. At 1920 x 1080 the ball spans 32% of the width and sits at 50% across, 48% down; the worktop’s back edge is 25% from the top. The game’s kitchen is a painted backdrop that changes with the month and is lit from the back left, so the film cannot match it exactly: match the dough’s size and place, and leave the scene’s light as it is. A screenshot of the game at this view comes with this document as `ref-game-knead-view.jpg` (1920 x 1080, December backdrop).
+**The game’s camera, for the last frame of s14.** It is orthographic, at (0, 5.15, 8.57) looking at the origin, in game units where the dough ball is about 3.1 across: 31.0° down, no yaw. At 1920 x 1080 the ball spans 32% of the width and sits at 50% across, 48% down; the worktop’s back edge is 25% from the top. The game’s kitchen is a painted backdrop that changes with the month and is lit from the back left, so the film cannot match it exactly: match the dough’s size and place, and leave the scene’s light as it is. A screenshot of the game at this view comes with this document as `ref-game-knead-view.jpg` (1920 x 1080, December backdrop).
 
-**Framing rules for all shots.** The player shows each shot 16:9 and crops it to cover the screen, so a wide screen loses about a quarter of the height and a 4:3 screen a quarter of the width. Keep what matters inside the middle 60% of the width and 70% of the height. Web text sits over the picture: the title centred 36% from the top in S1, the caption centred near the bottom in S3, a Skip button at the bottom right throughout. Keep those areas free of busy detail.
+**Framing rules for all shots.** The player shows each shot 16:9 and crops it to cover the screen, so a wide screen loses about a quarter of the height and a 4:3 screen a quarter of the width. Keep what matters inside the middle 60% of the width and 70% of the height. Web text sits over the picture: the title centred 36% from the top in s01, a caption centred near the bottom of every shot, a small step label above the caption in s04 to s13, and a Skip button at the bottom right throughout. Keep the bottom 22% of every frame calm. Keep those areas free of busy detail.
 
 ## Renders needed
 
-Four films and their four posters are required; everything else is optional. The names are fixed, because the web player loads the files by these names from `public/` of `Ayla711/Dough-Days`.
+Fourteen films and their posters are required. The names are fixed, because the web player loads the files by these names from `public/intro/` of `Ayla711/Dough-Days`. All fourteen films together should stay under about 8 MB, so that the opening never holds up the game.
 
 | Priority | File | What it shows | Size and format |
 | --- | --- | --- | --- |
-| Required | `public/intro/s1.mp4` | S1 Window light | 1920 x 1080, 30 fps, 123 frames, H.264 (yuv420p, faststart), no audio track, under 1.5 MB |
-| Required | `public/intro/s2.mp4` | S2 Along the counter | As S1, 156 frames |
-| Required | `public/intro/s3.mp4` | S3 The dough | As S1, 126 frames |
-| Required | `public/intro/s4.mp4` | S4 To the worktop | As S1, 141 frames |
-| Required | `public/intro/s1.webp` to `s4.webp` | Poster of each film: its last frame. Shown in place of the film when the player’s system asks for reduced motion | 1920 x 1080, WebP quality 85 |
-| Optional | `public/intro/welcome.webp` | Picture on the welcome card: the finished loaf on the walnut board (the bread-board state seen in version 10), three-quarter view like view B, bread centred | 1320 x 880 (3:2), WebP quality 85 |
-| Optional | `public/intro/s1.webm` to `s4.webm` | VP9 copies of the films. The player takes one file per shot and uses the mp4 | Same size and length |
-| Optional, low | `public/tour/<step>.webp`, with step one of knead, stretch, fill, fold, rise, shape, proof, score, bake, photo | A small picture beside a step’s tip, in place of a drawn demo. Not worth render time in the first pass | 288 x 288, WebP |
+| Required | `public/intro/s01.mp4` to `s14.mp4` | One film per shot, with the frame count given in the shot table | 1920 x 1080, 30 fps, H.264 (yuv420p, faststart), no audio track. About 550 KB a shot on average, 8 MB for all fourteen |
+| Required | `public/intro/s01.webp` to `s14.webp` | Poster of each film: its last frame. Shown while a film is still loading, and in place of the film when the player’s system asks for reduced motion | 1920 x 1080, WebP quality 80 |
+
+**Order of work if time or credits run short**
+
+1. s01, s02 and s14, with the dough ball state. They open and close the film.
+2. The shots whose scene states already exist: s03, s08, s12 and s13. Add s04, which needs only the dough ball from step 1.
+3. The remaining step shots, in this order: s11, s10, s05, s06, s07, s09.
+
+**The lean cut.** Steps 1 and 2 alone give a film of eight shots and 28 seconds: s01, s02, s03, s04, s08, s12, s13, s14. It still shows the kitchen, the tools, the dough, both knives and the hand-over. If even the dough ball is out of reach, s04 is dropped and s14 uses the dough-in-bowl state; the bowl then disappears in the last dissolve, which is acceptable.
 
 **Rules for every render**
 
@@ -102,20 +148,13 @@ Four films and their four posters are required; everything else is optional. The
 - Ink lines and wood-grain strokes can flicker when the camera moves. Render at 3840 x 2160 and scale down, or check each film for line crawl another way before delivery.
 
 ```
-ffmpeg -framerate 30 -i frames/s1/%04d.png -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart -an public/intro/s1.mp4
-cwebp -q 85 frames/s1/0123.png -o public/intro/s1.webp
+ffmpeg -framerate 30 -i frames/s01/%04d.png -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart -an public/intro/s01.mp4
+cwebp -q 80 frames/s01/0123.png -o public/intro/s01.webp
 ```
 
-**If not every shot can be a film.** Any shot may be delivered as one still instead: 3840 x 2160, WebP quality 85, under about 900 KB, under the same name (`s1.webp` and so on). The web player then pans and zooms it in 2D. S1 and S3 survive this best, since a tilt and a push in need little parallax. S2 and S4 depend on parallax, so keep those two as films if only two can be.
+Raise or lower `-crf` until the fourteen films fit the 8 MB. If the ink lines break up at that size, say so in the report instead of shrinking the picture.
 
-| Shot as a still | Camera for the still | 2D move the player makes |
-| --- | --- | --- |
-| S1 | S1’s end position, lens widened to 24 mm and tilted to +6°, so the upper window and the sunlit worktop are both in the picture | From the top of the picture to the bottom, zooming out slightly |
-| S2 | Midpoint of the truck, 35 mm, so the whole row of props is in the picture | Pan along the props toward the dough |
-| S3 | S3’s start camera | Push in on the dough |
-| S4 | S4’s end camera, exactly | Starts 1.5 times closer on the dough and pulls back to the full picture |
-
-The web side sets the exact pan and zoom values once it has the stills.
+**If not every shot can be a film.** Any shot may be delivered as one still instead: 3840 x 2160, WebP quality 80, under about 700 KB, under the same name (`s05.webp` and so on), rendered at the shot’s end camera with the lens widened by a quarter. The web player then pans and zooms it in 2D. The step shots s03 to s13 suit this well, because their moves are small. s02 and s14 depend on parallax, so keep those two as films.
 
 ## Models needed: bread knife and spreading knife
 
@@ -139,36 +178,34 @@ The game needs the bread knife and the butter knife from the 3D scene as two sta
 
 ## Onboarding flow and where 3D is needed
 
-Only the opening film needs 3D renders. The rest of the onboarding is the live game with web cards and drawn 2D demos, and has two optional picture slots.
+The opening CG is the whole onboarding, and every one of its 14 shots is a 3D render. It plays on the first visit, shows the steps and the tools, and hands over to the live game.
 
-![Only the opening film needs 3D renders](onboarding-flow.png)
+![The opening CG is the onboarding, and all of it is 3D renders](onboarding-flow.png)
 
-*Only the opening film needs 3D renders (onboarding flow · three lanes, renders marked)*
+*The opening CG is the onboarding, and all of it is 3D renders (onboarding flow · the film, then the game)*
 
-The film plays once, before the welcome card, and again only when asked for from the menu. The table gives the details of each moment.
+The film can be skipped at any moment and watched again from the menu. The welcome card, step tips and webcam lesson of the earlier plan are being taken out of the web side (Ayla, 2026-12-25); nothing here depends on them.
 
 | Moment | When it shows | What the player sees | 3D render |
 | --- | --- | --- | --- |
-| Opening film | First visit, before anything else. Skip, Esc, Enter or Space ends it. “Watch the opening” under Menu > How to play replays it | The four shots, then a dissolve into the game at Knead | Required: `s1` to `s4` |
-| Welcome card | First visit, after the film | “Welcome to Dough Days”, the ten steps, and the choice “Show me how” or “No tips, thanks” | Optional: `welcome.webp` |
-| Step tips | First arrival at each step: Knead, Stretch, Fill, Fold & roll, Rise, Shape, Proof, Dust & score, Bake, Finish (the quick bake has five of them) | A small card with one sentence, a looping drawn demo and the step’s mouse moves, or hand moves when the webcam is on. It leaves once the move is made | Optional, low: `tour/<step>.webp` |
-| First webcam lesson | First time the webcam is turned on, at any step | “Show me one hand”, then “Press the dough”, then “Nice!” with one line on hover versus touch | None |
-| Replay | Menu > How to play, any time | “Watch the opening” and “Show the tips again” | None |
+| Opening CG | First visit, before anything else. Skip, Esc, Enter or Space ends it | Act 1 the kitchen, act 2 the bake step by step, act 3 the hand-over. Title, step labels and captions are web text over the picture, with a thin progress line | Required: `s01` to `s14` |
+| Hand-over | The end of s14 | A 0.6 s dissolve from the film’s last frame into the live game at Knead | None. It relies on s14 ending on the game’s view |
+| Replay | Menu > How to play > “Watch the opening”, any time | The whole film again | The same files |
 
 ## Delivery
 
 Codex delivers picture and model files only; no game code has to change on its side.
 
-- **Where the files go.** A pull request to `Ayla711/Dough-Days` that adds only the files under `public/intro/` (and `public/tour/`, if any) and the two knife models under `public/props/`, for Ayla to merge. If pushing is not possible, a zip with the same folder layout works as well.
+- **Where the files go.** A pull request to `Ayla711/Dough-Days` that adds only the files under `public/intro/` and the two knife models under `public/props/`, for Ayla to merge. If pushing is not possible, a zip with the same folder layout works as well.
 - **What switches them on.** The web side names the files in `src/renders.ts` and sets `ready = true`. Until then the files sit unused. The player itself is on branch `claude/project-thread-tc3ebp`, not yet merged on 2026-12-25.
-- **How to preview.** On that branch, set `file: './intro/s1.mp4'` and `poster: './intro/s1.webp'` for each entry of `shots` in `src/renders.ts`, run `npm ci` and `npm run dev`, and open the page with `?intro` in the address.
+- **How to preview.** On that branch, set `file: './intro/s01.mp4'` and `poster: './intro/s01.webp'` for each entry of `shots` in `src/renders.ts`, run `npm ci` and `npm run dev`, and open the page with `?intro` in the address.
 - **What stays in the Codex workspace.** The frame sequences, the camera paths and all scene sources. They do not go into the game repository with this delivery.
 
 **Hand-back report**
 
 1. The result of checks 1 to 6.
 2. For each shot: film or still, the camera actually used at start and end (position, target, lens, in scene units), and any departure from the “in frame” column.
-3. The scene state used for S3 and S4: bare dough or dough in the bowl.
+3. Which new scene states were made, and which shots were left out.
 4. The list of files with their sizes.
 5. Anything not done.
 
@@ -177,9 +214,9 @@ Codex delivers picture and model files only; no game code has to change on its s
 **For Codex**
 
 - Can the studio preview render a camera path frame by frame, or only single views? This decides films or stills.
-- Does depth of field work with the ink look? The 09/10 bread comparison shows a soft background; S2 and S3 would use it.
-- Is the bare dough ball on the worktop feasible as a scene state within this round?
-- Where do the sugar and salt jars and the butter really stand? S2’s path was laid out on the guess that they are under the window, to the right of the bowl. If they are elsewhere, keep the idea (a low truck past the small props, ending on the dough) and report the path.
+- Does depth of field work with the ink look? The 09/10 bread comparison shows a soft background; s02 and the step shots would use it.
+- Which of the seven new scene states are feasible within this round?
+- Where do the sugar and salt jars and the butter really stand? The path of s02 was laid out on the guess that they are under the window, to the right of the bowl. If they are elsewhere, keep the idea (a low truck past the small props, ending on the dough) and report the path.
 
 **For Ayla**
 
@@ -188,3 +225,7 @@ Codex delivers picture and model files only; no game code has to change on its s
 - The title “Dough Days” and the caption are web text and can be reworded at any time without new renders.
 
 * The rolling pin is drawn in the game with realistic wood and the game’s own light, not with ink lines. The two knives will be drawn the same way unless their ink lines are painted into the textures.
+
+- The film runs 46.5 seconds, which is long for an opening. Skip is always on screen, and the lean cut of 28 seconds is the fallback.
+- The Bake shot shows the baked loaf on the board, not the enamel pot, because the game now bakes on the oven tray. The pot stays out of the film unless Ayla wants it in.
+- The filling shown is jam with dried cranberries, chosen to match the cranberries in the scene’s cut loaf.

@@ -5,7 +5,7 @@ import './opening.css'
 import { icon } from './art'
 import { flow, label } from './flow'
 import { el } from './view'
-import { at, dissolve, film, hold, length, look, opens, ready, shots, transform, type Shot } from './renders.ts'
+import { at, dissolve, film, hold, length, look, opens, ready, shots, stepsOf, transform, type Shot } from './renders.ts'
 
 type Options = {
   /** ?intro: play the film even while it is made of stand-ins. */
@@ -18,6 +18,13 @@ type Options = {
 const key = 'dough-days-opening'
 /** How many shots are fetched ahead of the one showing. */
 const ahead = 2
+/** Whether a file is there to be played. (A server that answers every
+ *  address with the page itself is not taken at its word.) */
+const there = (url: string) =>
+  fetch(url, { method: 'HEAD' }).then(
+    (r) => r.ok && !/^text\/html/.test(r.headers.get('content-type') ?? ''),
+    () => false,
+  )
 
 export function opening(o: Options) {
   let seen = false
@@ -49,12 +56,15 @@ export function opening(o: Options) {
       caption = intro.querySelector<HTMLElement>('.caption')!,
       through = intro.querySelector<HTMLElement>('.through')!
     // With less motion each shot is its last frame, held and dissolved.
-    const list: Shot[] = calm.matches
-      ? shots.map((s) => ({ ...s, file: film(s.file) ? (s.poster ?? '') : s.file, seconds: Math.min(s.seconds, hold), from: s.to }))
+    const whole: Shot[] = calm.matches
+      ? shots.map((s) => ({ ...s, file: film(s.file) ? (s.poster ?? '') : s.file, poster: undefined, seconds: Math.min(s.seconds, hold), from: s.to }))
       : shots
-    const total = length(list),
-      run = ++playing
-    let over = false
+    const run = ++playing
+    // The shots there are files for: a shorter cut of the film leaves some out.
+    let list: Shot[] = [],
+      total = 0,
+      frames: HTMLElement[] = [],
+      over = false
     function finish(fade = 600, watched = true) {
       if (over || run !== playing) return
       over = true
@@ -88,19 +98,14 @@ export function opening(o: Options) {
       finish(250)
     }
     el('skipIntro').onclick = () => finish(250)
-    intro.querySelector<HTMLElement>('.standIn')!.hidden = !list.some((s) => !s.file)
+    intro.querySelector<HTMLElement>('.standIn')!.hidden = true
     title.textContent = chip.textContent = caption.textContent = ''
     through.style.transform = 'scaleX(0)'
-    // Each shot is a picture (a still, or a film's poster) with its film,
-    // if it has one, over it: the picture shows until the film can play.
-    reel.innerHTML = list
-      .map((s) => `<div>${film(s.file) && !s.poster ? '' : '<img alt="">'}${film(s.file) ? '<video muted playsinline preload="none"></video>' : ''}</div>`)
-      .join('')
-    const frames = [...reel.children] as HTMLElement[],
-      fetched: (Promise<unknown> | undefined)[] = []
+    reel.innerHTML = ''
+    const fetched: (Promise<unknown> | undefined)[] = []
     let standIn: Promise<string> | undefined
     /** Starts a shot loading; the promise settles when it can be shown. */
-    function fetch(i: number) {
+    function bring(i: number) {
       if (i >= list.length || fetched[i]) return fetched[i]
       const s = list[i],
         picture = frames[i].querySelector('img'),
@@ -133,70 +138,86 @@ export function opening(o: Options) {
     intro.classList.add('loading')
     addEventListener('keydown', keys, true)
     el('skipIntro').focus()
-    for (let i = 1; i <= ahead; i++) fetch(i)?.catch(() => {})
-    Promise.race([fetch(0), patient]).then(
-      () => {
-        if (over || run !== playing) return
-        intro.classList.remove('loading')
-        intro.classList.add('on')
-        const began = performance.now()
-        const frame = (now: number) => {
+    Promise.race([Promise.all(whole.map((s) => !s.file || there(s.file))), patient])
+      .then((have) => {
+        list = whole.filter((_, i) => have[i])
+        if (!list.length) throw new Error('no film')
+        total = length(list)
+        intro.querySelector<HTMLElement>('.standIn')!.hidden = !list.some((s) => !s.file)
+        // Each shot is a picture (a still, or a film's poster) with its film,
+        // if it has one, over it: the picture shows until the film can play.
+        reel.innerHTML = list
+          .map((s) => `<div>${film(s.file) && !s.poster ? '' : '<img alt="">'}${film(s.file) ? '<video muted playsinline preload="none"></video>' : ''}</div>`)
+          .join('')
+        frames = [...reel.children] as HTMLElement[]
+        for (let i = 1; i <= ahead; i++) bring(i)?.catch(() => {})
+        return Promise.race([bring(0), patient])
+      })
+      .then(
+        () => {
           if (over || run !== playing) return
-          const time = (now - began) / 1000
-          if (time >= total) return finish()
-          let start = 0
-          for (const [i, s] of list.entries()) {
-            // A shot comes in over the end of the one before it.
-            const since = time - (i ? start - dissolve : 0),
-              box = frames[i],
-              shown = since >= 0 && time < start + s.seconds + dissolve
-            box.style.opacity = !shown ? '0' : String(i ? Math.min(1, since / dissolve) : 1)
-            if (shown) {
-              fetch(i + ahead)?.catch(() => {})
-              const movie = box.querySelector('video'),
-                picture = box.querySelector('img')
-              if (movie && movie.readyState >= 2 && movie.paused && !movie.ended) {
-                // A film that came in late joins where the shot has got to.
-                if (since > 0.4 && movie.currentTime < 0.1) movie.currentTime = Math.min(since, movie.duration || since)
-                movie.style.opacity = '1'
-                void movie.play().catch(() => {})
+          intro.classList.remove('loading')
+          intro.classList.add('on')
+          const began = performance.now()
+          const frame = (now: number) => {
+            if (over || run !== playing) return
+            const time = (now - began) / 1000
+            if (time >= total) return finish()
+            let start = 0
+            for (const [i, s] of list.entries()) {
+              // A shot comes in over the end of the one before it.
+              const since = time - (i ? start - dissolve : 0),
+                box = frames[i],
+                shown = since >= 0 && time < start + s.seconds + dissolve
+              box.style.opacity = !shown ? '0' : String(i ? Math.min(1, since / dissolve) : 1)
+              if (shown) {
+                bring(i + ahead)?.catch(() => {})
+                const movie = box.querySelector('video'),
+                  picture = box.querySelector('img')
+                if (movie && movie.readyState >= 2 && movie.paused && !movie.ended) {
+                  // A film that came in late joins where the shot has got to.
+                  if (since > 0.4 && movie.currentTime < 0.1) movie.currentTime = Math.min(since, movie.duration || since)
+                  movie.style.opacity = '1'
+                  void movie.play().catch(() => {})
+                }
+                if (picture?.naturalWidth) {
+                  const k = Math.max(innerWidth / picture.naturalWidth, innerHeight / picture.naturalHeight)
+                  picture.style.width = picture.naturalWidth * k + 'px'
+                  picture.style.height = picture.naturalHeight * k + 'px'
+                  // A poster stands still; a still is moved through its shot.
+                  const still = !film(s.file),
+                    part = still ? since / (s.seconds + (i ? dissolve : 0)) : 1
+                  picture.style.transform =
+                    'translate(-50%, -50%) ' +
+                    transform(
+                      look(still ? s : { ...s, from: [0.5, 0.5, 1], to: [0.5, 0.5, 1] }, part, [
+                        innerWidth / (picture.naturalWidth * k),
+                        innerHeight / (picture.naturalHeight * k),
+                      ]),
+                    )
+                }
               }
-              if (picture?.naturalWidth) {
-                const k = Math.max(innerWidth / picture.naturalWidth, innerHeight / picture.naturalHeight)
-                picture.style.width = picture.naturalWidth * k + 'px'
-                picture.style.height = picture.naturalHeight * k + 'px'
-                // A poster stands still; a still is moved through its shot.
-                const part = movie ? 1 : since / (s.seconds + (i ? dissolve : 0))
-                picture.style.transform =
-                  'translate(-50%, -50%) ' +
-                  transform(
-                    look(movie ? { ...s, from: [0.5, 0.5, 1], to: [0.5, 0.5, 1] } : s, part, [
-                      innerWidth / (picture.naturalWidth * k),
-                      innerHeight / (picture.naturalHeight * k),
-                    ]),
-                  )
-              }
+              start += s.seconds
             }
-            start += s.seconds
+            const cur = at(time, list)!,
+              tag = stepsOf(cur.shot)
+                .map((step) => String(steps.indexOf(step) + 1).padStart(2, '0') + ' ' + label[step])
+                .join(' · ')
+            // Words come in after the cut and leave before the next.
+            const edge = Math.min(cur.through * cur.shot.seconds, (1 - cur.through) * cur.shot.seconds),
+              clear = String(Math.min(1, Math.max(0, (edge - 0.25) / 0.6)))
+            if (title.textContent !== (cur.shot.title ?? '')) title.textContent = cur.shot.title ?? ''
+            if (chip.textContent !== tag) chip.textContent = tag
+            if (caption.textContent !== (cur.shot.caption ?? '')) caption.textContent = cur.shot.caption ?? ''
+            title.style.opacity = words.style.opacity = clear
+            through.style.transform = `scaleX(${(time / total).toFixed(4)})`
+            requestAnimationFrame(frame)
           }
-          const cur = at(time, list)!,
-            step = cur.shot.step,
-            tag = step ? String(steps.indexOf(step) + 1).padStart(2, '0') + ' ' + label[step] : ''
-          // Words come in after the cut and leave before the next.
-          const edge = Math.min(cur.through * cur.shot.seconds, (1 - cur.through) * cur.shot.seconds),
-            clear = String(Math.min(1, Math.max(0, (edge - 0.25) / 0.6)))
-          if (title.textContent !== (cur.shot.title ?? '')) title.textContent = cur.shot.title ?? ''
-          if (chip.textContent !== tag) chip.textContent = tag
-          if (caption.textContent !== (cur.shot.caption ?? '')) caption.textContent = cur.shot.caption ?? ''
-          title.style.opacity = words.style.opacity = clear
-          through.style.transform = `scaleX(${(time / total).toFixed(4)})`
           requestAnimationFrame(frame)
-        }
-        requestAnimationFrame(frame)
-      },
-      // A picture that won't load is no reason to keep anyone from baking.
-      () => finish(0, false),
-    )
+        },
+        // A picture that won't load is no reason to keep anyone from baking.
+        () => finish(0, false),
+      )
   }
   return {
     /** Plays the film if this visit should open with it. */
