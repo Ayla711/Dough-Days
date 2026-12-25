@@ -107,7 +107,7 @@ export function guide(o: Options) {
     showing = s
     const t = tips[s]
     coach.classList.remove('done', 'lesson')
-    write(t.title, t.say, t.demo, pictures[s])
+    write(t.title, (live && t.hand) || t.say, t.demo, pictures[s])
     el('coachOk').textContent = 'Got it'
     el('coachOff').textContent = 'No more tips'
     rows = '\0'
@@ -125,8 +125,11 @@ export function guide(o: Options) {
     if (showing && showing !== now) dismiss()
     if (!showing && !busy() && due(seen, now)) tip(now)
     if (showing) {
-      const hand = coach.querySelector('.hand')
+      // The tip is worded for what is in use: the mouse, or a hand.
+      const hand = coach.querySelector('.hand'),
+        t = tips[showing]
       if (hand) hand.innerHTML = icon(live ? 'Hand' : 'Pointer', 22)
+      if (!coach.classList.contains('done')) coach.querySelector('p')!.textContent = (live && t.hand) || t.say
       moves()
     }
   }
@@ -147,6 +150,7 @@ export function guide(o: Options) {
   const words = lesson(o.g2)
   function teach(part: Lesson | undefined) {
     clearTimeout(timer)
+    const before = teaching
     teaching = part
     if (!part) {
       hide()
@@ -168,16 +172,20 @@ export function guide(o: Options) {
         stuck.hidden = false
       }, patience * 1000)
     if (part === 'nice') {
-      keep({ ...seen, hands: true })
+      // Pressing the dough by hand is the step's move made, too.
+      keep(before === 'try' ? told({ ...seen, hands: true }, stage) : { ...seen, hands: true })
       timer = window.setTimeout(() => teach(undefined), 9000)
     }
   }
   function camera(on: boolean) {
     live = on
     if (on && !seen.hands && !o.quiet && !busy()) {
-      if (showing) dismiss()
+      // The step's tip is only put aside: it is due again after the lesson.
+      if (showing) hide()
       teach('check')
     } else if (!on && teaching) teach(undefined)
+    // A tip that is up lists the moves of what is now in use.
+    else if (!teaching) step(stage, on)
   }
   function hands(count: number) {
     if (teaching === 'check' && count) teach(advance(teaching, 'hand', stage === 'knead'))
@@ -189,8 +197,11 @@ export function guide(o: Options) {
   }
   el('coachOff').onclick = () => {
     if (teaching) {
-      teach(undefined)
-      return o.cameraOff()
+      // Turning the camera off ends the lesson (`camera`), and the step's
+      // tip comes back with the mouse's moves.
+      o.cameraOff()
+      if (teaching) teach(undefined)
+      return
     }
     keep({ ...seen, off: true })
     hide()

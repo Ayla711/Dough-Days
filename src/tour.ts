@@ -10,6 +10,9 @@ export type Tip = {
   title: string
   say: string
   demo: Demo
+  /** The sentence with the camera on, where the mouse's doesn't fit: which
+   *  hand does what is in the moves list under it. */
+  hand?: string
   /** Said once the player has made the step's move for the first time. */
   nice?: string
 }
@@ -21,22 +24,26 @@ export const tips: Record<Step, Tip> = {
   knead: {
     title: 'Knead the dough',
     say: 'Drag across the dough to press it into shape. When you like it, press Stretch it.',
+    hand: 'Work the dough with your hand: the moves are listed below. When you like it, press Stretch it.',
     demo: 'press',
     nice: 'Nice! Keep kneading, or move on when you like it.',
   },
   stretch: {
     title: 'Roll it into a sheet',
     say: 'Pick up the rolling pin at the bottom left and drag in any direction until the dough fills the dashed outline.',
+    hand: 'Flatten the dough and pull it out until it fills the dashed outline, or choose Rolling pin at the top.',
     demo: 'roll',
   },
   fill: {
     title: 'Add a filling',
     say: 'Choose Spread or Sprinkle at the top, pick an ingredient and drag over the dough. Plain is fine too.',
+    hand: 'Choose Spread or Sprinkle at the top and pick an ingredient, then move your hand over the dough. Plain is fine too.',
     demo: 'spread',
   },
   fold: {
     title: 'Fold and roll',
     say: 'Drag one side across, then the other, like a letter. Hold on the dough to press it, then drag toward you to roll it up.',
+    hand: 'Fold one side across, then the other, like a letter. Press the stack down, then roll it up toward you.',
     demo: 'fold',
   },
   rise: {
@@ -47,6 +54,7 @@ export const tips: Record<Step, Tip> = {
   shape: {
     title: 'Shape the loaf',
     say: 'Pick Round or Oval at the top, then drag toward you a few times to draw the skin tight.',
+    hand: 'Pick Round or Oval at the top, then draw the dough toward you a few times to tighten its skin.',
     demo: 'draw',
   },
   proof: {
@@ -57,6 +65,7 @@ export const tips: Record<Step, Tip> = {
   score: {
     title: 'Dust and score',
     say: 'Pick Dust, Glaze or Score at the top and drag. With Score, each drag across the loaf is one cut that opens in the oven.',
+    hand: 'Pick Dust, Glaze or Score at the top. A cut made with Score opens in the oven.',
     demo: 'cut',
   },
   bake: {

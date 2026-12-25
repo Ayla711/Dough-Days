@@ -36,13 +36,23 @@
 #coachOff { color: var(--muted); font-size: 13px; padding: 0 8px; margin-left: -8px; }
 #coachOk { height: 36px; min-width: 84px; padding: 0 16px; border-radius: 12px; color: #512d1a; background: #fff1d8; font-weight: 650; box-shadow: inset 0 -2px 0 #c9935b45; }
 #coachOk:enabled:hover { background: #fffcf1; }
+/* Where the dock reaches toward the corner the tip goes under the menu
+   button instead, beside the dough and without the moves list. */
 @media (max-width: 1279px), (max-height: 620px) {
-  #coach { right: auto; bottom: auto; top: var(--panel-top); left: 50%; width: min(344px, calc(100% - 2 * var(--edge))); margin-left: max(-172px, calc(var(--edge) - 50%)); }
+  #coach { bottom: auto; top: var(--panel-top); width: 296px; grid-template-columns: 56px 1fr; padding: 12px; }
+  #coach .demo { zoom: .78; }
+  #coach .moves { display: none; }
 }
-/* A low, wide screen has no room for the moves or the demo. */
+/* An upright phone has no room beside the dough: the tip lies across the
+   top, over the window. */
+@media (max-width: 680px) {
+  #coach { right: var(--edge); left: var(--edge); width: auto; }
+}
+/* A low, wide screen has no room for the demo either. */
 @media (max-height: 540px) {
-  #coach { grid-template-columns: 1fr; padding: 11px 13px; left: auto; right: var(--edge); margin: 0; width: 290px; }
-  #coach .demo, #coach .moves { display: none; }
+  #coach { grid-template-columns: 1fr; padding: 10px 13px; width: 270px; left: auto; }
+  #coach .demo { display: none; }
+  #coach h2 { font-size: 17px; margin-bottom: 3px; }
 }
 /* The close-up card and the plate take the whole screen. */
 body:has(#card:not([hidden])) #coach { display: none; }
@@ -118,4 +128,8 @@ body:has(#card:not([hidden])) #coach { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   #coach, .demo * { animation: none !important; }
+}
+@media (max-width: 480px) {
+  #welcome ol { gap: 4px 5px; }
+  #welcome ol .art { width: 23px; height: 23px; }
 }

@@ -36,10 +36,10 @@ export const ready = false
 // The opening film: morning light at the window, along the counter, the
 // dough, then up to the view the game is played in.
 export const shots: Shot[] = [
-  { id: 's1', name: 'Window light', seconds: 3.5, file: '', from: [0.36, 0.14, 2.6], to: [0.4, 0.3, 2.3], title: 'Dough Days' },
-  { id: 's2', name: 'Along the counter', seconds: 4, file: '', from: [0.24, 0.58, 2.3], to: [0.52, 0.52, 2.1] },
-  { id: 's3', name: 'The dough', seconds: 3, file: '', from: [0.5, 0.56, 1.5], to: [0.5, 0.56, 1.85], caption: 'A ball of dough, and a morning to bake it.' },
-  { id: 's4', name: 'To the worktop', seconds: 3.5, file: '', from: [0.5, 0.54, 1.6], to: [0.5, 0.5, 1] },
+  { id: 's1', name: 'Window light', seconds: 3.5, file: '', from: [0.36, 0.2, 2.6], to: [0.4, 0.3, 2.3], title: 'Dough Days' },
+  { id: 's2', name: 'Along the counter', seconds: 4, file: '', from: [0.72, 0.4, 2], to: [0.3, 0.42, 2] },
+  { id: 's3', name: 'The dough', seconds: 3, file: '', from: [0.3, 0.4, 1.7], to: [0.24, 0.38, 2.2], caption: 'A ball of dough, and a morning to bake it.' },
+  { id: 's4', name: 'To the worktop', seconds: 3.5, file: '', from: [0.4, 0.45, 1.6], to: [0.5, 0.5, 1] },
 ]
 /** Seconds one shot takes to dissolve into the next. */
 export const dissolve = 0.6

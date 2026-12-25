@@ -34,6 +34,16 @@ The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier s
 
 In a full bake, each solid filling keeps its own position and size from folding through shaping and both rises. The simulation estimates motion from dough expansion, gravity, drag and contact between pieces. Density and viscosity are tuned for play. Spreads follow the folded sheet. A cut reveals only the fillings it crosses, with the same pattern on the two matching faces.
 
+## First visit
+
+The first time the game opens, a welcome card says what you will make. Choose **Show me how** for tips, or **No tips, thanks** to bake without them.
+
+With tips on, a small card appears the first time you reach each step. It names the step's main move, shows it on a small looping drawing and lists the step's moves: mouse moves, or hand moves when the camera is on. The card goes away once you have made the move, when you press **Got it** or when you leave the step. **No more tips** turns them all off. To bring them back, open the menu, choose **How to play**, then **Show the tips again**.
+
+The first time you enable the camera, a short lesson asks you to show one hand and then, at Knead, to press the dough with it. **Skip** ends the lesson and **Use mouse instead** turns the camera off.
+
+An opening film is prepared but stays off until its pictures are delivered. Add `?intro` to the address to preview it with stand-in pictures. Skip, Escape, Enter or Space ends it. With less motion requested by the system, each shot is shown as a still. Add `?tour=off` to the address to open straight into the game with no card and no tips. What you have seen is stored locally if the browser allows it.
+
 ## Slice and spread
 
 At Finish, select **Cut it** and drag across the bake. Repeat for parallel slices, then select **Add toppings**. The fifth cut does this automatically. Tap any piece in the back row or choose its number to bring it forward, cut side up. Drag a spread or fruit across the flat slice. Each slice keeps its own toppings when you switch. Choose **Clear this slice** in the slice menu to start over on just that piece. **Whole again** clears all cuts and toppings.
