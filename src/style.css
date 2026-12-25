@@ -733,3 +733,10 @@ body[data-plated=true] #slices:hover { background: var(--hover); }
   #plateTools::before { display: none; }
   #plateTools #garnish { margin-left: 0; }
 }
+
+/* The knives of the Finish step: one lying on the table can be picked up. */
+#scene.reach { cursor: grab; }
+#Knife.nudge { animation: nudge 0.45s ease-in-out 2; }
+@keyframes nudge {
+  50% { box-shadow: 0 0 0 4px rgba(255, 214, 140, 0.85); }
+}

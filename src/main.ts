@@ -2,7 +2,7 @@ import { biteEdge, bitePressure, crustOffset, nextBite, remains, tornEdge, tornM
 import { garnishLayer, accents, type Accent } from './garnish.ts'
 import { sharePhoto } from './share'
 import { arrangement, stylePlate, type Layout, type Placement } from './plating.ts'
-import { boardFrame, boardSlope, plateFrame } from './worktop.ts'
+import { boardFrame, boardSlope, boardThickness, plateFrame } from './worktop.ts'
 import { bowlScale, bowlX, bowlY } from './bowl.ts'
 import { frameKitchen } from './framing'
 import './style.css'
@@ -57,6 +57,8 @@ import {
   type Fruit,
 } from './topping.ts'
 import { icon } from './art'
+import { offered, stays, type Held, type Knife } from './knife.ts'
+import type { Table } from './knives'
 import { proofBowl, fitInBowl, settle, tent } from './proof'
 import { effects } from './feel'
 import { stoneware, plate, plateSize, seat, well } from './plate'
@@ -233,6 +235,7 @@ function resize() {
 resize()
 window.addEventListener('resize', () => {
   resize()
+  setKnives()
   roll?.resize(innerWidth, innerHeight)
 })
 // Bread can bake in a Dutch oven: first under its lid, then, once the lid
@@ -488,8 +491,9 @@ let halved: Cut | undefined,
   settled = true,
   // Five cuts made: lay the pieces out as soon as they have parted.
   fifth = false,
-  // The knife is in hand at the Finish step, and the drag it is making.
-  knife = false,
+  // What is in hand at the Finish step (knife.ts): the bread knife cuts,
+  // the spreading knife spreads, and the drag the bread knife is making.
+  held: Held = 'hands',
   stroke: { id: number; from: [number, number]; to: [number, number] } | undefined
 const home = new T.Vector3()
 const upright = new T.Vector3(0, 1, 0)
@@ -545,7 +549,7 @@ function onFace(x: number, y: number, i = active, intact = false) {
   const xOnCut = -nz*o.x + nx*o.z
   if (!inside(face, xOnCut, o.y)) return
   if (!intact && !remains(bites.get(i)?.edge ?? noBite,xOnCut,o.y)) return
-  return { piece, k, face, distance: tau * mesh.scale.x,
+  return { piece, k, face, distance: tau * mesh.scale.x, point: mesh.localToWorld(o.clone()),
     u: (xOnCut - face.from) / face.width, v: (o.y - low()) / (face.high - low()) }
 }
 function markDressed() {
@@ -558,6 +562,11 @@ function markDressed() {
 function spreadAt(id: number, x: number, y: number, at = onFace(x, y)) {
   const from = spreading.get(id)
   if (!at) return spreading.delete(id)
+  // A spread goes on with the spreading knife; fruit is laid by hand.
+  if (!(topping in fruits) && held !== 'spreader') {
+    if (!from) wantKnife('Pick up the knife to spread.')
+    return spreading.delete(id)
+  }
   const on = (at.piece.sheets[at.k] ??= daub(at.face.width, at.face.high - low()))
   const surface = at.k ? at.face.front : at.face.back
   surface.coat(on)
@@ -597,6 +606,7 @@ function spreadAt(id: number, x: number, y: number, at = onFace(x, y)) {
   markDressed()
   surface.fruit.settle(on)
   spreading.set(id, { on, u: at.u, v: at.v })
+  cutlery?.touch(at.point)
   dirty = true
 }
 const line = document.createElement('div')
@@ -646,7 +656,8 @@ function part(fresh: number) {
 function layOut() {
   if (!halved || laid || !settled) return
   laid = true
-  fifth = knife = false
+  fifth = false
+  held = 'hands'
   el('toast').hidden = true
   const edges = [span[0], ...cuts.map(c => c.d), span[1]]
   tray = serving(halved.n, edges, along, low(), crownY, cutFrom, wholeSize)
@@ -1065,7 +1076,7 @@ function slice(cut: Cut) {
       hi = cut.d + o.deep[0],
       d = cutRoom([], cut.d, lo, hi)
     if (d === null || cut.d < lo - 0.25 || cut.d > hi + 0.25)
-      return toast('Drag right across the bake to cut it.')
+      return void toast('Drag right across the bake to cut it.')
     crownY = 0
     let radius2 = 0, from = Infinity, to = -Infinity
     for (let i = 0; i < xyz.length; i += 3) {
@@ -1095,13 +1106,13 @@ function slice(cut: Cut) {
     toast('Cut again for slices, up to ' + mostCuts + ' cuts, or add toppings.')
   } else {
     const d = cutRoom(cuts.map((c) => c.d), cut.d, span[0], span[1])
-    if (d === null) return toast('No room for another cut there.')
+    if (d === null) return void toast('No room for another cut there.')
     cut = { n: halved.n, d }
   }
   const profile = section(xyz, index, cut, low())
   if (!profile) {
     if (!cuts.length) mend()
-    return toast('Drag right across the bake to cut it.')
+    return void toast('Drag right across the bake to cut it.')
   }
   const grid = sectionGrid(profile)
   const source = full && snapshots.fill
@@ -1119,7 +1130,11 @@ function slice(cut: Cut) {
   cuts.sort((p, q) => p.d - q.d)
   fifth = cuts.length === mostCuts
   part(cuts.indexOf(face))
+  // The knife is still in the last cut: the pieces wait for it to come out
+  // before they are laid on the board.
+  if (fifth && held === 'bread' && cutlery && moveFor > 1) moveFor = 600
   view()
+  return face
 }
 /** Makes the bake whole again, back on its plate. */
 function mend(show = true) {
@@ -1184,7 +1199,9 @@ function onTable(x: number, y: number): [number, number] {
 }
 function showStroke() {
   line.hidden = !stroke
+  cutlery?.draw(stroke?.from)
   if (!stroke) return
+  cutlery?.point(...stroke.to)
   const dx = stroke.to[0] - stroke.from[0],
     dy = stroke.to[1] - stroke.from[1]
   line.style.left = stroke.from[0] + 'px'
@@ -1199,8 +1216,10 @@ function endStroke() {
   showStroke()
   if (!settled || cuts.length >= mostCuts || laid) return
   const cut = cutAlong(onTable(...from), onTable(...to), halved)
-  if (cut) slice(cut)
-  else
+  if (cut) {
+    const face = slice(cut)
+    if (face) chopAt(face)
+  } else
     toast(
       halved
         ? 'Cut alongside the first cut, right across the bake.'
@@ -1233,6 +1252,8 @@ canvas.onpointerdown = (e) => {
   if (timed(stage)) return
   // Choose a slice on the back row, or paint the flat slice in front.
   if (plated) return grabPlated(e)
+  cutlery?.point(e.clientX, e.clientY)
+  if (stage === 'photo' && settled && !stroke && e.button !== 2 && reachKnife(e.clientX, e.clientY)) return
   if (halved && laid) {
     if (settled && e.button !== 2) {
       const at = onFace(e.clientX, e.clientY)
@@ -1243,8 +1264,9 @@ canvas.onpointerdown = (e) => {
     return
   }
   if (stroke || (halved && (e.button === 2 || !settled))) return
+  if (halved && held !== 'bread') return wantKnife('Pick up the knife to cut again.')
   canvas.setPointerCapture(e.pointerId)
-  if (stage === 'photo' && (knife || halved) && e.button !== 2) {
+  if (stage === 'photo' && held === 'bread' && e.button !== 2) {
     stroke = { id: e.pointerId, from: [e.clientX, e.clientY], to: [e.clientX, e.clientY] }
     return showStroke()
   }
@@ -1282,6 +1304,10 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (plated) return dragPlated(e)
+  if (cutlery && stage === 'photo') {
+    cutlery.point(e.clientX, e.clientY)
+    canvas.classList.toggle('reach', !e.buttons && cutlery.at(e.clientX, e.clientY))
+  }
   if (lifting?.id === e.pointerId)
     setLid(Math.min(0.5, (lifting.from - e.clientY) / (2.2 * scale())))
   if (drawing.has(e.pointerId))
@@ -1345,6 +1371,9 @@ function animate(t: number) {
   if (rolled) dirty = true
   sheet.frame(dt, moved, !!roll?.holds.size)
   const filled = fill.frame(dt)
+  // A spreading knife no longer spreading is lifted off the slice.
+  if (!spreading.size) cutlery?.touch()
+  if (cutlery?.frame(dt)) dirty = true
   const changed = moved || filled || dirty
   weather.draw(t)
   const breathing = breathe(t, stage, changed, displayed)
@@ -1375,9 +1404,14 @@ function draw() {
     renderer.render(scene, boardCamera)
     renderer.autoClear = true
   } else renderer.render(scene, camera)
-  if (!kit || stage === 'bake' || halved) return
   renderer.autoClear = false
-  renderer.render(kit.scene, camera)
+  if (kit && stage !== 'bake' && !halved) renderer.render(kit.scene, camera)
+  // The knives are left out of the bake's pictures. One coming down through
+  // the bake is hidden where it is inside; otherwise it is over everything.
+  if (cutlery?.out() && !posing) {
+    if (!cutlery.sunk()) renderer.clearDepth()
+    renderer.render(cutlery.scene, halved ? boardCamera : camera)
+  }
   renderer.autoClear = true
 }
 renderer.setAnimationLoop(animate)
@@ -1735,8 +1769,11 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
     busy = part.holds.has(id)
   } else if (does === 'sprinkle' || does === 'spread') {
     if (stage === 'photo') {
+      // A spreading finger takes up the spreading knife by itself.
+      if (settled && !(topping in fruits)) hold('spreader')
       if (settled) spreadAt(id, x * innerWidth, y * innerHeight)
       busy = spreading.has(id)
+      if (busy) cutlery?.point(x * innerWidth, y * innerHeight)
     } else {
       // The hand's shape picks the tool: no need to press Sprinkle or Spread.
       if (scoop !== does) setScoop(does)
@@ -1777,6 +1814,8 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
       stroke.to = [x * innerWidth, y * innerHeight]
       showStroke()
     } else if (!r.cut && !stroke && settled && !laid && cuts.length < mostCuts) {
+      // A hand on its edge is the bread knife: it is taken up by itself.
+      hold('bread')
       r.cut = true
       const [fx0, fy0] = r.swipe.from
       stroke = { id, from: [fx0 * innerWidth, fy0 * innerHeight], to: [x * innerWidth, y * innerHeight] }
@@ -1868,7 +1907,10 @@ let requested = ''
 let displayed = ''
 let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined,
   roll: ReturnType<typeof rolling> | undefined,
-  inHand: 'pin' | 'hands' = 'hands'
+  inHand: 'pin' | 'hands' = 'hands',
+  // The knives of the Finish step, and whether a picture is being taken.
+  cutlery: Awaited<ReturnType<typeof import('./knives').knives>> | undefined,
+  posing = false
 button('Roll').disabled = true
 import('./props').then(async ({ props }) => {
   kit = await props(renderer)
@@ -1876,6 +1918,13 @@ import('./props').then(async ({ props }) => {
   roll.resize(innerWidth, innerHeight)
   button('Roll').disabled = false
   dirty = true
+  // Without its knives the bake can still be cut and spread on: the
+  // buttons take them up, only nothing is seen in the hand.
+  import('./knives').then(async ({ knives }) => {
+    cutlery = await knives(renderer, kit!.scene.environment, () => (halved ? boardCamera : camera))
+    setKnives()
+    dirty = true
+  }).catch(() => console.warn('Knives unavailable. Cutting and spreading still work.'))
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
 const trim = new Image()
 trim.src = './props/pantry.webp'
@@ -1993,6 +2042,105 @@ function setTool(t: typeof inHand) {
   sheet.changed()
   guidance(stage, camState === 'on', g2)
   dirty = true
+}
+// The knives of the Finish step lie on the table to be picked up, as the
+// rolling pin does at Stretch: the bread knife while the bake is whole or
+// being cut, the spreading knife once its pieces are laid out.
+let lastPaste: Topping = 'jam'
+/** Where the knife on offer lies, and how one in hand is carried. */
+function knifeTable(kind: Knife | null): Table {
+  const ground = halved ? 0.007 - boardThickness : 0,
+    half = halved ? plank.scale.x : dish.scale.x,
+    mid = halved ? plank.position.z : 0,
+    front = halved ? mid + plank.scale.z : dish.scale.x
+  // To the right of the plate or board; on a screen with no room there,
+  // across the table in front of it.
+  let dock = { x: half + (halved ? 0.7 : 0.8), z: mid - (halved ? 0.55 : 0.2), yaw: -1.72 }
+  const side = new T.Vector3(dock.x + 0.45, ground, dock.z).project(halved ? boardCamera : camera)
+  if (((side.x + 1) * innerWidth) / 2 > innerWidth - 14) dock = { x: 0.2, z: front + (halved ? 0.7 : 0.95), yaw: 0.08 }
+  let top = home.y + crownY * wholeSize
+  if (!halved) {
+    top = 0
+    for (let i = 1; i < clay.rest.length; i += 3) top = Math.max(top, clay.rest[i])
+    top = loaf.position.y + top * loaf.scale.y
+  }
+  return {
+    ground,
+    dock,
+    clear: kind === 'spreader' ? 1.15 : top - ground + 0.3,
+    idle: { x: Math.min(half * 0.5, 1.2), z: mid + 0.4 },
+  }
+}
+/** Brings the knives in line with where the game is: which one is out,
+ *  and whether it is still in hand. */
+function setKnives() {
+  const on = offered({ finish: stage === 'photo', laid, plated })
+  held = stays(held, on)
+  document.body.dataset.knife = held
+  if (!cutlery) return
+  cutlery.offer(on, knifeTable(on))
+  if (held === 'hands') cutlery.putDown()
+  else cutlery.take()
+  const paste = held === 'spreader' && !(topping in fruits)
+  cutlery.dab(paste ? toppings[topping as Topping].colour : undefined)
+}
+/** Takes up a knife, or puts it down for the hands. */
+function hold(next: Held) {
+  if (next !== 'hands' && offered({ finish: stage === 'photo', laid, plated }) !== next) return
+  if (held === next) return
+  held = next
+  spreading.clear()
+  stroke = undefined
+  showStroke()
+  // Fruit is laid by hand: with the knife comes the spread last used.
+  if (next === 'spreader' && topping in fruits) topping = lastPaste
+  if (next === 'bread') toast('Drag across the bake to cut it. Choose Hands to put the knife down.')
+  else if (next === 'spreader') toast('Drag over a slice to spread. Choose Hands to put the knife down.')
+  else el('toast').hidden = true
+  view()
+}
+/** A press on the knife lying on the table picks it up; one on its empty
+ *  place puts back the knife in hand. */
+function reachKnife(x: number, y: number) {
+  const on = cutlery?.out()
+  if (!on || !cutlery!.at(x, y)) return false
+  hold(held === 'hands' ? on : 'hands')
+  return true
+}
+/** Says a knife is needed for this, and points out how to take it up. */
+function wantKnife(text: string) {
+  toast(text)
+  const b = button('Knife')
+  b.classList.remove('nudge')
+  void b.offsetWidth
+  b.classList.add('nudge')
+}
+/** The bread knife comes down through the cut just made. */
+function chopAt(face: Face) {
+  if (!cutlery || !halved || held !== 'bread') return
+  const [nx, nz] = halved.n,
+    turned = (x: number, z: number) => new T.Vector3(x, 0, z).applyAxisAngle(upright, cutFrom),
+    way = turned(-nz, nx),
+    // The heel of the blade is at the crust nearest the player, the rest of
+    // it reaching in: its handle stays outside the bake.
+    toward = way.z > 0,
+    reach = Math.min(cutlery.blade() / wholeSize / 2 - 0.1, (along[1] - along[0]) / 2),
+    mid = toward ? along[1] - reach : along[0] + reach,
+    // The pieces have parted: the cut is where the gap between them is.
+    gap = (cuts.indexOf(face) + 0.5 - cuts.length / 2) * cutGap * wholeSize,
+    at = turned(nx * face.d - nz * mid, nz * face.d + nx * mid)
+      .multiplyScalar(wholeSize)
+      .add(home)
+      .addScaledVector(turned(nx, nz), gap)
+  // Its tip away from the player.
+  if (toward) way.negate()
+  cutlery.chop({
+    x: at.x,
+    z: at.z,
+    yaw: Math.atan2(way.z, way.x),
+    top: home.y + crownY * wholeSize + 0.05,
+    bottom: 0.03,
+  })
 }
 // Filling: a drag lets the chosen sprinkles fall, or spreads the chosen
 // paste, where it goes over the sheet.
@@ -2308,6 +2456,13 @@ function view() {
   el('shapeTools').hidden = stage !== 'shape'
   el('stretchTools').hidden = stage !== 'stretch'
   el('season').hidden = stage !== 'score'
+  setKnives()
+  const knife = held === 'bread',
+    lying = offered({ finish: stage === 'photo', laid, plated })
+  el('knifeTools').hidden = !lying
+  button('Knife').textContent = lying === 'spreader' ? 'Spreading knife' : 'Bread knife'
+  button('Knife').setAttribute('aria-pressed', String(held !== 'hands'))
+  button('Free').setAttribute('aria-pressed', String(held === 'hands'))
   const topped = stage === 'photo' && laid && !plated
   const pieceRow = el('sliceList')
   button('cleanSlice').hidden = !topped || !dressed.has(active)
@@ -2349,6 +2504,9 @@ function view() {
   if (topped)
     drawKinds({ ...toppings, ...fruits }, topping, 0, 0, (k) => {
       topping = k as Topping | Fruit
+      // Fruit is laid by hand, so the spreading knife goes back.
+      if (topping in fruits) hold('hands')
+      else lastPaste = topping as Topping
       view()
     })
   button('slices').hidden = stage !== 'photo' || !halved || plateMode !== 'Arrange'
@@ -2362,7 +2520,7 @@ function view() {
   button('slices').setAttribute('aria-label', action)
   canvas.classList.toggle(
     'blade',
-    (mode === 'cut' && stage === 'score') || (stage === 'photo' && (knife || !!halved) && !laid),
+    (mode === 'cut' && stage === 'score') || (stage === 'photo' && knife),
   )
   button('cut').hidden = stage !== 'photo' || plated
   button('cut').setAttribute('aria-pressed', String(knife && !halved))
@@ -2407,7 +2565,14 @@ function view() {
   if (last) {
     if (plated || topped || halved || knife)
       el('stepName').textContent = plated ? plateMode : topped ? 'Toppings' : 'Slice'
-    el('stepNote').textContent = plated ? 'Drag to move · Shift-drag to turn' : topped ? 'Drag to add toppings' : halved ? 'Cut again or decorate' : knife ? 'Draw a straight line' : 'Drag to turn'
+    const pasty = !(topping in fruits)
+    el('stepNote').textContent = plated
+      ? 'Drag to move · Shift-drag to turn'
+      : topped
+        ? pasty && held !== 'spreader' ? 'Pick up the knife to spread' : pasty ? 'Drag to spread' : 'Tap or drag to add fruit'
+        : knife
+          ? halved ? 'Cut again or add toppings' : 'Draw a straight line'
+          : halved ? 'Pick up the knife to cut again' : 'Drag to turn'
     if (plateMode === 'Garnish') el('stepNote').textContent = 'Tap the plate to add or remove'
     if (plateMode === 'Eat') el('stepNote').textContent = 'Back to plate restores everything'
     button('cut').setAttribute('aria-label', button('cut').title)
@@ -2417,6 +2582,7 @@ function view() {
     button('next').removeAttribute('title')
     button('reset').innerHTML = icon('RotateCcw') + 'Start over'
   }
+  if (stage !== 'photo' || plated) canvas.classList.remove('reach')
   document.body.dataset.stage = stage
   document.body.dataset.topping = String(topped)
   document.body.dataset.plated = String(plated)
@@ -2441,7 +2607,7 @@ function go(next: number) {
     panel.hidePopover()
   spin = 0
   mend(false)
-  knife = false
+  held = 'hands'
   stroke = undefined
   showStroke()
   clay.strokes.clear()
@@ -2758,7 +2924,9 @@ function snap() {
   if (!weather.layer.hidden) ctx.drawImage(weather.layer, left, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
+  posing = true
   draw()
+  posing = false
   ctx.drawImage(canvas, 0, 0)
   ctx.drawImage(fx.sheet, 0, 0, w, h)
   cursors.forEach((c, i) => (c.visible = visible[i]))
@@ -2852,11 +3020,10 @@ for (const style of ['staggered', 'fan', 'neat'] as const) {
 button('slices').onclick = () => laid ? togglePlate() : layOut()
 button('cut').onclick = () => {
   if (halved) mend()
-  else {
-    knife = !knife
-    view()
-  }
+  else hold(held === 'bread' ? 'hands' : 'bread')
 }
+button('Knife').onclick = () => hold(offered({ finish: stage === 'photo', laid, plated }) ?? 'hands')
+button('Free').onclick = () => hold('hands')
 function update(t: number, dt: number) {
   fx.draw(t, dt, stage)
   // Served, the bake makes one slow turn on its card.
@@ -3002,6 +3169,9 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault()
     undo()
   }
+  // Escape puts down the knife in hand, unless it is closing a panel.
+  if (e.key === 'Escape' && held !== 'hands' && !document.querySelector(':popover-open, dialog[open]'))
+    hold('hands')
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 // Use one crop across all months, including the phone view.
