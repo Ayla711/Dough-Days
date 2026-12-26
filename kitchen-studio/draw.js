@@ -15,7 +15,10 @@ export function paint(gltf,meta,scene,renderer){
    if(!o.isMesh)return
    // Blender exports the ground seat as a second primitive. Keep both
    // regions in the same transparent draw so they sort as one vessel.
-   const mat=o.material,slot=mat.name==='frostedRim'?'glass':mat.name
+   // A handle is the same ceramic as the vessel, but must retain its
+   // outline where the two overlap. glTFLoader sanitizes spaces in names.
+   const handle=/^(Cast[ _]loop[ _]ear|Teacup[ _]handle)/.test(o.userData.name||o.name)
+   const mat=o.material,slot=handle?'loop':mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
    if(!mat.map)g.deleteAttribute('uv')
@@ -29,7 +32,7 @@ export function paint(gltf,meta,scene,renderer){
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
   })
-  for(const {src,items} of by.values()){
+  for(const [slot,{src,items}] of by){
    const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
    const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
    if(mat.map)mat.map.anisotropy=4
@@ -55,10 +58,10 @@ export function paint(gltf,meta,scene,renderer){
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
-   const profile=structure(key,name)
+   const profile=structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-148-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,name))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef BLOOMS
     attribute float canopy;varying float covered;

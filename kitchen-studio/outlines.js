@@ -6,7 +6,8 @@ export function areas(key, name) {
  switch(key){
   case 'Board': case 'RestKnead': case 'RestRise': case 'RestServe':
    return name==='63311e' ? [0,1,1,0] : base
-  case 'Plate': case 'Bowl': case 'Pot': return base
+  case 'Plate': case 'Bowl': return base
+  case 'Pot':return name==='loop'?[0,1,1,0]:base
   case 'Knead': case 'Rise': return body
   case 'PotLid': return name==='brass' ? seam : body
   case 'Bread': case 'Remainder':
@@ -14,7 +15,7 @@ export function areas(key, name) {
   case 'Butter':
    return name==='dish' ? base : name==='block' ? body : seam
   case 'Tea':
-   return name==='milk' ? base : name==='clay' ? body : seam
+   return name==='milk' ? base : name==='clay' ? body : name==='loop' ? [1,0,0,1] : seam
   case 'Pin': return name==='a95d2c' ? seam : body
   case 'Tartine':
    if(name==='tex_crust')return body
@@ -54,13 +55,17 @@ export const objectStroke = `
  // A divide the visible surface into broad structures and small details.
  vec4 dx=texture2D(shapes,p+3.*x)-texture2D(shapes,p-3.*x);
  vec4 dy=texture2D(shapes,p+3.*y)-texture2D(shapes,p-3.*y);
- vec4 strength=(dx*dx+dy*dy)*vec4(1.12,1.,.81,.705);
+ // Prefer the nearest crossing when, for example, crumb and crust both
+ // meet the plate within the width of the sampling window.
+ vec4 mx=texture2D(shapes,p+1.35*x)-texture2D(shapes,p-1.35*x);
+ vec4 my=texture2D(shapes,p+1.35*y)-texture2D(shapes,p-1.35*y);
+ vec4 strength=(.3*(dx*dx+dy*dy)+.7*(mx*mx+my*my))*vec4(1.12,1.,.81,.705);
  float peak=max(max(strength.r,strength.g),max(strength.b,strength.a));
  if(peak>.012){
    vec4 channel=peak==strength.r?vec4(1,0,0,0):
                 peak==strength.g?vec4(0,1,0,0):
                 peak==strength.b?vec4(0,0,1,0):vec4(0,0,0,1);
-   vec2 inward=vec2(dot(dx,channel),dot(dy,channel));
+   vec2 inward=vec2(dot(dx+.65*mx,channel),dot(dy+.65*my,channel));
    vec2 normal;
    float sd=traceEdge(shapes,channel,inward,normal);
    // Anchor pressure and focus on the solid side, never on the distant
@@ -109,6 +114,7 @@ const accents = {
    line=.94*nib(abs(along)-123.5,width)*smoothstep(.025,.28,cap);
  `,
  grip: `
+   // Knives rest either on the maple counter or on the 22 mm board.
    float height=mm.z-(mm.z>22.?22.2:0.);
    line=.95*nib(height-14.46,width)*nearSide;
  `,
@@ -126,6 +132,12 @@ const accents = {
    // Outer roll of the glaze and its foot, clear of the wheat transfer.
    line=.91*nib(mm.z-94.2,width)*smoothstep(132.,137.,r)*nearSide;
    line=max(line,.73*nib(mm.z-7.45,width)*nearSide);
+   // The painted bands pass slightly below the mesh between facets.
+   // Carry the colour across those gaps, without outlining the bands.
+   float trim=nearSide*smoothstep(130.,133.,r)*focusInk;
+   float gilt=max(nib(mm.z-77.,width*.85),nib(mm.z-86.,width*1.22));
+   col=etch(col,vec3(.63,.39,.145),gilt*trim*.69);
+   line=max(line,.54*nib(mm.z-81.,width*.78)*trim);
  `,
  bowlLip: `
    float r=length(mm.xy-vec2(0.,-102.));
@@ -146,7 +158,8 @@ const accents = {
    // A broken, softer line at the turn from the knife plane to the crust.
    // The atlas has a break here so no derivatives cross onto the heel.
    float row=vMapUv.y*768.;
-   line=.61*nib(row-49.,width*.84)*smoothstep(.1,.66,facing);
+   float dry=smoothstep(-.69,.57,drift+.42-.85*light);
+   line=.52*nib(row-49.,width*.81)*smoothstep(.1,.66,facing)*dry;
  `,
  lid: `
    float r=length(mm.xy-vec2(-1824.,147.));
