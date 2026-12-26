@@ -42,12 +42,12 @@ function veins(w,l,pitch,knot,path){
   const p=path(y)
   for(let x=U(-145,-20);x<w;){
    const reach=U(103,332),to=x+reach,bold=band===0||band===2
-   const value=U(.49,.78)*(bold?.95:.74)
-   const line=U(.56,1.10)*(bold?1.16:1)
-   const split=U(2.3,5.3)*(r()<.52?-1:1)
-   stroke(x,to,p,line,value,'#532912')
-   if(r()<.86)stroke(x+5,to-12,(z,t)=>p(z)+split*(.42+.58*sin(PI*t)),.78*line,value*.84,'#642e14')
-   if(r()<.78)stroke(x+23,to+11,(z,t)=>p(z)-split*(1.05-.9*t),.74*line,value*.74)
+   const value=U(.61,.93)*(bold?1:.86)
+   const line=U(.77,1.28)*(bold?1.38:1.02)
+   const split=U(2.9,7.2)*(r()<.52?-1:1)
+   stroke(x,to,(z,t)=>p(z)+.42*sin(.048*z+t),line,value,'#532912')
+   if(r()<.86)stroke(x+5,to-12,(z,t)=>p(z)+split*(.19+.81*sin(PI*t)),.77*line,value*.87,'#642e14')
+   if(r()<.78)stroke(x+23,to+11,(z,t)=>p(z)-split*(1.24-1.19*t),.67*line,value*.91)
    if(bold){
     stroke(x-25,to-47,(z,t)=>p(z)-split*1.66-.23*sin(.09*z),line*.72,value*.51)
     stroke(x+6,to-19,z=>p(z)+1.39,.86,.58,'#f6bf74')
@@ -59,12 +59,12 @@ function veins(w,l,pitch,knot,path){
   }
  }
  if(knot){
-  const heart=x=>ky+.15*R*sin(.076*(x-kx))+.47*cos(.14*x)
-  stroke(kx-R*1.56,kx+R*1.31,heart,.50*R,.84,'#48200e')
+  const heart=x=>ky+.18*R*sin(.085*(x-kx))+.55*cos(.14*x)
+  stroke(kx-R*1.56,kx+R*1.31,heart,.38*R,.87,'#48200e')
   for(let s of [-1,1])for(let j=1;j<=5;j++){
    const left=kx-R*(1.75+j*U(.83,2.45)),right=kx+R*(1.85+j*U(.68,1.84))
-   const o=s*R*(.09+.38*j)
-   stroke(left,right,(x,t)=>heart(x)+o*(1-Math.pow(2*t-1,2))**.94,U(.58,1.07),U(.44,.75),'#562510')
+   const o=s*R*(.09+.41*j)
+   stroke(left,right,(x,t)=>heart(x)+o*(1-Math.pow(2*t-1,2))**.79,U(.74,1.31),U(.58,.91),'#562510')
   }
  }
 }
@@ -100,6 +100,16 @@ function wood(name,w,h,boards,col,knots){
   if(tabletop){
    const restore=state
    veins(w,l,pitch,knots[k],path)
+   // Dry pen starts, and long, tapering split ends. Do not repeat a
+   // fixed hatch at every seam or fill the quiet middle of every plank.
+   for(let j=0;j<4;j++){
+    const x=U(-24,w), len=U(29,147), y=l+U(6,pitch-3), curve=path(y)
+    const lean=U(-6,5),start=U(.1,.75),pressure=U(.94,1.9)
+    const run=(z,t)=>curve(z)+lean*t*t+.29*cos(.05*z)
+    stroke(x,x+len,run,pressure,.72,'#482316')
+    stroke(x+len*start,x+len+9,(z,t)=>run(z,(z-x)/len)+3.6*(1-t),pressure*.65,.71)
+    if(j===2)stroke(x+7,x+len-5,(z,t)=>run(z,t)-1.32,.96,.36,'#ffdea3')
+   }
    state=restore
   }
   if(knots[k]&&!tabletop){
@@ -108,7 +118,16 @@ function wood(name,w,h,boards,col,knots){
    for(let s of [1,-1])for(let j=1;j<5;j++){
     stroke(kx-U(1.6,3.4)*R*j,kx+U(2.5,3.8)*R*j,(x,t)=>heart(x)+s*R*(.15+j*.31)*sin(PI*t)**.7,U(.84,1.24),U(.49,.84))
    }}
-  if(k){c.fillStyle='#80381599';c.fillRect(0,l,w,1);c.fillStyle='#ffe2a651';c.fillRect(0,l+1,w,.87)}
+  if(k){
+   c.fillStyle='#572914b0';c.fillRect(0,l,w,1.11)
+   c.fillStyle='#ffd69463';c.fillRect(0,l+1.11,w,.87)
+   const backup=state
+   for(let x=-52;x<w;x+=U(120,268)){
+    const turn=U(1,3.8)
+    stroke(x,x+U(90,303),(z,t)=>l+turn*(1-t)+.82*sin(z*.032),U(.9,1.45),.79,'#512413')
+   }
+   state=backup
+  }
   c.restore()
  }
  if(name==='kneading'){
@@ -168,13 +187,13 @@ const cap={
 const {Path2D}=require('@napi-rs/canvas')
 for(let text of ['SUGAR','SALT']){
  begin(840,272,'#f8e9c5')
- c.strokeStyle='#705033';c.lineWidth=6;c.strokeRect(.5,.5,W-1,H-1)
+ c.strokeStyle='#7f5a40';c.lineWidth=3;c.strokeRect(.5,.5,W-1,H-1)
  c.strokeStyle='#402d23';c.lineJoin='round';c.lineCap='round'
- const n=text.length,fw=text==='SALT'?1.87:1.59
+ const n=text.length,fw=text==='SALT'?1.78:1.48
  for(let j=0;j<n;j++){
   c.save()
-  c.translate(20+(W-40)/n*(j+.5),137+[3,-2,2,-1,0][j])
-  c.rotate([-.044,.032,.024,-.046,.021][j]);c.scale(fw,1.66)
+  c.translate(31+(W-62)/n*(j+.5),139+[3,-4,2,-2,1][j])
+  c.rotate([-.058,.026,.022,-.057,.054][j]);c.scale(fw,1.60)
   c.translate(-43,-50)
   c.lineWidth=14.4+(j%3)*.64
   c.stroke(new Path2D(cap[text[j]]))

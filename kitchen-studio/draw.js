@@ -184,31 +184,38 @@ export function paint(gltf,meta,scene,renderer){
        float aa=clamp(fwidth(h)*.73,.001,.018);
        float blurX=clamp(fwidth(sx)*.58,.002,.036);
        float body=smoothstep(.028,.071,h)*(1.-smoothstep(.698,.795,h));
-       float arch=1.-smoothstep(.697,.789,h);
+       float arch=1.-smoothstep(.735,.797,h);
        float curve=smoothstep(.638,.803,h);
-       float drift=.005*sin(11.*h+sx*3.)+.002*sin(42.*h);
+       float drift=.005*sin(11.*h+sx*3.)+.002*sin(42.*h)+.002*dry;
        float x=sx+drift;
        float neck=smoothstep(.77,.859,h)*(1.-smoothstep(.893,.925,h));
        float heel=smoothstep(.026,.045,h)*(1.-smoothstep(.049,.079,h));
        float shade=smoothstep(.65,.81,h)*(1.-smoothstep(.81,.854,h));
        float ink=0.;
        // Trace the seat of the cork, the rolled rim, and the return under it.
-       float lip=nib(h-.918-.11*(radius-.775),width*.78);
-       float bead=nib(h-.858-.21*(radius-.778),width*.94);
-       float line=nib(h-.803+.13*(radius-.808),width*.80);
-       float footLine=nib(h-.049+.21*(radius-.995),width*.77);
-       float wall=nib(h-.778+.11*(radius-.854),width*.97);
-       float left=smoothstep(-.65,-.53,x)*(1.-smoothstep(-.47,-.34,x));
-       ink=max(max(.91*bead,.81*line),max(.91*lip,.74*footLine));
-       ink=max(ink,wall*left*.87);
-       ink*=front*small;
-       ink=max(ink,.37*smoothstep(.92,.998,abs(sx)));
-       ink=max(ink,.21*heel);
+       // Pigment pools at the stopper. Use a wider translucent stroke below
+       // the fine pen line, then leave gaps where the window crosses the lip.
+       float lip=h-.899+.12*(radius-.768)+.0013*dry;
+       float bead=h-.851-.085*(radius-.757)+.0008*dry;
+       float line=h-.829+.24*(radius-.768)+.0007*dry;
+       float bottom=h-.056+.22*(radius-.998)+.0009*dry;
+       float seat=nib(lip,width*1.21);
+       float roll=nib(bead,width*.98);
+       float returnLine=nib(line,width*.96);
+       float footLine=nib(bottom,width*1.13);
+       float left=smoothstep(-.66,-.58,x)*(1.-smoothstep(-.47,-.32,x));
+       float wall=nib(line+.022,width*(1.23+left));
+       float penInk=max(max(.91*seat,.86*returnLine),max(.73*roll,.63*footLine));
+       float stain=max(max(.36*nib(lip,width*2.79),.40*nib(line+.015,width*3.44)),
+                       max(.37*nib(bottom,width*2.16),.23*nib(bead,width*3.15)));
+       ink=max(max(penInk,stain),wall*left*.89)*front*small;
+       ink=max(ink,.35*smoothstep(.924,.999,abs(sx)));
+       ink=max(ink,.135*heel);
        float white;
-       float edgeL=abs(x+.952-.143*curve);
-       float edgeR=abs(x-.907+.123*curve);
-       float beamL=(1.-smoothstep(.012,.019+blurX,edgeL))*smoothstep(.40,.597,h)*arch;
-       float beamR=(1.-smoothstep(.014,.026+blurX,edgeR))*smoothstep(.31,.54,h)*arch;
+       float edgeL=abs(x+.954-.164*curve);
+       float edgeR=abs(x-.891+.109*curve);
+       float beamL=(1.-smoothstep(.010,.020+blurX,edgeL))*smoothstep(.41,.54,h)*arch;
+       float beamR=(1.-smoothstep(.017,.029+blurX,edgeR))*smoothstep(.353,.491,h)*arch;
        white=max(beamL,beamR);
        float leftFoot=1.-smoothstep(.012,.027+blurX,abs(x+.933));
        float rightFoot=1.-smoothstep(.015,.029+blurX,abs(x-.912));
@@ -223,19 +230,23 @@ export function paint(gltf,meta,scene,renderer){
        ink=max(ink,accent*front*.9);
        float breakL=smoothstep(-.98,-.8,sx)*(1.-smoothstep(-.42,-.28,sx));
        float breakR=smoothstep(.18,.89,sx);
-       float strips=.31+.93*breakL+.75*breakR;
+       float strips=.12+1.14*breakL+.86*breakR;
        float zone=step(.06,foot.z);
        white=max(white,(.7+.3*zone)*smoothstep(.941,.96,abs(x))*(1.-smoothstep(.982,.996,abs(x)))*smoothstep(.071,.11,h)*(1.-smoothstep(.217,.266,h)));
-       white=max(white,(.22+.41*breakL+.49*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
-       white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.841))));
-       white=max(white,(.07+breakL+breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.025))));
-       float wash=.055+.23*side+.27*heel+.15*neck+.13*max(0.,N.y)+.19*shade;
-       wash+=.38*smoothstep(.39,.57,h)*(1.-smoothstep(.705,.80,h));
+       white=max(white,(.04+.57*breakL+.14*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
+       white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.848))));
+       white=max(white,(.09+1.32*breakL+.69*breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.033))));
+       float wash=.046+.22*side+.41*heel+.19*neck+.11*max(0.,N.y)+.17*shade;
+       wash+=.22*smoothstep(.43,.615,h)*(1.-smoothstep(.705,.80,h));
        wash+=.15*curve*(1.-smoothstep(.81,.90,h));
        wash+=.158*(1.-smoothstep(.022,.042+blurX,abs(x+.73+.03*curve)))*body;
+       // Slender dark reflected seams sit next to the broken lights.
+       float tickL=nib(x+.891+.021*h,width*1.01)*smoothstep(.076,.090,h)*(1.-smoothstep(.21,.258,h));
+       float tickR=nib(x-.805+.018*curve,width*1.19)*smoothstep(.57,.592,h)*(1.-smoothstep(.64,.693,h));
+       ink=max(ink,max(.86*tickR,.63*tickL)*front*small);
        // Permit a faint second wall behind the stopper, never an opaque white stripe.
        white*=front*min(1.,length(V.xz)*1.45);
-       outgoingLight=mix(mix(vec3(.822,.50,.241)*(1.-.42*shade-.39*neck-.32*heel),umber,min(1.,1.28*ink)),vec3(1.06,.96,.68),min(1.,white));
+       outgoingLight=mix(mix(vec3(.822,.50,.241)*(1.-.52*shade-.36*neck-.16*heel),umber,min(1.,1.41*ink)),vec3(1.06,.96,.68),min(1.,white));
        diffuseColor.a=clamp(wash*(.32+.68*front)+.9*ink+.96*white,0.,.985);
        geom=vec4(0.);
      #endif
