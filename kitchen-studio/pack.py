@@ -25,7 +25,7 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
     assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
-files = ['Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
+files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
          'Dough-Days-Serve.glb','stages.glb','scene.json','parts.csv']
 entries = {name:studio/name for name in files}
 entries['guide.md']=src/'README.md'
@@ -36,7 +36,7 @@ for shot in shots:
     img=studio/name
     assert img.stat().st_size>16384 and img.stat().st_mtime >= (studio/'stages.glb').stat().st_mtime, name
     entries[name]=img
-for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md'):
+for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md','AGENTS.md'):
     for f in src.glob(pattern):
         entries['source/'+f.name]=f
 digest=[]

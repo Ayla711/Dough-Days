@@ -5,3 +5,6 @@ studio/
 *.blend1
 textures/
 __pycache__/
+tests/*.log
+tests/*.jpg
+Dough-Days-kit.zip.partial

@@ -8,7 +8,10 @@
     "start": "python3 -m http.server 3000 -b 0.0.0.0 --directory preview",
     "views": "node capture.cjs",
     "verify": "node verify.cjs",
-    "kit": "python3 pack.py"
+    "kit": "python3 pack.py",
+    "checkpoint": "python3 save.py checkpoint",
+    "backup": "python3 save.py backup",
+    "verify-remote": "python3 save.py verify-remote"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "^6.0.0",
