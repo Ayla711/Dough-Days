@@ -33,41 +33,7 @@ function stroke(start,end,path,size,alpha,col='#65341d'){
  c.beginPath();c.moveTo(...top[0]);for(let p of top.concat(bottom.reverse()))c.lineTo(...p)
  c.globalAlpha=alpha;c.fillStyle=col;c.fill();c.globalAlpha=1
 }
-// Fine clustered strokes with broad unmarked intervals, bending around a walnut eye.
-function veins(w,l,pitch,knot,path){
- const [kx,ky,R]=knot||[-1e3,0,5]
- for(let band=0;band<5;band++){
-  let y=l+pitch*([.026,.207,.49,.63,.868][band]+U(-.035,.035))
-  if(knot&&Math.abs(y-ky)<1.4*R)continue
-  const p=path(y)
-  for(let x=U(-145,-20);x<w;){
-   const reach=U(103,332),to=x+reach,bold=band===0||band===2
-   const value=U(.62,.90)*(bold?.95:.87)
-   const line=U(.77,1.28)*(bold?1.29:1.02)
-   const split=U(2.9,7.2)*(r()<.52?-1:1)
-   stroke(x,to,(z,t)=>p(z)+.42*sin(.048*z+t),line,value,'#532912')
-   if(r()<.86)stroke(x+5,to-12,(z,t)=>p(z)+split*(.19+.81*sin(PI*t)),.77*line,value*.87,'#642e14')
-   if(r()<.78)stroke(x+23,to+11,(z,t)=>p(z)-split*(1.24-1.19*t),.67*line,value*.91)
-   if(bold){
-    stroke(x-25,to-47,(z,t)=>p(z)-split*1.66-.23*sin(.09*z),line*.72,value*.51)
-    stroke(x+6,to-19,z=>p(z)+1.39,.86,.58,'#f6bf74')
-   }
-   if(r()<.6)for(let i=0;i<3;i++){
-    const d=U(-2,1.4);stroke(x+7*i,x+7*i+U(12,41),z=>p(z)+d,.85,value)
-   }
-   x+=reach+U(-37,108)
-  }
- }
- if(knot){
-  const heart=x=>ky+.18*R*sin(.085*(x-kx))+.55*cos(.14*x)
-  stroke(kx-R*1.56,kx+R*1.31,heart,.38*R,.87,'#48200e')
-  for(let s of [-1,1])for(let j=1;j<=5;j++){
-   const left=kx-R*(1.75+j*U(.83,2.45)),right=kx+R*(1.85+j*U(.68,1.84))
-   const o=s*R*(.09+.41*j)
-   stroke(left,right,(x,t)=>heart(x)+o*(1-Math.pow(2*t-1,2))**.79,U(.74,1.31),U(.58,.91),'#562510')
-  }
- }
-}
+const timber=require('./timber.cjs')
 function wood(name,w,h,boards,col,knots){
  const res=2.6
  begin(Math.round(w*res),Math.round(h*res),col)
@@ -97,43 +63,13 @@ function wood(name,w,h,boards,col,knots){
     if(r()<.49)for(let j=0;j<3;j++){let a=U(-3,3);stroke(x+8*j,x+8*j+U(8,24),z=>p(z)+a,size*.9,alpha)}
    }
   }
-  if(tabletop){
-   const restore=state
-   veins(w,l,pitch,knots[k],path)
-   // Dry pen starts, and long, tapering split ends. Do not repeat a
-   // fixed hatch at every seam or fill the quiet middle of every plank.
-   for(let j=0;j<4;j++){
-    const x=U(-24,w), len=U(29,147), y=l+U(6,pitch-3), curve=path(y)
-    const lean=U(-6,5),start=U(.1,.75),pressure=U(.94,1.9)
-    const run=(z,t)=>curve(z)+lean*t*t+.29*cos(.05*z)
-    stroke(x,x+len,run,pressure,.72,'#482316')
-    stroke(x+len*start,x+len+9,(z,t)=>run(z,(z-x)/len)+3.6*(1-t),pressure*.65,.71)
-    if(j===2)stroke(x+7,x+len-5,(z,t)=>run(z,t)-1.32,.96,.36,'#ffdea3')
-   }
-   // Very short spur lines on the unoccupied portions of the grain.
-   for(let n=0;n<5;n++){
-    const x=U(-20,w),y=l+U(6,pitch-8),run=path(y)
-    stroke(x,x+U(17,79),run,U(.64,1.15),.57)
-    stroke(x+12,x+U(30,96),(z,t)=>run(z)+2.5*t+.33,.7,.53)
-   }
-   state=restore
-  }
+  if(tabletop)timber(c,w,k,pitch,knots[k],path)
   if(knots[k]&&!tabletop){
    const heart=x=>ky+.31*R*sin((x-kx)/R*.39)+.38*sin(x*.085)
    stroke(kx-R,kx+R*1.6,heart,.51*R,.69)
    for(let s of [1,-1])for(let j=1;j<5;j++){
     stroke(kx-U(1.6,3.4)*R*j,kx+U(2.5,3.8)*R*j,(x,t)=>heart(x)+s*R*(.15+j*.31)*sin(PI*t)**.7,U(.84,1.24),U(.49,.84))
    }}
-  if(k){
-   c.fillStyle='#572914b0';c.fillRect(0,l,w,1.11)
-   c.fillStyle='#ffd69463';c.fillRect(0,l+1.11,w,.87)
-   const backup=state
-   for(let x=-52;x<w;x+=U(120,268)){
-    const turn=U(1,3.8)
-    stroke(x,x+U(90,303),(z,t)=>l+turn*(1-t)+.82*sin(z*.032),U(.9,1.45),.79,'#512413')
-   }
-   state=backup
-  }
   c.restore()
  }
  if(name==='kneading'){
