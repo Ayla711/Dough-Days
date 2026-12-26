@@ -183,6 +183,12 @@ def settle_flowers():
                     o.data.update();break
             else:raise ValueError(o.name)
         b.context.view_layer.update()
+    for layer in ['Underfold','Linen face']:
+        cloth=trees(layer,'Linen')
+        assert not cloth.overlap(trees('')), 'Wrapper intersects linen'
+        assert not cloth.overlap(trees('Butcher block','Worktop')), 'Linen under the counter'
+    assert not trees('Underfold','Linen').overlap(trees('Linen face','Linen'))
+    print('Checked towel layers, bouquet and wood clearance')
     for x,y in [(wrap,'Daisy stem'),(wrap,'Leaf'),(wrap,'Ray floret'),('Daisy stem','Ray floret'),('Leaf','Ray floret'),('Leaf','Ochre centre')]:
         hits=trees(x).overlap(trees(y));print('Fit',x,y,len(hits))
     for name in ('Leaf','Ray floret','Kraft sleeve'):

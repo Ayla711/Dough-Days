@@ -42,7 +42,7 @@ function veins(w,l,pitch,knot,path){
   const p=path(y)
   for(let x=U(-145,-20);x<w;){
    const reach=U(103,332),to=x+reach,bold=band===0||band===2
-   const value=U(.49,.78)*(bold?1:.72)
+   const value=U(.49,.78)*(bold?.95:.74)
    const line=U(.56,1.10)*(bold?1.16:1)
    const split=U(2.3,5.3)*(r()<.52?-1:1)
    stroke(x,to,p,line,value,'#532912')
@@ -61,10 +61,10 @@ function veins(w,l,pitch,knot,path){
  if(knot){
   const heart=x=>ky+.15*R*sin(.076*(x-kx))+.47*cos(.14*x)
   stroke(kx-R*1.56,kx+R*1.31,heart,.50*R,.84,'#48200e')
-  for(let s of [-1,1])for(let j=1;j<=6;j++){
+  for(let s of [-1,1])for(let j=1;j<=5;j++){
    const left=kx-R*(1.75+j*U(.83,2.45)),right=kx+R*(1.85+j*U(.68,1.84))
    const o=s*R*(.09+.38*j)
-   stroke(left,right,(x,t)=>heart(x)+o*(1-Math.pow(2*t-1,2))**.94,U(.68,1.2),U(.49,.89),'#562510')
+   stroke(left,right,(x,t)=>heart(x)+o*(1-Math.pow(2*t-1,2))**.94,U(.58,1.07),U(.44,.75),'#562510')
   }
  }
 }
@@ -97,7 +97,11 @@ function wood(name,w,h,boards,col,knots){
     if(r()<.49)for(let j=0;j<3;j++){let a=U(-3,3);stroke(x+8*j,x+8*j+U(8,24),z=>p(z)+a,size*.9,alpha)}
    }
   }
-  if(tabletop){const restore=state;veins(w,l,pitch,knots[k],path);state=restore}
+  if(tabletop){
+   const restore=state
+   veins(w,l,pitch,knots[k],path)
+   state=restore
+  }
   if(knots[k]&&!tabletop){
    const heart=x=>ky+.31*R*sin((x-kx)/R*.39)+.38*sin(x*.085)
    stroke(kx-R,kx+R*1.6,heart,.51*R,.69)
@@ -117,8 +121,8 @@ function wood(name,w,h,boards,col,knots){
  }
  c.restore();save(name,6)
 }
-wood('kneading',1200,800,6,'#da9958',{1:[504,167,8],2:[122,326,6.6],4:[566,609,9.6]})
-wood('maple',680,800,6,'#da9958',{1:[269,167,7],2:[191,357,5],4:[331,609,9]})
+wood('kneading',1200,800,6,'#da9958',{1:[504,167,8],2:[122,326,6.6],4:[566,609,7.9]})
+wood('maple',680,800,6,'#da9958',{1:[269,167,6.4],2:[191,357,5],4:[331,609,9]})
 wood('walnut',548,284,1,'#a35432',{0:[401,192,6]})
 wood('beech',312,158,1,'#d48745',{})
 for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['crumb','#ffdf9e',12],['fig','#b23431',20],['pistachio','#99a740',10],['salt','#ffedcc',5],['sugar','#e6ac5d',16],['cork','#b87138',22],['paper','#f1dbb5',9]]){
@@ -172,7 +176,7 @@ for(let text of ['SUGAR','SALT']){
   c.translate(20+(W-40)/n*(j+.5),137+[3,-2,2,-1,0][j])
   c.rotate([-.044,.032,.024,-.046,.021][j]);c.scale(fw,1.66)
   c.translate(-43,-50)
-  c.lineWidth=12+(j%3)*.74
+  c.lineWidth=14.4+(j%3)*.64
   c.stroke(new Path2D(cap[text[j]]))
   c.restore()
  }

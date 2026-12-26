@@ -46,7 +46,7 @@ async function start(){
   P.aspect=ar;P.fov=2*Math.atan(Math.tan(14.9*Math.PI/180)*Math.max(1,1.28/ar))*180/Math.PI
   cam.updateProjectionMatrix();draw()
  }
- const targetOverrides={Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.762,.977,-.151],table:[.526,.946,.113]}
+ const targetOverrides={Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.526,.946,.113]}
  function describe(k){
   const obj=meta.parts[k]
   select.value=k
