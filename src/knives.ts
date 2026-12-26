@@ -27,22 +27,32 @@ import {
 //   public/props/bread-knife.glb
 //   public/props/spreading-knife.glb
 //
-// They come as the rolling pin does (see the Codex handoff document): glTF
-// binary in metres, lying flat with the lowest point at Y = 0, the handle
-// toward -X, the tip toward +X and the cutting edge toward +Z, origin at the
-// middle of its length and width. `fit` holds what the game has to know
-// about each beyond its bounding box.
+// A file holds one knife as the kitchen scene's own `knife()` builds it
+// (kitchen-studio/props.py on the branch backup/kitchen-studio-v14) before
+// the scene moves or turns it: glTF binary in metres, Y up, lying flat with
+// its underside at Y = 0 and its rivets up, the heel of the blade (where it
+// meets the handle) at the origin, the blade toward -X, the handle toward +X
+// and the cutting edge toward +Z. The bread knife is 229 mm of blade and
+// 143 mm of handle, the spreading knife 93 mm and 86 mm; the stand-ins are
+// the same sizes in the same pose. The model brings flat colours only: the
+// scene's ink lines and banded shading are drawn by its viewer, not kept in
+// the file.
 export const files: Record<Knife, string> = {
   bread: './props/bread-knife.glb',
   spreader: './props/spreading-knife.glb',
 }
-/** `grip` is how much of a knife's length is handle. If the real model's
- *  blade begins or its tip ends somewhere else, give `blade` and `tip`: their
- *  X in the model's own metres, as its maker reports them. */
-const fit: Record<Knife, { grip: number; blade?: number; tip?: number }> = {
-  bread: { grip: 0.36 },
-  spreader: { grip: 0.48 },
+/** What the game has to know about a file beyond its bounding box, in the
+ *  file's own metres: `heel` is the X where its blade begins (the scene's
+ *  knives have it at the origin) and `flat` how high the middle of the
+ *  blade's thickness lies above its underside. */
+const fit: Record<Knife, { heel: number; flat: number }> = {
+  bread: { heel: 0, flat: 0.0073 },
+  spreader: { heel: 0, flat: 0.0073 },
 }
+/** The game works with a knife's tip toward +X. A file's knife is turned
+ *  half round to that, rivets still up, which leaves its cutting edge
+ *  toward -Z: `roll` is applied the other way round for it. */
+const edgeSide = -1
 /** Seconds a cut takes. */
 const chopping = 0.42
 
@@ -56,45 +66,41 @@ function flatPiece(outline: [number, number][], thick: number, y: number, shade:
   return new T.Mesh(geometry, grey(shade))
 }
 /** A plain grey stand-in for a knife whose model has not been delivered:
- *  the right size and pose, and nothing more. Not a finished model. */
+ *  the real knife's size, lying as its file will, and nothing more. Not a
+ *  finished model. */
 function standIn(kind: Knife) {
   const knife = new T.Group()
   knife.name = 'stand-in ' + kind
-  const [long, wide, thick, hand] = kind === 'bread' ? [0.34, 0.034, 0.02, 0.12] : [0.21, 0.024, 0.016, 0.1]
-  const from = -long / 2,
-    neck = from + hand,
-    handle = new T.Mesh(new T.BoxGeometry(hand, thick, wide * 0.8), grey(0x777c84))
-  handle.position.set(from + hand / 2, thick / 2, 0)
-  const half = wide / 2,
-    tip = long / 2
-  const blade =
+  // Blade and handle lengths, and how far the blade's back and its edge are
+  // from the middle line, as the scene's knives have them.
+  const [blade, hand, back, front] = kind === 'bread' ? [0.229, 0.143, 0.0138, 0.0152] : [0.093, 0.086, 0.0099, 0.011],
+    thick = 0.0152,
+    handle = new T.Mesh(new T.BoxGeometry(hand, thick, 0.022), grey(0x777c84))
+  handle.position.set(hand / 2, thick / 2, 0)
+  const round = (back + front) / 2
+  const steel = flatPiece(
     kind === 'bread'
-      ? flatPiece(
-          [
-            [neck, -half * 0.8],
-            [tip - 0.05, -half * 0.8],
-            [tip, half * 0.45],
-            [tip - 0.008, half],
-            [neck, half],
-          ],
-          0.003,
-          thick / 2 - 0.0015,
-          0xc3c7cc,
-        )
-      : flatPiece(
-          [
-            [neck, -half * 0.7],
-            ...Array.from({ length: 9 }, (_, i): [number, number] => {
-              const a = -Math.PI / 2 + (i * Math.PI) / 8
-              return [tip - half + half * Math.cos(a), half * Math.sin(a)]
-            }),
-            [neck, half * 0.7],
-          ],
-          0.002,
-          thick / 2 - 0.001,
-          0xc3c7cc,
-        )
-  knife.add(handle, blade)
+      ? [
+          [0, -back],
+          [-blade * 0.86, -back],
+          [-blade, 0],
+          [-blade * 0.97, front * 0.64],
+          [-blade * 0.85, front],
+          [0, front],
+        ]
+      : [
+          [0, -back],
+          ...Array.from({ length: 9 }, (_, i): [number, number] => {
+            const a = -Math.PI / 2 + (i * Math.PI) / 8
+            return [round - blade - round * Math.cos(a), (front - back) / 2 + round * Math.sin(a)]
+          }),
+          [0, front],
+        ],
+    0.0026,
+    fit[kind].flat - 0.0013,
+    0xc3c7cc,
+  )
+  knife.add(handle, steel)
   return knife
 }
 /** The knife's model if it has been delivered, or its stand-in. */
@@ -121,23 +127,31 @@ type Tool = {
   wide: number
   /** How long its blade is. */
   blade: number
+  /** How high the middle of its blade lies when it is flat on the table. */
+  rise: number
   real: boolean
 }
 async function tool(renderer: T.WebGLRenderer, kind: Knife): Promise<Tool> {
-  const { model, real } = await load(kind)
-  model.scale.multiplyScalar(metre)
+  const { model: file, real } = await load(kind)
+  // Turned half round so its tip is toward +X, and brought to the table's size.
+  const turn = new T.Group(),
+    model = new T.Group()
+  turn.rotation.y = Math.PI
+  turn.add(file)
+  model.add(turn)
+  model.scale.setScalar(metre)
   model.updateMatrixWorld(true)
   const box = new T.Box3().setFromObject(model),
-    { grip, blade, tip } = fit[kind],
-    m = measure(box.min.x, box.max.x, grip, blade && blade * metre, tip && tip * metre),
+    m = measure(box.min.x, box.max.x, -fit[kind].heel * metre),
+    rise = fit[kind].flat * metre,
     middle = (box.min.z + box.max.z) / 2
-  let dab = model.getObjectByName('spread') as T.Mesh | undefined
+  let dab = file.getObjectByName('spread') as T.Mesh | undefined
   if (kind === 'spreader' && !dab) {
     // The model brings no spread of its own: a dab on the end of its blade.
     const reach = m.tip - m.blade
     dab = new T.Mesh(new T.SphereGeometry(1, 20, 10), new T.MeshStandardMaterial({ roughness: 0.35 }))
     dab.scale.set(reach * 0.3, 0.035, (box.max.z - box.min.z) * 0.36)
-    dab.position.set(m.tip - reach * 0.42, box.max.y * 0.62, middle).divideScalar(metre)
+    dab.position.set(m.tip - reach * 0.42, rise + 0.03, middle).divideScalar(metre)
     dab.scale.divideScalar(metre)
     model.add(dab)
   }
@@ -148,11 +162,11 @@ async function tool(renderer: T.WebGLRenderer, kind: Knife): Promise<Tool> {
   // The shadow is worked out from the model's outline, as the rolling pin's.
   const patch = shadowPatch(bakeShadow(renderer, model, shadeHalf.x, shadeHalf.z), shadeHalf.x, shadeHalf.z)
   // The bread knife turns about the middle of its edge, the spreading
-  // knife about the end of its blade.
+  // knife about the end of its blade, both at the height of the blade.
   const pivot =
     kind === 'bread'
-      ? new T.Vector3((m.blade + m.tip) / 2, 0, box.max.z)
-      : new T.Vector3(m.tip - (m.tip - m.blade) * 0.14, 0, middle)
+      ? new T.Vector3((m.blade + m.tip) / 2, rise, edgeSide > 0 ? box.max.z : box.min.z)
+      : new T.Vector3(m.tip - (m.tip - m.blade) * 0.14, rise, middle)
   const root = new T.Group(),
     lean = new T.Group(),
     edge = new T.Group(),
@@ -173,6 +187,7 @@ async function tool(renderer: T.WebGLRenderer, kind: Knife): Promise<Tool> {
     ends: [new T.Vector3(m.handle - pivot.x, 0, middle - pivot.z), new T.Vector3(m.tip - pivot.x, 0, middle - pivot.z)],
     wide: box.max.z - box.min.z,
     blade: m.tip - m.blade,
+    rise,
     real,
   }
 }
@@ -234,10 +249,11 @@ export async function knives(renderer: T.WebGLRenderer, room: T.Texture | null, 
     if (!out) return
     const t = tools[out],
       lift = Math.max(0, p.y - table.ground)
-    t.root.position.set(p.x, p.y, p.z)
+    // Flat, its underside is at the pose's height; on its edge, its edge is.
+    t.root.position.set(p.x, p.y + t.rise * Math.cos(p.roll), p.z)
     t.root.rotation.y = -p.yaw
     t.lean.rotation.z = p.pitch
-    t.edge.rotation.x = p.roll
+    t.edge.rotation.x = p.roll * edgeSide
     // Its shadow lies under it on the table, and is gone once it is lifted.
     t.shade.position.set(p.x, table.ground, p.z)
     t.shade.rotation.y = -p.yaw

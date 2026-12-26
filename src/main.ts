@@ -2053,11 +2053,13 @@ function knifeTable(kind: Knife | null): Table {
     half = halved ? plank.scale.x : dish.scale.x,
     mid = halved ? plank.position.z : 0,
     front = halved ? mid + plank.scale.z : dish.scale.x
-  // To the right of the plate or board; on a screen with no room there,
-  // across the table in front of it.
-  let dock = { x: half + (halved ? 0.7 : 0.8), z: mid - (halved ? 0.55 : 0.2), yaw: -1.72 }
+  // To the right of the plate or board, its tip away from the player; on a
+  // screen with no room there, across the table in front of it, its tip to
+  // the left and its edge toward the player, as the kitchen scene lays the
+  // bread knife before its board.
+  let dock = { x: half + (halved ? 0.7 : 0.8), z: mid - (halved ? 0.55 : 0.2), yaw: kind === 'spreader' ? -1.92 : -1.72 }
   const side = new T.Vector3(dock.x + 0.45, ground, dock.z).project(halved ? boardCamera : camera)
-  if (((side.x + 1) * innerWidth) / 2 > innerWidth - 14) dock = { x: 0.2, z: front + (halved ? 0.7 : 0.95), yaw: 0.08 }
+  if (((side.x + 1) * innerWidth) / 2 > innerWidth - 14) dock = { x: -0.85, z: front + (halved ? 0.7 : 0.95), yaw: -3 }
   let top = home.y + crownY * wholeSize
   if (!halved) {
     top = 0

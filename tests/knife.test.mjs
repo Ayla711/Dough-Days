@@ -104,12 +104,14 @@ test('how far a point is from a knife lying between two screen points', () => {
   assert.equal(reach(1, 1, 2, 2, 2, 2), Math.SQRT2)
 })
 
-test('a model that does not say where its blade begins is measured by its length', () => {
-  const guess = measure(-2, 2, 0.36)
-  assert.ok(Math.abs(guess.blade - -0.56) < 1e-9)
-  assert.equal(guess.tip, 2)
-  assert.equal(guess.long, 4)
-  const told = measure(-2, 2, 0.36, -0.4, 1.9)
-  assert.equal(told.blade, -0.4)
-  assert.equal(told.tip, 1.9)
+test('a knife is measured from its heel: handle behind it, blade before it', () => {
+  // The bread knife as it is modelled: 143 mm of handle, 229 mm of blade.
+  const knife = measure(-0.143, 0.229, 0)
+  assert.equal(knife.handle, -0.143)
+  assert.equal(knife.blade, 0)
+  assert.equal(knife.tip, 0.229)
+  assert.ok(Math.abs(knife.long - 0.372) < 1e-9)
+  // A heel given outside the model is kept inside it.
+  assert.equal(measure(-1, 2, 5).blade, 2)
+  assert.equal(measure(-1, 2, -5).blade, -1)
 })

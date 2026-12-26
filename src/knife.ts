@@ -111,11 +111,10 @@ export function reach(px: number, py: number, ax: number, ay: number, bx: number
   return Math.hypot(px - ax - dx * t, py - ay - dy * t)
 }
 
-/** A knife model's measurements along its length, in its own units: where
- *  its handle ends, where its blade begins and where its tip is. A model
- *  that doesn't say is taken to be handle for the first `grip` of its
- *  length. */
-export function measure(min: number, max: number, grip: number, blade?: number, tip?: number) {
-  const end = tip ?? max
-  return { handle: min, blade: blade ?? min + (max - min) * grip, tip: end, long: end - min }
+/** A knife model's measurements along its length once it is turned tip
+ *  toward +x, in the table's units: where its handle ends, where its blade
+ *  begins (`heel`, kept inside the model) and where its tip is. */
+export function measure(min: number, max: number, heel: number) {
+  const blade = Math.min(max, Math.max(min, heel))
+  return { handle: min, blade, tip: max, long: max - min }
 }
