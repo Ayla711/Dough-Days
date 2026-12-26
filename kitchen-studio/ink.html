@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dough Days · 厨房细节</title><link rel="icon" href="data:,">
+<style>
+/*styles*/
+body{background:#f8f4eb}main{display:block;max-width:1272px;min-height:0;padding:20px 36px}
+header a{display:flex;align-items:center;gap:6px}
+figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bottom:16px}
+#count{font:italic 17px News,serif;letter-spacing:.04em;color:#866646}
+#name{font-size:19px;color:#3f3022;letter-spacing:.025em;margin:0}#prev{margin-left:auto}
+#full{display:flex;background:#eee6d7;justify-content:center;cursor:zoom-in;border-radius:10px;overflow:hidden}
+#hero{display:block;width:100%;height:auto;max-height:calc(100svh - 287px);min-height:300px;object-fit:contain}
+#roll{display:flex;gap:9px;overflow-x:auto;padding:18px 0 6px;background:transparent;scrollbar-width:thin;scrollbar-color:#c1aa8d transparent;border:0;border-radius:0}
+#roll a{display:block;flex-shrink:0;border:2px solid transparent;padding:3px;border-radius:9px}
+#roll a[aria-current=true]{border-color:var(--sage)}
+#roll img{display:block;width:101px;border-radius:5px;height:67px}
+#jump{width:auto;max-width:33vw;font-size:13px;background:transparent;border:none;padding-right:4px;border-radius:0}
+@media(max-width:650px){main{padding:18px 12px}#hero{min-height:0}#count{font-size:13px}#name{font-size:15px}#jump{max-width:100%;width:100%;order:4;background:#fffaf3;border:1px solid var(--rule);border-radius:8px}figcaption{gap:8px;flex-wrap:wrap}#roll img{width:84px;height:56px}figcaption button{padding:6px 11px}}
+</style>
+</head>
+<body>
+<header><h1>Dough Days</h1><span>厨房细节 · 14.1</span><a id="model" class="dl">在 3D 中查看 ↗</a></header>
+<main>
+<figure>
+<figcaption><span id="count"></span><h2 id="name" aria-live="polite"></h2><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><select id="jump" aria-label="跳转至"></select></figcaption>
+<a id="full" target="_blank" rel="noopener" aria-label="查看原尺寸图片"><img id="hero" width="1200" height="800" alt=""></a>
+</figure>
+<nav id="roll" aria-label="厨房机位与细节"></nav>
+</main>
+<script>
+const shots=/*shots*/[]
+const names={B:'斜俯视',A:'正俯视',sun:'窗光的方向',plan:'空间平面',all:'厨房全景',table:'餐盘与面包板',Camomile:'纸包洋甘菊',Butter:'黄油切面与瓷碟',Salt:'盐罐与糖罐',Sugar:'糖罐与软木塞',Tea:'红茶与杯碟',Pin:'擀面杖',Spreader:'抹刀与黄油',RestServe:'木板上的欧包',Tartine:'无花果吐司',Bread:'面包的切面',KnifeSlice:'切片用锯齿刀',Pot:'白珐琅铸铁锅',Remainder:'剩余的欧包',BreadKnife:'面包刀',KnifeServe:'刀刃与木柄',RestRise:'胡桃木面包板',Bowl:'发酵碗'}
+const phases={knead:'揉面',rise:'发酵',slice:'切片',serve:'摆盘'}
+const $=id=>document.getElementById(id)
+let current=0
+function caption(shot){
+ const [id,stage='rise']=shot.split('-')
+ return names[id]+(['all','A','B'].includes(id)?' · '+phases[stage]:'')
+}
+shots.forEach((key,i)=>{
+ const a=document.createElement('a'),img=new Image()
+ a.href='#'+key;img.alt=a.title=caption(key);img.loading='lazy';img.src='views/'+key+'.jpg'
+ a.append(img);$('roll').append(a);$('jump').add(new Option((i+1)+'  '+caption(key),key))
+})
+function show(){
+ current=Math.max(0,shots.indexOf(location.hash.slice(1)))
+ const shot=shots[current], [id,stage='rise']=shot.split('-')
+ const path=(location.protocol==='file:'?'Kitchen.html':'./?v=141')+'#stage='+stage+'&'
+ $('model').href=path+(['B','A','all','plan','table','sun'].includes(id)?'view=':'part=')+id
+ $('name').textContent=$('hero').alt=caption(shot)
+ $('count').textContent=String(current+1).padStart(2,'0')+' / '+shots.length
+ $('full').href=$('hero').src='views/'+shot+'.jpg';$('jump').value=shot
+ Array.from($('roll').children).forEach((a,i)=>a.setAttribute('aria-current',i===current))
+ const active=$('roll').children[current]
+ $('roll').scrollLeft=active.offsetLeft-$('roll').offsetLeft-($('roll').clientWidth-active.offsetWidth)/2
+}
+function step(d){location.hash=shots[(current+d+shots.length)%shots.length]}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+$('jump').onchange=e=>location.hash=e.target.value
+addEventListener('hashchange',show)
+addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}})
+show()
+</script>
+</body></html>

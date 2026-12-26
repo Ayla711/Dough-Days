@@ -1,0 +1,65 @@
+const {chromium}=require('playwright')
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
+const kit=path.resolve(process.argv[2]||'studio')
+const local=name=>'http://127.0.0.1:31415/'+name
+const args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']
+const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)
+;(async()=>{
+ const b=await chromium.launch({executablePath,headless:true,args})
+ try{
+ const context=await b.newContext({viewport:{width:1172,height:823},offline:true})
+ const p=await context.newPage(),errors=[]
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,220))})
+ // Simulate a reader loading only the archive contents with the network disabled.
+ let gallery=false
+ await p.route('**/*',async route=>{
+   const url=route.request().url(),file=url.slice(local('').length)
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+     return route.fulfill({path:path.join(kit,file)})
+   }
+   console.error('Unexpected request',url.slice(0,120))
+   errors.push(url.slice(0,120));return route.abort()
+ })
+ p.setDefaultTimeout(120000)
+ const frame=async(view,step='rise',part='')=>{
+   await p.waitForSelector('canvas[data-ready="'+view+'-'+step+'"][data-part="'+part+'"]')
+   console.log('OK',view,step,part)
+ }
+ await p.goto(local('Kitchen.html')+'#stage=rise&view=B')
+ await frame('B')
+ const angle=await p.innerText('#angle')
+ let box=await p.locator('canvas').boundingBox()
+ await p.mouse.move(box.x+box.width*.5,box.y+box.height*.55)
+ await p.mouse.down()
+ await p.mouse.move(box.x+box.width*.6,box.y+box.height*.48,{steps:2})
+ await p.mouse.up()
+ await p.waitForFunction(value=>document.getElementById('angle').innerText!==value,angle)
+ await p.click('#reset')
+ await p.waitForFunction(value=>document.getElementById('angle').innerText===value,angle)
+ console.log('Orbit and reset OK')
+ for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
+ await p.click('#together');await frame('table','serve')
+ await p.selectOption('#objects','Pot');await p.click('#inspect');await frame('all','serve','Pot')
+ await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
+ await p.click('#lid');assert.equal(await p.innerText('#lid'),'揭开锅盖')
+ await p.click('[data-step=slice]');await frame('B','slice')
+ await p.click('[data-view=A]');await frame('A','slice')
+ await p.click('[data-step=knead]');await frame('A','knead')
+ await p.setViewportSize({width:390,height:844})
+ const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await fit()
+ gallery=true
+ await p.goto(local('ink.html')+'#Camomile')
+ await p.locator('#hero').evaluate(el=>el.decode())
+ await fit()
+ assert.equal(await p.locator('#roll a').count(),30)
+ await p.click('#next')
+ await p.waitForSelector('a#model[href$="part=Butter"]')
+ await p.locator('#hero').evaluate(el=>el.decode())
+ const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
+ assert(photos.every(s=>s==='1200×800'))
+ assert.deepEqual(errors,[])
+ console.log('Offline kit OK, only local files used, 30 images decoded, mobile layout fits.')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

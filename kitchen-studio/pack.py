@@ -1,0 +1,55 @@
+"""Create a self-contained, checksum-verifiable studio archive."""
+import csv, hashlib, json, struct, zipfile
+from pathlib import Path
+
+src = Path(__file__).resolve().parent
+studio = src / 'studio'
+output = studio / 'Dough-Days-kit.zip'
+temp = src / 'Dough-Days-kit.zip.partial'
+sha = lambda data: hashlib.sha256(data).hexdigest()
+shots = (src / 'views.txt').read_text().split()
+assert len(set(shots)) == 30
+fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pin', 'Pot'}
+for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
+                           ('Dough-Days.glb', {'Bowl','Rise'}),
+                           ('Dough-Days-Serve.glb', {'Remainder','Tartine'})]:
+    data = (studio / filename).read_bytes()
+    magic, ver, length, size, kind = struct.unpack_from('<4sIII4s',data)
+    assert (magic, ver, length, kind) == (b'glTF', 2, len(data), b'JSON')
+    scene = json.loads(data[20:20+size])
+    names = {node.get('name') for node in scene['nodes']}
+    assert (fixed | required) <= names, filename
+    assert len(scene['cameras']) == 5
+    assert all('uri' not in image for image in scene['images'])
+    print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
+with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
+    geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
+    assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
+files = ['Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
+         'Dough-Days-Serve.glb','stages.glb','scene.json','parts.csv']
+entries = {name:studio/name for name in files}
+entries['guide.md']=src/'README.md'
+entries['licenses/Three.txt']=src/'node_modules/three/LICENSE'
+entries['licenses/Newsreader.txt']=src/'node_modules/@fontsource-variable/newsreader/LICENSE'
+for shot in shots:
+    name='views/'+shot+'.jpg'
+    img=studio/name
+    assert img.stat().st_size>16384 and img.stat().st_mtime >= (studio/'stages.glb').stat().st_mtime, name
+    entries[name]=img
+for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md'):
+    for f in src.glob(pattern):
+        entries['source/'+f.name]=f
+digest=[]
+with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+    for name,path in sorted(entries.items()):
+        data=path.read_bytes()
+        z.writestr(name,data)
+        digest.append(sha(data)+'  '+name+'\n')
+    z.writestr('SHA256SUMS',''.join(digest))
+with zipfile.ZipFile(temp,'r') as z:
+    assert z.testzip() is None
+    for row in digest:
+        expected,name=row.rstrip().split('  ',1)
+        assert sha(z.read(name))==expected,name
+temp.replace(output)
+print(output.name,output.stat().st_size,sha(output.read_bytes()))

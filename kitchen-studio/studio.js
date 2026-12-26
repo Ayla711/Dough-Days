@@ -26,7 +26,7 @@ async function start(){
    if(arrows.visible){renderer.autoClear=false;renderer.clearDepth();renderer.render(arrows,cam);renderer.autoClear=true}
    const a=cam.position.clone().sub(ctrl.target).normalize()
    $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
-   canvas.dataset.ready=view+'-'+step
+   canvas.dataset.part=part||'';canvas.dataset.ready=view+'-'+step
    $('#status').hidden=true;$('#tags').replaceChildren()
    if($('#labels').checked)for(const id of ['Camomile','Butter','Salt','Pot','Tea','Pin',stageKey[step]]){
     const pt=bounds[id].getCenter(V()).project(cam)
@@ -83,7 +83,9 @@ async function start(){
   }else{
    const q=meta.views[view];cam.position.copy(world(q.position));aim=world(q.target)
    if(q.el===90)cam.position.z+=.00001
-   wide=q.ortho*(view==='A'?.84:.95);tall=q.ortho/1.5
+   wide=q.ortho*(view==='A'?.84:1);tall=q.ortho/1.5
+   if(view==='A'&&step==='slice'){aim.z=cam.position.z=.121;cam.position.z+=.00001;tall=.56;wide=.8}
+   if(view==='all'){aim.y+=.04;cam.position.y+=.04;wide=4.66;tall=3.14}
   }
   cam.lookAt(aim);ctrl=new OrbitControls(cam,canvas);ctrl.target.copy(aim)
   ctrl.minZoom=.38;ctrl.maxZoom=15;ctrl.minDistance=.18;ctrl.maxDistance=9;ctrl.update()
@@ -91,7 +93,8 @@ async function start(){
   relight(aim,close?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   for(const q of $$('[data-view]'))q.setAttribute('aria-pressed',!part&&q.dataset.view===view)
   for(const q of $$('[data-step]'))q.setAttribute('aria-pressed',q.dataset.step===step)
-  $('#glb').href=step==='serve'?'Dough-Days-Serve.glb':'Dough-Days.glb'
+  $('#glb').href=step==='serve'?'Dough-Days-Serve.glb':step==='rise'?'Dough-Days.glb':'stages.glb'
+  $('#glb').textContent=['slice','knead'].includes(step)?'全部阶段 GLB ↓':'GLB ↓'
   describe(id||stageKey[step]);resize()
   if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view))
  }

@@ -75,4 +75,4 @@ for key,stage in [('RestKnead','knead'),('RestRise','rise'),('RestServe','serve'
     board(key,(944,-195,900),.053,stage)
     knife(dict(knead='KnifeKnead',rise='BreadKnife',serve='KnifeServe')[stage],(989,-275 if stage=='serve' else -166,922.2),-.116,stage)
 board('Board',(0,-102,900),.07,'slice')
-knife('KnifeSlice',(51,-287,900),-.14,'slice')
+knife('KnifeSlice',(51,-317,900),-.14,'slice')

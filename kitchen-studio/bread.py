@@ -66,5 +66,14 @@ for x,y,r in [(-53,20,16),(-18,28,16),(24,23,19),(54,0,14),(14,-18,17),(-30,-17,
     disc('Fig skin',f(x,y,33),r,10,'74314a',2)
     disc('Pith',f(x,y,38),r*.96,1.3,'f7d09a',.6)
     disc('Fruit',f(x,y,39),r*.84,1.5,'tex_fig',.5)
-for a in [.4,1.4,2.52]:
-    egg('Mint',f(14*cos(a),-78+14*sin(a),18),(17,7,1.55),'629345',(0,.13,a))
+# Each blade touches the curved porcelain, sweeping away from the toast.
+for a,length,w,colour in [(-.14,34,7,'617f35'),(-1.24,26,6,'87a541'),(-2.74,30,7,'658a39')]:
+    def mint(t,b):
+        r=length*t;side=w*b*sin(pi*t)**.76*(1+.072*sin(14*pi*t))
+        x=22+r*cos(a)-side*sin(a)
+        y=-73+r*sin(a)+side*cos(a)
+        h=math.hypot(x,y)
+        z=.85+.16*max(0,h-84)+.223*max(0,h-96)
+        return f(x,y,z+(2.25-1.4*abs(b))*sin(t*pi))
+    sheet('Mint blade',[[mint(i/24,j/2)for j in range(-2,3)]for i in range(25)],colour,.36)
+    tube('Leaf vein',[mint(i/24,0)+V((0,0,.24))for i in range(21)],.33,'b7c668')
