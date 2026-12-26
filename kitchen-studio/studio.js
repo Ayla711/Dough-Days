@@ -11,10 +11,10 @@ async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  const canvas=renderer.domElement;display.prepend(canvas)
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=144').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=144')])
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=145').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=145')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
- const detail={Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,36,.278,.188],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[18,46,.375,.283],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
+ const detail={Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,36,.278,.188],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[18,46,.375,.283],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
@@ -46,20 +46,27 @@ async function start(){
   P.aspect=ar;P.fov=2*Math.atan(Math.tan(14.9*Math.PI/180)*Math.max(1,1.28/ar))*180/Math.PI
   cam.updateProjectionMatrix();draw()
  }
- const targetOverrides={Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.526,.946,.113]}
+ const targetOverrides={Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.526,.946,.113]}
+ // A second inspection angle on the same physical sugar jar.
+ const owner=k=>k==='Rim'?'Sugar':k
  function describe(k){
-  const obj=meta.parts[k]
+  const obj=meta.parts[owner(k)]
   select.value=k
   $('#detail').replaceChildren()
   const strong=document.createElement('strong');strong.textContent=obj.title
+  if(k==='Rim'){
+   strong.textContent='糖罐 · 瓶口特写'
+   $('#detail').append(strong,'拖动旋转，查看瓶口顶面与下方透明卷边。')
+   return
+  }
   const dims=bounds[k].getSize(V())
   $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
  }
  function go(stage='rise',v='B',id=null){
   if(!stageKey[stage])stage='rise'
   if(!meta.views[v]&&v!=='table')v='B'
-  if(id&&!groups[id])id=null
-  if(id&&meta.parts[id].stage!=='fixed')stage=meta.parts[id].stage
+  if(id&&!groups[owner(id)])id=null
+  if(id&&meta.parts[owner(id)].stage!=='fixed')stage=meta.parts[owner(id)].stage
   if(v==='table')stage='serve'
   step=stage;view=id?'all':v;part=id
   select.replaceChildren()
@@ -67,6 +74,7 @@ async function start(){
    const show=['fixed',step].includes(obj.stage)
    groups[k].visible=show&&!(k==='Vista'&&!part&&['plan','sun','all'].includes(view))&&!(k==='PotLid'&&open)
    if(show&&!['PotLid','Vista'].includes(k))select.add(new Option(obj.title,k))
+   if(k==='Sugar')select.add(new Option('糖罐 · 瓶口特写','Rim'))
   }
   arrows.visible=view==='sun'
   ctrl?.dispose()
@@ -74,8 +82,8 @@ async function start(){
   const close=id||view==='table'&&'table'
   let aim
   if(close){
-   aim=targetOverrides[close]?V(...targetOverrides[close]):bounds[close].getCenter(V())
-   const sz=close==='table'?1:bounds[close].getSize(V()).length()
+   aim=targetOverrides[close]?V(...targetOverrides[close]):bounds[owner(close)].getCenter(V())
+   const sz=close==='table'?1:bounds[owner(close)].getSize(V()).length()
    const spec=detail[close]||[19,42,sz*1.3,sz*.9]
    let az=spec[0]*Math.PI/180,el=spec[1]*Math.PI/180
    wide=spec[2];tall=spec[3]

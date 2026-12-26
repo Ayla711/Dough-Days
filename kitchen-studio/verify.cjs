@@ -15,7 +15,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[23]-(Salt|Sugar|Butter|B-slice)\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[234]-(Salt|Sugar|Butter|B-slice|Rim|table-serve)\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -39,6 +39,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.waitForFunction(value=>document.getElementById('angle').innerText===value,angle)
  console.log('Orbit and reset OK')
  for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
+ await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
  await p.click('#together');await frame('table','serve')
  await p.selectOption('#objects','Pot');await p.click('#inspect');await frame('all','serve','Pot')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
@@ -53,7 +54,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),30)
+ assert.equal(await p.locator('#roll a').count(),31)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -69,22 +70,22 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  assert.equal(await split.inputValue(),'51')
  assert.equal(await p.locator('#jump').inputValue(),'Salt')
  await p.selectOption('#jump','Sugar')
- await p.waitForSelector('#old[src$="143-Sugar.jpg"]')
+ await p.waitForSelector('#old[src$="144-Sugar.jpg"]')
  await p.locator('#old').evaluate(el=>el.decode())
  await fit()
- for(const id of ['Butter','B-slice']){
+ for(const [id,version] of [['Butter','143'],['B-slice','143'],['Rim','144'],['table-serve','144']]){
   await p.selectOption('#jump',id)
-  await p.waitForSelector('#old[src$="143-'+id+'.jpg"]')
+  await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
   await fit()
  }
  await p.click('#compare')
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.3/14.4 comparison, keyboard and mobile OK')
+ console.log('14.3 and 14.4 comparisons with 14.5, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 30 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 31 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

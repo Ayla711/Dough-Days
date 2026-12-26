@@ -1,4 +1,4 @@
-import {pen,pantryMaterial,mouth,rimColour} from './pantry.js'
+import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bouquetOcclusion} from './occlusion.js'
@@ -259,6 +259,7 @@ export function paint(gltf,meta,scene,renderer){
        ${rimColour}
        outgoingLight=mix(mix(tintGlass,umber,min(1.,1.38*ink)),vec3(1.06,.96,.68),min(1.,white));
        diffuseColor.a=clamp(wash*(.32+.68*front)+.9*ink+.96*white,0.,.985);
+       ${groundSeat}
        geom=vec4(0.);
      #endif
      #include <opaque_fragment>`)

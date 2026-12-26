@@ -73,25 +73,45 @@ export function makeInk(renderer){
   }
   ink*=1.-.94*blur;
   col=mix(col,min(vec3(.044,.022,.018),col*.21),ink*(1.23-.23*ink));
-  // Orient the pen across the projected silhouette. Lighter, thinner
-  // strokes face the sun. Read the two IDs separately even at an overlap.
+  // Each vessel is its own multisampled coverage field. Estimate the subpixel
+  // position of its contour from integrated area, not just the contrast of
+  // two neighbouring texels. Otherwise slanting edges pulse between 1 and 2 px.
   float scale=clamp(1./(800.*d.y),.74,1.75);
   vec2 cov=ids(p);
-  vec2 H=boundary(x*scale),V=boundary(y*scale);
+  vec2 H=boundary(3.*x),V=boundary(3.*y);
   vec2 amp=H*H+V*V;
-  if(max(amp.x,amp.y)>.0001||dot(cov,vec2(1.))>.01){
-   vec2 inward=amp.x>amp.y?vec2(H.x,V.x):vec2(H.y,V.y);
-   vec2 normal=inward*inversesqrt(dot(inward,inward)+.0001);
-   float dark=clamp(.55+.5*dot(normal,normalize(ray.xy)),0.,1.);
-   float radius=scale*(.72+.411*dark+.117*gesture);
-   vec2 diff=abs(boundary(d*normal*radius));
-   float outline=smoothstep(.03,1.03,max(diff.x,diff.y));
-   float filled=max(cov.x,cov.y);
+  float filled=max(cov.x,cov.y);
+  if(max(amp.x,amp.y)>.001||filled>.001){
+   float outline=0.;
+   float dark=.5;
+   if(max(amp.x,amp.y)>.001){
+    // Trace the more complete transition at a crossing. In the shared
+    // section both channels can be strong, so prefer the front jar.
+    vec2 channel=amp.y>=.94*amp.x?vec2(0.,1.):vec2(1.,0.);
+    vec2 inward=vec2(dot(H,channel),dot(V,channel));
+    vec2 axis=abs(inward.x)>=abs(inward.y)?vec2(1.,0.):vec2(0.,1.);
+    vec2 side=axis.yx;
+    // A local line fit using three parallel transects. Interpolate across
+    // the tangent to smooth quantised MSAA samples without blurring the image.
+    vec3 area=vec3(-4.5);
+    for(int j=-4;j<=4;j++){
+     vec2 at=p+float(j)*axis*d;
+     vec2 t=1.375*side*d;
+     area+=vec3(dot(ids(at-t),channel),dot(ids(at),channel),dot(ids(at+t),channel));
+    }
+    float slope=clamp((area.z-area.x)/2.75,-1.,1.);
+    vec2 normal=normalize(axis*sign(dot(inward,axis))+side*slope);
+    float sd=dot(area,vec3(.29,.42,.29))*abs(dot(normal,axis));
+    dark=clamp(.54+.49*dot(normal,normalize(ray.xy)),0.,1.);
+    // Keep the taper tied to the sun. Depth behind clear glass can jump by
+    // metres at the counter edge, so it must not drive width or brush noise.
+    float halfStroke=scale*(.692+.362*dark);
+    outline=1.-smoothstep(halfStroke-.77,halfStroke+.77,abs(sd));
+   }
    vec3 base=src.rgb/max(.09,src.a);
    float regular=1.-smoothstep(.00028,.00076,unit);
-   // Suppress depth edges belonging to the table and fill inside clear glass.
    col=mix(col,base*(1.-.058*occ),max(outline,filled)*.92);
-   float pressure=clamp(.78+.16*dark+.087*gesture,.62,.98);
+   float pressure=.778+.166*dark;
    vec3 tone=mix(sqrt(max(col,vec3(0.))),vec3(.241,.124,.077),
                  outline*pressure*(.78+.22*regular)*(1.-blur));
    col=tone*tone;

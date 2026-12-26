@@ -8,7 +8,7 @@ output = studio / 'Dough-Days-kit.zip'
 temp = src / 'Dough-Days-kit.zip.partial'
 sha = lambda data: hashlib.sha256(data).hexdigest()
 shots = (src / 'views.txt').read_text().split()
-assert len(set(shots)) == 30
+assert len(shots) == len(set(shots)) == 31
 fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pin', 'Pot'}
 for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
                            ('Dough-Days.glb', {'Bowl','Rise'}),
@@ -21,6 +21,13 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
     assert (fixed | required) <= names, filename
     assert len(scene['cameras']) == 5
     assert all('uri' not in image for image in scene['images'])
+    for jar in ('Glass Sugar', 'Glass Salt'):
+        mesh = next(m for m in scene['meshes'] if m.get('name') == jar)
+        roughness = {}
+        for prim in mesh['primitives']:
+            mat = scene['materials'][prim['material']]
+            roughness[mat['name']] = mat['pbrMetallicRoughness'].get('roughnessFactor', 1)
+        assert roughness['frostedRim'] > .5 and roughness['glass'] < .05, (filename, jar)
     print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}

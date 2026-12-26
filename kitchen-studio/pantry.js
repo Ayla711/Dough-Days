@@ -1,6 +1,23 @@
 // Screen-space line width on the turned surfaces. Distances live on the
 // actual vessel, so a stroke follows its ellipse even with the camera tilted.
 export const pen = `
+#ifdef CLEAR_WALL
+float glassHash(vec2 i){
+ vec3 s=fract(i.xyx*vec3(.1031,.1030,.0973));
+ s+=dot(s,s.yzx+33.33);
+ return fract((s.x+s.y)*s.z);
+}
+// Filter the smallest etched pits when the camera retreats. Sampling the
+// horizontal face in millimetres keeps the pattern fixed during an orbit.
+float groundNoise(vec2 mm,float pitch,float footprint){
+ vec2 samplePos=mm/pitch;
+ vec2 i=floor(samplePos),f=fract(samplePos);
+ vec2 w=f*f*(3.-2.*f);
+ float u=mix(glassHash(i),glassHash(i+vec2(1.,0.)),w.x);
+ float v=mix(glassHash(i+vec2(0.,1.)),glassHash(i+vec2(1.,1.)),w.x);
+ return (mix(u,v,w.y)-.5)*(1.-smoothstep(.65,2.05,footprint/pitch));
+}
+#endif
 float nib(float path,float halfWidth){
  vec2 gradient=vec2(dFdx(path),dFdy(path));
  float radius=abs(path)/max(length(gradient),.00001);
@@ -160,4 +177,28 @@ export const rimColour = `
  wash+=pooled*.42;
  tintGlass=mix(tintGlass,mix(amber,cream,crown),thickness);
  wash+=thickness*(.19+.20*crown+.05*wet-.06*grazing);
+`
+
+// The flat ground seat scatters the window light and picks up a soft brown
+// bounce from the cork. The rounded glass below retains its polished flashes.
+export const groundSeat = `
+ vec2 mm=1000.*(pos.xz-foot.xy);
+ float footprint=max(length(dFdx(mm)),length(dFdy(mm)));
+ float topMask=smoothstep(.911,.9197,h)*smoothstep(.64,.91,N.y);
+ float ground=topMask*smoothstep(.682,.696,radius)*(1.-smoothstep(.752,.772,radius));
+ float pore=groundNoise(mm,.273,footprint);
+ float mist=groundNoise(mm,.748,footprint);
+ float cloud=groundNoise(mm,2.37,footprint);
+ float frostTexture=.415*pore+.165*mist+.091*cloud;
+ float outer=smoothstep(.7,.754,radius);
+ float lit=dot(normalize(rel),normalize(ray.xz));
+ float broad=.5+.5*lit;
+ float scattering=clamp(.44+.33*broad+.195*outer+frostTexture,.065,1.);
+ vec3 matte=mix(vec3(.38,.206,.102),vec3(.967,.821,.58),scattering);
+ matte*=1.-vec3(.22,.28,.31)*(1.-smoothstep(.695,.718,radius));
+ // Very small bright grains, with no coherent specular band on the flat.
+ matte+=vec3(.072,.068,.059)*smoothstep(.24,.41,pore);
+ float opacity=.89+.037*mist+.035*outer;
+ outgoingLight=mix(outgoingLight,matte,ground);
+ diffuseColor.a=mix(diffuseColor.a,opacity,ground);
 `

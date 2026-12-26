@@ -2,6 +2,7 @@ B
 Camomile
 Butter
 Salt
+Rim
 A
 B-slice
 table-serve
