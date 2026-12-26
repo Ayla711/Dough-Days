@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dough Days · opening film cameras</title><link rel="icon" href="data:,">
+<style>
+body{--ink:#392b21;--rule:#e2d5c3;background:#f6f1e7;color:var(--ink);font:14px/1.5 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;margin:0}
+header{display:flex;gap:12px;align-items:baseline;padding:10px 16px}
+h1{font-size:17px;margin:0}
+main{padding:0 16px 16px;max-width:1280px;margin:auto}
+#stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 33%,#fffcf3,#efe7da)}
+#stage canvas,#veil{position:absolute;inset:0;width:100%;height:100%;display:block}
+#veil{opacity:0;pointer-events:none;object-fit:cover}
+#status{position:absolute;inset:0;display:grid;place-items:center}
+#status[hidden]{display:none}
+#chip,#caption,#standin{position:absolute;color:#fff;text-shadow:0 1px 6px rgba(40,24,12,.75)}
+#chip{left:4%;top:6%;font-size:clamp(10px,1.3vw,16px);letter-spacing:.06em;text-transform:uppercase;background:rgba(57,43,33,.55);padding:.2em .7em;border-radius:99px}
+#caption{left:8%;right:8%;bottom:8%;text-align:center;font-size:clamp(13px,2.1vw,27px);font-weight:600}
+#caption.title{bottom:auto;top:30%;font-size:clamp(24px,6vw,76px);font-family:Georgia,serif;font-weight:400}
+#standin{right:3%;top:6%;font-size:clamp(9px,1.1vw,14px);background:rgba(150,60,30,.82);padding:.2em .7em;border-radius:4px;text-shadow:none}
+#stage.bare #chip,#stage.bare #caption{display:none}
+#stage.clean #standin{display:none}
+body.fill header,body.fill #bar,body.fill #shots,body.fill p{display:none}
+body.fill main{padding:0;max-width:none}
+body.fill #stage{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0}
+#bar{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
+#scrub{flex:1;min-width:160px}
+#clock{font-variant-numeric:tabular-nums;width:100%;color:#6b5a4b}
+#shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+button{font:inherit;color:inherit;background:#fffaf3;border:1px solid var(--rule);border-radius:6px;padding:5px 10px;cursor:pointer;text-align:left}
+button[aria-pressed=true]{background:#38523e;border-color:#38523e;color:#fff}
+button.standin{border-style:dashed}
+p{color:#6b5a4b;margin:10px 0 0}
+</style></head>
+<body><header><h1>Dough Days</h1><span>opening film cameras</span><span id="sum"></span></header>
+<main><div id="stage"><img id="veil" alt=""><div id="chip" hidden></div><div id="caption"></div><div id="standin" hidden></div><div id="status">Opening the kitchen…</div></div>
+<div id="bar"><button id="play">Play shot</button><button id="all">Play the whole film</button><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the shot"><label><input id="text" type="checkbox" checked> web text</label><span id="clock"></span></div>
+<nav id="shots" aria-label="Shots"></nav>
+<p>Cameras only: the models, materials and light are the kitchen’s own. A dashed shot shows a stand-in stage until its own stage is modelled. The chip and caption are the web player’s text, never part of a render.</p>
+</main><script src="film.js"></script></body></html>
