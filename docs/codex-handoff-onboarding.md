@@ -10,7 +10,7 @@ The opening CG is the game’s onboarding: a film of about 47 seconds, rendered 
 
 It also needs two models that already exist in the scene, the bread knife and the butter knife, as standalone files, so that the player can pick them up to cut and to spread.
 
-**What changed in this revision (2026-12-26).** Ayla restored Codex’s work to that branch and asked for the plan to be checked against it. Claude read the whole `kitchen-studio` folder at commit `74c1d5a`, read only, and looked at the 30 rendered views in its kit. The cameras are now given in the scene’s own coordinates and start from its own views. Four of the film’s stages already exist in the scene (knead, rise, slice, serve), so the bare dough is no longer new work. Six stages are still to be modelled, or five if s11 uses the oven and pot. Shot ids, lengths and file names are unchanged.
+**What changed in this revision (2026-12-26).** Ayla restored Codex’s work to that branch and asked for the plan to be checked against it. Claude read the whole `kitchen-studio` folder at commit `74c1d5a`, read only, and looked at the 30 rendered views in its kit. The cameras are now given in the scene’s own coordinates and start from its own views. Four of the film’s stages already exist in the scene (knead, rise, slice, serve), so the bare dough is no longer new work. Six stages are still to be modelled, or five if s11 shows the Dutch oven closed, as it stands now. Ayla wants the Dutch oven in the full bake (2026-12-26), so the bake shot is built round the pot. Shot ids, lengths and file names are unchanged.
 
 **Division of work (Ayla, 2026-12-23).** 3D modelling and rendering belong to Codex only. Claude builds the web page and the onboarding flow and wrote this plan. Claude does not edit, rebuild, commit or push any 3D file.
 
@@ -44,7 +44,7 @@ All of this comes from `kitchen-studio` at commit `74c1d5a` (package version 14.
 | Sugar and salt jars, butter dish | On the side table: (0.70, 0.18), (0.84, 0.13), (1.03, 0.20) |
 | Butter knife (`Spreader`) | On the side table beside the butter, from (1.13, 0.17) to (1.20, 0.00), 18 cm long. Always there |
 | Side board with the bread knife | Walnut board at (0.94, -0.20) on the side table in the knead, rise and serve stages, the bread knife lying on it, 37 cm long |
-| Dutch oven | On the hob at (-1.82, 0.15), with a lid the viewer can lift |
+| Dutch oven | On the hob at (-1.82, 0.15): white enamel, 28 cm across and 11 cm high without its lid, 25 cm across and 10 cm deep inside. The viewer’s 揭开锅盖 button takes the lid off |
 | Also fixed | Shelf with four jars and a towel over the sink, a rosemary pot on the window sill |
 
 **Stages** (the viewer’s 制作阶段 buttons). Everything above is always shown; a stage adds:
@@ -100,7 +100,7 @@ The film is the onboarding. It runs 46.5 seconds in three acts: the kitchen, one
 8. **s08 Rise, 3.0 s.** The dough domed in the olive bowl, in the viewer’s own close-up of the bowl. Web text: “Rise. Let it rest.”
 9. **s09 Shape and proof, 3.0 s.** The tightened round loaf resting seam up in a floured cane basket. Web text: “Shape and proof. Draw it tight, then rest it in the basket.”
 10. **s10 Dust and score, 3.0 s.** A steep view of the floured loaf with its cuts. Web text: “Dust and score. Flour it and cut the top.”
-11. **s11 Bake, 3.5 s.** A low view of the whole baked loaf against the window’s light. If the whole loaf cannot be made, the Dutch oven on the hob stands in. Web text: “Bake. Watch it rise and brown.”
+11. **s11 Bake, 3.5 s.** The Dutch oven on the hob with its lid off and the baked loaf inside. The camera rises to look down into the pot. If the loaf cannot be made in time, the pot stands closed. Web text: “Bake. Watch it rise and brown.”
 12. **s12 Slice, 3.5 s.** From the whole walnut board, with the loaf, the slice and the bread knife, in to the cut face and its crumb. Web text: “Slice. Pick up the bread knife.”
 13. **s13 Top and serve, 3.5 s.** From the wide view of plate, side board, butter and butter knife, in to the fig tartine on its plate. Web text: “Top it. Pick up the butter knife.”
 
@@ -128,7 +128,7 @@ The sketches show the end framing of each shot, not the look. Dough and bread ar
 | `rise` | s08 | Yes | Bowl and risen dough |
 | `proof` | s09 | New, with a new prop | A round cane basket of about 23 cm across and 8.5 cm high, floured, a round loaf lying seam up inside it |
 | `score` | s10 | New | The raw round loaf on the wood, about 23 cm across and 9 cm high, dusted with flour, with the same curved cuts as the `Scoring` of the baked loaf |
-| `bake` | s11 | New. Or none: see s11 in the table | The whole baked loaf on the walnut board at the stage centre: the `Half loaf` of `bread.py` made whole, 23 by 23 by 12 cm |
+| `bake` | s11 | New. Until it exists, s11 shows the pot closed | The Dutch oven on the hob with its lid off and the whole baked loaf inside it: the `Half loaf` of `bread.py` made whole, 23 by 23 by 12 cm, sitting on the pot’s floor so that its crown stands about 2 cm above the rim. The lid lies on the hob to the pot’s right, knob up |
 | `slice` | s12 | Yes | Board, half loaf, slice, bread knife |
 | `serve` | s13 | Yes | Plate and tartine; loaf and bread knife on the side board |
 
@@ -155,7 +155,7 @@ Each camera is given the way `studio.js` gives its close-ups: a target, two angl
 | s08 Rise | `rise` | 22.5 to 25.5 s; 4.2 s, 126 frames | Orthographic. The bowl’s close-up, wider: target (0, -0.102, 0.95), azimuth 20°, elevation 23°, width 0.66 | Same, width 0.53 | End: the bowl’s rim from 25 to 75 across, the top of the dough at 18 down, the bowl’s foot at 72 down |
 | s09 Shape and proof | `proof`, new | 25.5 to 28.5 s; 4.2 s, 126 frames | Orthographic. Target (0, -0.102, 0.94), azimuth -18°, elevation 38°, width 0.60 | Azimuth -5°, same elevation, width 0.54 | The basket a little under half the width, loaf seam up, cane rings and flour |
 | s10 Dust and score | `score`, new | 28.5 to 31.5 s; 4.2 s, 126 frames | Orthographic. Target (0, -0.102, 0.95), azimuth 8°, elevation 58°, width 0.58 | Same angles, width 0.50 | The floured top of the loaf with its cuts, flour on the wood round it |
-| s11 Bake | `bake`, new | 31.5 to 35.0 s; 4.7 s, 141 frames | Perspective. Target (0, -0.102, 0.96), azimuth -25°, elevation 12°, distance 0.85 | Azimuth -12°, same elevation and distance | The loaf’s height, crust and opened cuts, lit from behind by the window. Without the `bake` stage: the pot’s close-up in any stage, lid on, orthographic, target (-1.824, 0.147, 1.00), azimuth 20°, elevation 31°, width 0.86 closing to 0.72 |
+| s11 Bake | `bake`, new | 31.5 to 35.0 s; 4.7 s, 141 frames | Orthographic. The pot’s close-up, wider: target (-1.824, 0.147, 1.00), azimuth 20°, elevation 31°, width 0.86 | Target (-1.80, 0.13, 1.02), azimuth 12°, elevation 44°, width 0.68 | Start: the pot in the middle, a third of the frame wide, the loaf’s crown above its rim, the lid at the lower right. End: the camera has risen to look into the pot, whose rim runs from 27 to 67 across and 14 to 65 down, with the crust and its opened cuts in the middle and the lid leaving the frame. Without the `bake` stage: the same start in any stage with the lid on, closing to width 0.72 without a change of angle |
 | s12 Slice | `slice` | 35.0 to 38.5 s; 4.7 s, 141 frames | Orthographic. The board’s close-up, moved 4 cm toward the front: target (-0.04, -0.14, 0.91), azimuth 18°, elevation 46°, width 1.05 | The bread’s close-up: target (0, -0.09, 0.98), azimuth 13°, elevation 32°, width 0.50 | Start: the whole board with its grip, loaf, slice, and the bread knife from 33 / 63 to 65 / 83. End: the cut face at 50 / 45, the loaf’s top at 17 down, the slice lying in front at 79 down |
 | s13 Top and serve | `serve` | 38.5 to 42.0 s; 4.7 s, 141 frames | Orthographic. The `table` view: target (0.526, -0.113, 0.946), azimuth -14°, elevation 35°, width 1.64 | The tartine’s close-up: target (0, -0.102, 0.93), azimuth 18°, elevation 46°, width 0.56 | Start: plate at the left (10 to 27 across), the rest of the loaf on the side board at 75 / 45, butter at 75 / 24, butter knife from 82 / 27 to 88 / 36. End: the plate from 25 to 75 across, the tartine in the middle |
 | s14 Your turn | `knead` | 42.0 to 46.5 s; 5.7 s, 171 frames | Orthographic. Target (0, -0.102, 0.94), azimuth 35°, elevation 24°, width 0.62 | Target (0, -0.102, 0.926), azimuth 0°, elevation 31°, width 0.79. At rest for the last 1.0 s (30 frames) | End: the game’s view. The dough spans 34 to 66 across and sits 48 down. The rolling pin comes in from the right edge at mid height and runs to 64 / 17; the bouquet’s flowers touch the left edge. Everything else is wood and flour |
@@ -181,8 +181,8 @@ Fourteen films and their posters. The names are fixed, because the web player lo
 
 **Order of work**
 
-1. The nine shots whose stages exist: s01, s02, s03, s04, s08, s12, s13 and s14, and s11 as the pot’s close-up. Together they are a complete film of 31.5 seconds: the kitchen, the tools, the dough, the bowl, the oven, both knives and the hand-over.
-2. The new stages, cheapest first: `bake` (the half loaf made whole, which then replaces the pot in s11), `score` (the same loaf raw), `stretch`, `roll`, `fill`, and last `proof`, which needs a new prop.
+1. The nine shots whose stages exist: s01, s02, s03, s04, s08, s12, s13 and s14, and s11 with the pot closed. Together they are a complete film of 31.5 seconds: the kitchen, the tools, the dough, the bowl, the oven, both knives and the hand-over.
+2. The new stages, cheapest first: `bake` (the half loaf made whole and set in the open pot; it then replaces the closed pot in s11), `score` (the same loaf raw), `stretch`, `roll`, `fill`, and last `proof`, which needs a new prop.
 
 **Rendering from the viewer.** These are notes from reading the code, for Codex to weigh; how the frames are made is Codex’s choice. The branch’s own rules (`AGENTS.md`) ask for a checkpoint before a long render and a verified backup before a hand-over, and a film render is both.
 
@@ -276,7 +276,7 @@ Codex delivers picture and model files only; no game code has to change on its s
 - The film ends in the ink-style 3D kitchen, lit from the back right, and the game begins in the painted kitchen of the month, lit from the back left. The plan matches only the dough across that dissolve. If the change of kitchen reads as a jump, the web side can pass through a short warm-white bloom between the two; that needs no 3D work.
 - The 3D room is a cutaway: it has no wall to the right of the side table and no ceiling, and stands on cream paper. s01 and s02 are framed to stay inside it. s03 and the start of s13 show a strip of that paper past the side table’s end, exactly as the viewer’s plate-and-board view does.
 - The plate in the scene is a fig and pistachio tartine, and the loaf has currants. The game offers other toppings (jam, chocolate, black sesame, cream cheese, strawberry, blueberry, kiwi). The plan keeps the scene’s plate as it is, as a picture of the mood and not of the menu.
-- s11 shows the whole baked loaf if Codex can make it, and the Dutch oven on the hob if not. The game has put its Dutch oven away for now, so the loaf is the better match.
+- Ayla wants the Dutch oven used in the full bake (2026-12-26), so s11 is built round the pot: lid off, the loaf inside. The game’s own Dutch oven is switched off at present. Once it is back on, the caption of s11 can become “Bake. Lift the lid and watch it brown.”
 - The rolling pin lies to the right of the dough in the 3D scene and at the lower left in the game. The plan leaves it where the scene has it, so it is in the last frame of the film and gone in the game.
 - The film runs 46.5 seconds, which is long for an opening. Skip is always on screen, and the nine shots that need no new modelling already make a complete film of 31.5 seconds.
 - The title “Dough Days” and the captions are web text and can be reworded at any time without new renders.
