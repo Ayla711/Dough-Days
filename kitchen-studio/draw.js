@@ -98,6 +98,8 @@ export function paint(gltf,meta,scene,renderer){
        float a=kind>.5&&kind<1.5?-.07:-.21;
        mat2 rot=mat2(cos(a),-sin(a),sin(a),cos(a));
        vec3 eye=V;eye.xz=transpose(rot)*eye.xz;
+       vec3 span=delta-delta.yzx;
+       vec3 px=max(vec3(.000001),sqrt(dFdx(span)*dFdx(span)+dFdy(span)*dFdy(span)));
        delta+=.011*(1.-smoothstep(.03,.17,eye*sign(localBlock)));
        float up=step(delta.y,min(delta.x,delta.z));
        float flank=(1.-up)*step(delta.x,delta.z);
@@ -105,8 +107,7 @@ export function paint(gltf,meta,scene,renderer){
        localN.xz=rot*localN.xz;
        // Antialias the single bisector in screen pixels, independent of bevel width.
        vec3 gap=delta.xyz-delta.yzx;
-       vec3 px=max(vec3(.000001),sqrt(dFdx(gap)*dFdx(gap)+dFdy(gap)*dFdy(gap)));
-       vec3 stroke=1.-smoothstep(vec3(.12),vec3(1.08),abs(gap)/px);
+       vec3 stroke=1.-smoothstep(vec3(.19),vec3(1.23),abs(gap)/px);
        vec3 nearEdge=step(max(delta,delta.yzx),delta.zxy+px*.54);
        vec3 visible=smoothstep(.058,.21,eye*sign(localBlock));
        stroke*=nearEdge*visible*visible.yzx;
@@ -118,9 +119,9 @@ export function paint(gltf,meta,scene,renderer){
        col=diffuseColor.rgb*(cream+smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
        col*=.963+.037*max(0.,dot(N,V));
        if(kind>.5){
-         col*=1.-.091*(1.-smoothstep(0.,.003,localBlock.y+halfBlock.y));
+         col*=1.-.135*(1.-smoothstep(0.,.0023,localBlock.y+halfBlock.y));
        }
-       col=mix(col,vec3(.117,.046,.018),seam*(kind>.5?.64:.43));
+       col=mix(col,vec3(.117,.046,.018),seam*(kind>.5?.69:.45));
        edge=1.;
      #endif
      #ifdef BLOOMS
@@ -142,7 +143,7 @@ export function paint(gltf,meta,scene,renderer){
           vec3 b=i==0?vec3(.695,-.176,.066):vec3(.835,-.132,.0516);
           vec2 rel=(pos.xz-b.xy)/b.z;
           float r=length(rel);
-          col*=1.-vec3(.82,.91,.98)*(.48*(1.-smoothstep(.89,1.064,r))+.385*(1.-smoothstep(.67,1.55,length(rel+.085*ray.xz))));
+          col*=1.-vec3(.85,.94,.98)*(.54*(1.-smoothstep(.911,1.093,r))+.385*(1.-smoothstep(.67,1.55,length(rel+.085*ray.xz))));
         }
        }
      #endif
@@ -153,12 +154,12 @@ export function paint(gltf,meta,scene,renderer){
        vec3 base=mix(diffuseColor.rgb, mix(vec3(.764,.416,.153),vec3(.982,.828,.579),salt),.51);
        vec2 dr=(pos.xz-foot.xy)/foot.z;
        float shade=(1.-smoothstep(.64,.99,length(dr-vec2(.08,-.53))))*plane;
-       col=base*(mix(vec3(.92,.826,.716),vec3(1.076,1.085,1.16)-salt*.076,plane)+.050*grains);
+       col=base*(mix(vec3(.934,.873,.775),vec3(1.08,1.092,1.19)-salt*.138,plane)+.058*grains);
        col*=(.962+.038*facing)*(1.-shade*vec3(.073,.093,.107));edge=.16;
      #endif
      #ifdef CORK
        col=diffuseColor.rgb*mix(vec3(.63,.58,.56),vec3(1.16,1.14,1.),smoothstep(.28,.87,N.y));
-       col*=.94+.144*k+.06*facing;edge=.63;
+       col*=.934+.215*k+.052*facing;edge=.63;
      #endif
      #ifdef TOWEL
        float softSky=dot(N,normalize(vec3(.57,1.,-.38)));
@@ -199,15 +200,19 @@ export function paint(gltf,meta,scene,renderer){
        float heel=smoothstep(.028,.055,h)*(1.-smoothstep(.052,.107,h));
        float line=1.-smoothstep(.002,.006+aa,abs(h-.864));
        float lip=1.-smoothstep(.001,.005+aa,abs(h-.922));
-       float ink=max(max(lip,.82*seam),max(.85*line,footrim))*front;
-       ink=max(ink,1.-smoothstep(.015,.15,facing));
+       float ink=max(max(.72*lip,.58*seam),max(.56*line,footrim))*front;
+       ink=max(ink,.87*(1.-smoothstep(.01,.12,facing)));
        // Thin warm outline at the shoulder and outer wall, including the unfilled part.
        ink=max(ink,body*(1.-smoothstep(.001,.008+blurX,abs(abs(sx)-ra+.006)))*.89);
        float shade=smoothstep(.65,.81,h)*(1.-smoothstep(.81,.854,h));
-       float border=(1.-smoothstep(.002,.009+blurX,abs(abs(sx)-ra+.009)))*smoothstep(.14,.21,h);
+       float border=(1.-smoothstep(.001,.005+blurX,abs(abs(sx)-ra+.004)))*smoothstep(.012,.052,h);
        ink=max(ink,border);
        ink=max(ink,smoothstep(.82,.995,abs(sx))*.21);
-       float white=0.;
+       // Keep the inner wall lighter than the outer silhouette.
+       ink*=mix(.45,1.,smoothstep(.51,.68,along));
+       ink=max(ink,.82*border*(1.-.43*shade));
+       ink=max(ink,.87*footrim*front);
+       float white;
        float edgeL=abs(x+.952-.143*curve);
        float edgeR=abs(x-.907+.123*curve);
        float beamL=(1.-smoothstep(.012,.019+blurX,edgeL))*smoothstep(.40,.597,h)*arch;
@@ -215,7 +220,8 @@ export function paint(gltf,meta,scene,renderer){
        white=max(beamL,beamR);
        float leftFoot=1.-smoothstep(.012,.027+blurX,abs(x+.933));
        float rightFoot=1.-smoothstep(.015,.029+blurX,abs(x-.912));
-       white=max(white,max(leftFoot,rightFoot)*smoothstep(.038,.08,h)*(1.-smoothstep(.232,.286,h)));
+       white=max(white,max(.53*leftFoot,rightFoot)*smoothstep(.038,.08,h)*(1.-smoothstep(.234,.294,h)));
+       white=max(white,.82*leftFoot*smoothstep(.083,.104,h)*(1.-smoothstep(.13,.15,h)));
        white=max(white,(1.-smoothstep(.004,.015+blurX,abs(x-.924)))*smoothstep(.304,.314,h)*(1.-smoothstep(.337,.351,h)));
        float shoulder=1.-smoothstep(.77,1.04,length(vec2((x+.758+curve*.038)/.034,(h-.72)/.020)));
        float fleck=1.-smoothstep(.67,1.16,length(vec2((x+.694)/.014,(h-.686)/.011)));
@@ -225,18 +231,19 @@ export function paint(gltf,meta,scene,renderer){
        ink=max(ink,accent*front*.9);
        float breakL=smoothstep(-.98,-.8,sx)*(1.-smoothstep(-.42,-.28,sx));
        float breakR=smoothstep(.18,.89,sx);
-       float strips=.53+.81*breakL+.51*breakR;
+       float strips=.31+.93*breakL+.75*breakR;
        float zone=step(.06,foot.z);
        white=max(white,(.7+.3*zone)*smoothstep(.941,.96,abs(x))*(1.-smoothstep(.982,.996,abs(x)))*smoothstep(.071,.11,h)*(1.-smoothstep(.217,.266,h)));
        white=max(white,(.22+.41*breakL+.49*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
        white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.841))));
-       white=max(white,(.18+breakL+breakR)*(1.-smoothstep(.002,.008+aa,abs(h-.022))));
-       float wash=.055+.11*side+.24*heel+.17*neck+.095*max(0.,N.y)+.14*shade;
+       white=max(white,(.07+breakL+breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.025))));
+       float wash=.045+.14*side+.30*heel+.21*neck+.095*max(0.,N.y)+.16*shade;
+       wash+=.19*smoothstep(.4,.57,h)*(1.-smoothstep(.705,.80,h));
        wash+=.15*curve*(1.-smoothstep(.81,.90,h));
        wash+=.158*(1.-smoothstep(.022,.042+blurX,abs(x+.73+.03*curve)))*body;
        // Permit a faint second wall behind the stopper, never an opaque white stripe.
        white*=front*min(1.,length(V.xz)*1.45);
-       outgoingLight=mix(mix(vec3(.85,.52,.23)*(1.-.57*shade-.36*neck-.27*heel),vec3(.044,.012,.005),min(1.,1.26*ink)),vec3(1.06,.96,.68),min(1.,white));
+       outgoingLight=mix(mix(vec3(.872,.564,.272)*(1.-.42*shade-.39*neck-.32*heel),vec3(.058,.021,.008),min(1.,1.15*ink)),vec3(1.06,.96,.68),min(1.,white));
        diffuseColor.a=clamp(wash*(.32+.68*front)+.9*ink+.96*white,0.,.985);
        geom=vec4(0.);
      #endif
