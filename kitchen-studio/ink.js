@@ -33,6 +33,9 @@ export function makeInk(renderer){
     float turn=max(crease.x,crease.y);
     float power=clamp(.17+.52*c.w+.29*away+.19*gesture-.13*c.z,.16,.96);
     float line=max(edge*power,turn*(.14+.41*c.w+.09*gesture));
+    // Butter and the dish have a single material-space stroke. Keep only their
+    // external silhouettes here, skipping the two lips of the rounded geometry.
+    if(c.w>.988)line=edge*power*smoothstep(5.,10.,max(dz.x,dz.y)/stepPx);
     ink=max(ink,line*(j>=2?.56:1.));
   }
   for(int i=0;i<9;i++){
