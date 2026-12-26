@@ -78,3 +78,86 @@ export const pantryMaterial = `
  #endif
 #endif
 `
+
+// Painted edge of the rolled lip. The nib follows the turned profile, while the
+// reflected window is view-relative. No projected ellipses or fixed screen marks.
+export const mouth = `
+ float theta=atan(rel.y,rel.x);
+ float grainA=.51*sin(17.*theta+2.8*salt)+.31*cos(57.*theta-1.7*salt)+.18*sin(129.*theta);
+ float grainB=.5*cos(13.*theta-4.*salt)+.31*sin(45.*theta)+.19*cos(96.*theta);
+ float q=sx/.785;
+ float sweep=.5+.5*cos(6.*theta-1.7*salt+1.2);
+ float wet=.5+.5*sin(3.*theta+1.6*salt-.4);
+ float profile=smoothstep(.706,.749,radius)*smoothstep(.802,.827,h);
+ float pass=profile*mix(smoothstep(-.22,.066,along),1.,smoothstep(.34,.86,N.y));
+ float p=size*(.44+.56*atScale);
+ float grazing=1.-smoothstep(.28,.71,N.y);
+ float drawOut=.5+.5*cos(7.*theta-1.3*salt);
+ float catchLight=smoothstep(.21,.27,abs(q+.21))*(1.-smoothstep(.51,.55,abs(q+.21)));
+ // Dark pooled ink just under the cork; then a lighter, intermittent trace
+ // around the outer turn. Offsetting the two gestures avoids a uniform double rim.
+ float seat=h-.905+.135*(radius-.775)+.00082*grainA;
+ float trail=h-.894+.118*(radius-.779)-.0011*grainB;
+ float fold=h-.833+.194*(radius-.755)+.00085*grainA;
+ float tip=h-.854-.115*(radius-.773)+.00083*grainB;
+ float weightA=p*(.76+.66*wet+.58*sweep+.32*grainB);
+ float weightB=p*(.53+.68*sweep+.29*grainA);
+ float bed=nib(seat,weightA);
+ float turn=nib(trail,weightB)*smoothstep(.18,.70,sweep)*smoothstep(.11,.64,abs(q));
+ float bottomTurn=nib(fold,weightB+.25*p)*(.73+.24*wet);
+ float flare=nib(tip,weightA*.89)*(.47+.45*wet);
+ float turnLoad=.71+.20*wet+.11*grainA-.17*catchLight;
+ float nick=smoothstep(.19,.33,drawOut)*smoothstep(.13,.61,abs(q));
+ turnLoad+=.16*nick;
+ float nibInk=max(max(bed*turnLoad,turn*.66),max(bottomTurn,flare));
+ float shading=max(.39*nib(seat-.002,weightA+1.45*p),
+                   .44*nib(fold+.006,weightB+1.65*p));
+ float dash=smoothstep(-.86,-.73,q)*(1.-smoothstep(-.59,-.483,q));
+ float slip=nib(fold+.014-.01*q,p*(.54+1.56*dash));
+ ink=max(ink,max(max(nibInk,shading),dash*slip*.81)*pass*small);
+ // The upward-facing glass catches diffuse light in a broad straw-coloured
+ // plane. Below the turn the brown of the stopper refracts through a narrow band.
+ float crown=smoothstep(.899,.913,h);
+ float cut=smoothstep(.872,.878,h)*(1.-smoothstep(.885,.892,h));
+ float profileTop=smoothstep(.846,.873,h)*(1.-smoothstep(.897,.913,h));
+ float refraction=(.4+.6*smoothstep(.52,.85,abs(q)))*profileTop;
+ float turnLight=.23+.062*grainA+.19*sweep;
+ float glintSide=smoothstep(.52,.695,abs(q))*(1.-smoothstep(.87,.94,abs(q)));
+ float edgeGlaze=(.09+.16*glintSide+.075*grainA)*profileTop;
+ float facet=abs(q+.786+.28*(h-.896)+.016*grainB);
+ float rimFacetR=abs(q-.876-.58*(h-.88)-.009*grainA);
+ float honey=1.-smoothstep(.023,.041,facet);
+ float flute=1.-smoothstep(.022,.047,rimFacetR);
+ float little=smoothstep(-.46,-.39,q)*(1.-smoothstep(-.315,-.31,q));
+ // The high light tapers and skips over the cylindrical front instead of
+ // closing into a uniform white ring. A second small lift turns up at the left.
+ float lift=smoothstep(-1.,-.84,q)*(1.-smoothstep(-.52,-.26,q));
+ float skim=smoothstep(.17,.72,q)*(1.-smoothstep(.84,.994,q));
+ float sparkPath=h-.850-.04*(radius-.761)-.0009*grainA;
+ float lightLine=nib(sparkPath,p*(.75+2.48*lift+1.55*skim+.47*grainB));
+ float fleckPath=trail-.0015+.006*q;
+ float rimGlint=nib(fleckPath,p*(1.26+.84*lift+.37*grainA));
+ float gleam=lightLine*clamp(.092+1.12*lift+.98*skim+.07*grainB,0.,1.);
+ gleam=max(gleam,rimGlint*(.51*lift+.21*little+.19*skim));
+ gleam=max(gleam,(honey*.53+flute*.31)*smoothstep(.846,.859,h)*(1.-smoothstep(.887,.911,h)));
+ // Polished glass gives intermittent flat facets, strongest at the bends.
+ float wedge=abs(q+.57+4.3*(h-.91)+.012*grainB);
+ float paleFacet=1.-smoothstep(.054,.065,wedge);
+ float glancing=step(.27,drawOut)*smoothstep(.62,.85,abs(q));
+ gleam=max(gleam,crown*(.046+.28*paleFacet+.081*glancing));
+ white=max(white,gleam*pass);
+`
+
+export const rimColour = `
+ vec3 amber=mix(vec3(.328,.114,.033),vec3(.577,.277,.103),refraction+.09*grainA);
+ amber=mix(amber,vec3(.827,.514,.245),.49*cut+edgeGlaze);
+ vec3 cream=mix(vec3(.443,.222,.086),vec3(.907,.612,.270),turnLight+.13*glintSide);
+ float thickness=pass*smoothstep(.834,.866,h);
+ // At the tangent the lower edge sees a dark sliver of reflected wood.
+ float internal=smoothstep(.802,.82,h)*(1.-smoothstep(.837,.856,h));
+ float pooled=internal*(.61+.19*sin(theta*4.))*(1.-.61*abs(q))*front;
+ tintGlass=mix(tintGlass,vec3(.216,.071,.022),pooled);
+ wash+=pooled*.42;
+ tintGlass=mix(tintGlass,mix(amber,cream,crown),thickness);
+ wash+=thickness*(.19+.20*crown+.05*wet-.06*grazing);
+`

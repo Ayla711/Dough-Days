@@ -6,7 +6,7 @@ module.exports=function timber(c,w,k,pitch,knot,path){
  const range=(a,b)=>a+(b-a)*random(),sign=()=>random()<.5?-1:1
  const {sin,cos,exp,PI}=Math
  const l=k*pitch
- const ink='#472016',umber='#602e1d',honey='#ffce83'
+ const ink='#502615',umber='#67351e',honey='#ffce83'
  // Cubic ramps give the nib a quick, loaded heel and a long taper. Vary the
  // pressure and the ink load separately to leave pale passages in wide strokes.
  function mark(a,b,curve,width,density,tint=ink,heel=range(.07,.81)){
@@ -21,27 +21,27 @@ module.exports=function timber(c,w,k,pitch,knot,path){
   for(let j=0;j<=n;j++){
    const t=j/n,x=a+(b-a)*t,q=(t<heel?t/heel:(1-t)/(1-heel))
    const lift=Math.pow(Math.max(0,q),.68)
-   const load=.30+.70*exp(-((t-heel)**2)/.039)+.29*sin(t*8+phase)**2
+   const load=.32+.69*exp(-((t-heel)**2)/.029)+.24*sin(t*8+phase)**2
    drift=.86*drift+range(-.05,.05)
    const y=curve(x,t)+.092*cos(.23*x+phase)+.064*sin(.57*x+phase)+drift
-   const pressure=width*lift**.58*load*(.93+.16*sin(.115*x+phase)+range(-.14,.14))
+   const pressure=width*lift**.48*load*(.93+.16*sin(.115*x+phase)+range(-.14,.14))
    top.push([x,y-pressure*.58]);bottom.push([x,y+pressure*.42])
   }
-  c.globalAlpha=density;c.fillStyle=fade;c.beginPath()
+  c.globalAlpha=density*(tint===honey?1:.87);c.fillStyle=fade;c.beginPath()
   c.moveTo(...top[0])
   for(const p of top.concat(bottom.reverse()))c.lineTo(...p)
   c.closePath();c.fill();c.globalAlpha=1
  }
  // A run is a family of lines with a shared bend, not a row of parallel rules.
  function run(x,length,y,weight,spread,count){
-  const end=x+length,base=path(y),bend=range(-1.2,1.4)
+  const end=x+length,base=path(y),bend=range(-2.1,2.3)
   const t=z=>(z-x)/length
-  const g=z=>base(z)+bend*sin(t(z)*3.8)+.44*sin(t(z)*11)
+  const g=z=>base(z)+bend*sin(t(z)*3.8)+.36*sin(t(z)*11)+.009*bend*(z-x)
   const heel=range(.11,.8),dark=weight>1.05
-  mark(x,end,g,weight,dark?.94:.76,ink,heel)
+  mark(x,end,g,weight,dark?.92:.79,ink,heel)
   const focus=x+length*heel
   if(dark){
-   mark(focus-length*.19,focus+length*.12,z=>g(z)+.35,.81,.78,ink)
+   mark(focus-length*.14,focus+length*.10,z=>g(z)+.68,.84,.63,ink)
    mark(focus-length*.17,focus+length*.26,z=>g(z)+1.12,.83,.56,honey)
   }
   const flip=sign()
@@ -50,13 +50,13 @@ module.exports=function timber(c,w,k,pitch,knot,path){
    const head=x+length*range(-.24,.61),tail=head+length*range(.28,.99)
    const release=range(-.25,.4),mode=random()
    const fork=(z,u)=>g(z)+offset*(mode<.39?.16+.84*sin(PI*u)**.77:mode<.74?.26+u+release:.12+(1-u)**2)
-   mark(head,tail,fork,weight*range(.49,.91),range(.57,.93),j%2?umber:ink)
+   mark(head,tail,fork,Math.min(weight,1.48)*range(.54,.87),range(.59,.87),j%2?umber:ink)
   }
   // Fine splinters on just one end of the cut. Preserve clean wood between runs.
   if(random()<.77){
-   const foot=focus+range(-14,14),side=sign()
+   const foot=focus+range(-23,24),side=sign()
    for(let j=0;j<4;j++){
-    const dx=range(-9,9)+foot+j*4.2,off=side*range(1.25,4.6),slope=range(-1.1,1.1)
+    const dx=range(-9,9)+foot+j*4.2,off=side*range(1.4,6.8),slope=range(-1.65,1.65)
     mark(dx,dx+range(6,35),(z,u)=>g(z)+off+slope*u,range(.5,1.14),range(.52,.87))
    }
   }
@@ -80,7 +80,12 @@ module.exports=function timber(c,w,k,pitch,knot,path){
     }
     const sliced=i===2||i===4
     mark(a,sliced?x+r*.37:b,stream,range(.82,1.66),range(.66,.97),ink,range(.24,.71))
-    if(sliced)mark(x+r*range(.57,1.2),b+1.4*r,z=>stream(z)+side*.59,.78,.78)
+    if(sliced){
+     // Stretch the last flick rather than tracing the arc past its tip and
+     // folding it back into a spurious V in the butter close-up.
+     const from=x+r*range(.57,1.2)
+     mark(from,b+1.4*r,(_,t)=>stream(from+(b-from)*t)+side*.59,.78,.78)
+    }
     if(i===0||i===3)mark(a+r,b-2*r,z=>stream(z)+.88,.79,.46,honey)
    }
   }
@@ -112,6 +117,19 @@ module.exports=function timber(c,w,k,pitch,knot,path){
    run(9,107,347,1.23,9.2,3)
    run(54,138,382,1.38,6.6,4)
   }
+ }
+ // Drag a nearly empty nib between selected runs. These long hairlines
+ // alternate between catching in the wood and slipping off it.
+ for(let i=0;i<w/158;i++){
+  const a=range(-197,w-128),b=a+range(164,420),depth=range(-5.2,5.6)
+  const y=l+range(10,pitch-9)
+  if(knot&&Math.abs(y-knot[1])<2.25*knot[2])continue
+  const curve=path(y),slope=range(-5.2,5.2)
+  const drift=z=>curve(z)+slope*((z-a)/(b-a)-.5)+depth*sin(3.05*(z-a)/(b-a))
+  mark(a,b,drift,range(.79,1.16),.75,umber,range(.18,.56))
+  const join=range(.24,.76)
+  mark(a-9,a+join*(b-a),(z,t)=>drift(z)+depth*(1-t),range(.79,1.21),.77)
+  if(random()<.53)mark(a+join*(b-a)-2,a+join*(b-a)+range(19,72),z=>drift(z)+.82,.85,.62)
  }
  if(knot)eye(knot)
  if(k){

@@ -1,4 +1,4 @@
-import {pen,pantryMaterial} from './pantry.js'
+import {pen,pantryMaterial,mouth,rimColour} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bouquetOcclusion} from './occlusion.js'
@@ -205,24 +205,10 @@ export function paint(gltf,meta,scene,renderer){
        float heel=smoothstep(.026,.045,h)*(1.-smoothstep(.049,.079,h));
        float shade=smoothstep(.65,.81,h)*(1.-smoothstep(.81,.854,h));
        float ink=0.;
-       // Trace the seat of the cork, the rolled rim, and the return under it.
-       // Pigment pools at the stopper. Use a wider translucent stroke below
-       // the fine pen line, then leave gaps where the window crosses the lip.
-       float lip=h-.899+.12*(radius-.768)+.0013*dry;
-       float bead=h-.851-.085*(radius-.757)+.0008*dry;
-       float line=h-.829+.24*(radius-.768)+.0007*dry;
        float bottom=h-.056+.22*(radius-.998)+.0009*dry;
-       float seat=nib(lip,width*1.08);
-       float roll=nib(bead,width*.98);
-       float returnLine=nib(line,width*.96);
        float footLine=nib(bottom,width*1.13);
-       float left=smoothstep(-.642,-.546,x)*(1.-smoothstep(-.48,-.36,x));
-       float wall=nib(line+.016,width*(.79+.88*left));
-       float penInk=max(max(.91*seat,.86*returnLine),max(.73*roll,.63*footLine));
-       float stain=max(max(.455*nib(lip,width*2.30),.37*nib(line+.010,width*2.72)),
-                       max(.37*nib(bottom,width*2.16),.23*nib(bead,width*3.15)));
-       ink=max(max(penInk,stain),wall*left*.76)*front*small;
-       ink*=.72+.28*atScale;
+       float rim=max(.63*footLine,.37*nib(bottom,width*2.16));
+       ink=rim*front*small*(.72+.28*atScale);
        ink=max(ink,.64*nib(h-.013+.142*(radius-.957),width*1.18)*front*small);
        ink=max(ink,.35*smoothstep(.924,.999,abs(sx)));
        ink=max(ink,.135*heel);
@@ -249,14 +235,9 @@ export function paint(gltf,meta,scene,renderer){
        white=max(white,(.11*facetL+.15*facetR)*glint);
        float breakL=smoothstep(-.98,-.8,sx)*(1.-smoothstep(-.42,-.28,sx));
        float breakR=smoothstep(.18,.89,sx);
-       float strips=.17+1.17*breakL+.87*breakR;
        float zone=step(.06,foot.z);
        white=max(white,(.7+.3*zone)*smoothstep(.941,.96,abs(x))*(1.-smoothstep(.982,.996,abs(x)))*smoothstep(.071,.11,h)*(1.-smoothstep(.217,.266,h)));
-       white=max(white,(.02+.47*breakL+.11*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
-       // A short glint turns down the side where the rounded lip catches light.
-       float lipGlint=1.-smoothstep(.009,.016+blurX,abs(x+.611+.29*(h-.86)));
-       white=max(white,lipGlint*smoothstep(.836,.857,h)*(1.-smoothstep(.897,.917,h)));
-       white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.848))));
+       ${mouth}
        white=max(white,(.059+1.28*breakL+.67*breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.037))));
        float wash=.046+.22*side+.41*heel+.19*neck+.11*max(0.,N.y)+.17*shade;
        wash+=.08*facetL*smoothstep(.014,.085,h)*(1.-smoothstep(.52,.59,h));
@@ -271,10 +252,7 @@ export function paint(gltf,meta,scene,renderer){
        white*=front*min(1.,length(V.xz)*1.45);
        float pool=smoothstep(.785,.814,h)*(1.-smoothstep(.817,.846,h));
        vec3 tintGlass=vec3(.824,.482,.231)*(1.-.39*shade-.14*neck-.074*heel-.19*pool);
-       float plug=1.-smoothstep(.599,.677,abs(sx));
-       float rimShade=front*plug*smoothstep(.84,.862,h)*(1.-smoothstep(.894,.919,h));
-       tintGlass=mix(tintGlass,vec3(.382,.139,.049),.69*rimShade);
-       wash+=.19*rimShade;
+       ${rimColour}
        outgoingLight=mix(mix(tintGlass,umber,min(1.,1.38*ink)),vec3(1.06,.96,.68),min(1.,white));
        diffuseColor.a=clamp(wash*(.32+.68*front)+.9*ink+.96*white,0.,.985);
        geom=vec4(0.);
