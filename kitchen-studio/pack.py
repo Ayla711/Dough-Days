@@ -27,7 +27,7 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
         for prim in mesh['primitives']:
             mat = scene['materials'][prim['material']]
             roughness[mat['name']] = mat['pbrMetallicRoughness'].get('roughnessFactor', 1)
-        assert roughness['frostedRim'] > .5 and roughness['glass'] < .05, (filename, jar)
+        assert .30 < roughness['frostedRim'] < .34 and roughness['glass'] < .05, (filename, jar)
     print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}

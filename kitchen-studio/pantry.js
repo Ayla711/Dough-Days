@@ -189,7 +189,7 @@ export const groundSeat = `
  float pore=groundNoise(mm,.273,footprint);
  float mist=groundNoise(mm,.748,footprint);
  float cloud=groundNoise(mm,2.37,footprint);
- float frostTexture=.415*pore+.165*mist+.091*cloud;
+ float frostTexture=.32*pore+.125*mist+.065*cloud;
  float outer=smoothstep(.7,.754,radius);
  float lit=dot(normalize(rel),normalize(ray.xz));
  float broad=.5+.5*lit;
@@ -197,8 +197,10 @@ export const groundSeat = `
  vec3 matte=mix(vec3(.38,.206,.102),vec3(.967,.821,.58),scattering);
  matte*=1.-vec3(.22,.28,.31)*(1.-smoothstep(.695,.718,radius));
  // Very small bright grains, with no coherent specular band on the flat.
- matte+=vec3(.072,.068,.059)*smoothstep(.24,.41,pore);
- float opacity=.89+.037*mist+.035*outer;
- outgoingLight=mix(outgoingLight,matte,ground);
- diffuseColor.a=mix(diffuseColor.a,opacity,ground);
+ matte+=vec3(.025,.022,.017)*smoothstep(.28,.42,pore);
+ // Let the clear lip underneath show through the fine satin finish.
+ // Keep a little more haze along the outer edge facing the light.
+ float haze=ground*(.47+.085*outer+.055*broad);
+ outgoingLight=mix(outgoingLight,matte,haze);
+ diffuseColor.a=mix(diffuseColor.a,.83+.02*mist,haze);
 `

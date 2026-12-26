@@ -34,9 +34,9 @@ def mat(k):
         c=rgb(pal.get(k,k));m.diffuse_color=c;bs.inputs[0].default_value=c
     bs.inputs['Roughness'].default_value=.28 if k in ('enamel','dish','milk','brass') else .81
     if k=='frostedRim':
-        bs.inputs['Transmission Weight'].default_value=.78
+        bs.inputs['Transmission Weight'].default_value=.90
         bs.inputs['IOR'].default_value=1.47
-        bs.inputs['Roughness'].default_value=.58
+        bs.inputs['Roughness'].default_value=.32
     if k=='glass':
         bs.inputs['Transmission Weight'].default_value=1;bs.inputs['IOR'].default_value=1.47;bs.inputs['Roughness'].default_value=.035
     if k in ['brass','steel']:bs.inputs['Metallic'].default_value=.43
