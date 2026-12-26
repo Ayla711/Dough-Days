@@ -1,0 +1,20 @@
+/* The opening film (opening.ts): it covers everything, the buttons included. */
+#intro { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #2a170f; color: #fff6e7; opacity: 0; transition: opacity .6s ease; }
+#intro.loading, #intro.on { opacity: 1; }
+#intro .reel > div { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
+#intro .reel img { position: absolute; left: 50%; top: 50%; max-width: none; will-change: transform; transform: translate(-50%, -50%); }
+#intro .reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+#intro .veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #2a170f00 45%, #2a170f66 100%), linear-gradient(#2a170f00 62%, #2a170f8c); pointer-events: none; }
+#intro h1 { position: absolute; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font: 500 clamp(44px, 8.5vw, 112px)/1 Newsreader, Georgia, serif; letter-spacing: -.035em; text-shadow: 0 2px 26px #2a170fb0; }
+/* A step's number and name, as the game's step bar has them, then what is done there. */
+#intro .words { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--bottom) + 62px); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+#intro .chip { padding: 5px 13px; border-radius: 11px; background: #422516c9; border: 1px solid var(--line); font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--wheat); font-variant-numeric: tabular-nums; }
+#intro .chip:empty { display: none; }
+#intro .caption { font: 450 clamp(19px, 2.3vw, 28px)/1.3 Newsreader, Georgia, serif; text-shadow: 0 1px 14px #2a170fd0; max-width: 30em; text-wrap: balance; }
+#intro .standIn { position: absolute; left: var(--edge); top: var(--top); padding: 5px 11px; border-radius: 9px; background: #2a170fb5; font-size: 12px; color: var(--muted); }
+#skipIntro { position: absolute; right: var(--edge); bottom: var(--bottom); height: 42px; padding: 0 12px 0 17px; gap: 8px; border-radius: 14px; background: #42251699; border: 1px solid var(--line); backdrop-filter: blur(12px); }
+#skipIntro:hover { background: #422516d9; }
+/* How far through the film is. */
+#intro .through { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--wheat); opacity: .75; transform-origin: 0 50%; transform: scaleX(0); }
+#message .again { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#message .again button { padding: 0 13px; min-height: 38px; background: #fff5dc12; gap: 9px; }
