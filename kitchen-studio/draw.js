@@ -42,10 +42,12 @@ export function paint(gltf,meta,scene,renderer){
    if(/^tex_tag/.test(name))defs.TAG=1
    if(key==='Pin')defs.TURNED=1
    if(/tex_dough|tex_crumb/.test(name))defs.SOFT_CRUMB=1
-   if(name==='tex_sugar'||name==='tex_salt'||name==='tex_cork')defs.CRYSTALS=1
+   if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
+   if(name==='tex_cork')defs.CORK=1
+   if(name==='tex_towel')defs.TOWEL=1
    mat.customProgramCacheKey=()=>'ink-kitchen-14'
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.051):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,{weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef BLOOMS
     attribute float canopy;varying float covered;
@@ -90,21 +92,27 @@ export function paint(gltf,meta,scene,renderer){
      col+=vec3(1.,.94,.78)*glaze*(.093*smoothstep(.91,.917,spec)+.24*smoothstep(.98,.99,spec))*light;
      vec3 formN=normal;float edge=weight;
      #ifdef BUTTER
+       // One colour decision and one crease per change of face. A grazing or hidden
+       // face on the far side of a bevel must not create an extra interior line.
        vec3 delta=halfBlock-abs(localBlock);
+       float a=kind>.5&&kind<1.5?-.07:-.21;
+       mat2 rot=mat2(cos(a),-sin(a),sin(a),cos(a));
+       vec3 eye=V;eye.xz=transpose(rot)*eye.xz;
+       delta+=.011*(1.-smoothstep(.03,.17,eye*sign(localBlock)));
        float up=step(delta.y,min(delta.x,delta.z));
        float flank=(1.-up)*step(delta.x,delta.z);
-       // Only the bisector of a rounded corner gets one line.
        vec3 localN=vec3(flank,up,1.-flank-up)*sign(localBlock);
-       float a=kind>.5&&kind<1.5?-.07:-.21;
-       localN.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*localN.xz;
+       localN.xz=rot*localN.xz;
        formN=mat3(viewMatrix)*localN;
+       // Blend in the flat face colour instead of outlining a specular bevel.
+       float sunAmount=clamp(k/max(.16,ndl),0.,1.)*max(0.,dot(localN,ray));
+       vec3 cream=mix(vec3(.59,.48,.39),vec3(.78,.685,.565),up);
+       col=diffuseColor.rgb*(cream+smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
+       col*=.963+.037*max(0.,dot(N,V));
        if(kind>.5){
-        float lid=smoothstep(.54,.92,N.y);
-        col*=1.+lid*.097-(1.-lid)*.066-.14*(1.-smoothstep(.0,.004,localBlock.y+halfBlock.y));
-        float sideDist=min(delta.x,delta.z),bevel=kind>1.5?.008:.003;
-        float lip=1.-smoothstep(.00015,.00034+clamp(fwidth(sideDist),.00006,.00145)*.64,abs(sideDist-.7*bevel));
-        col+=vec3(.135,.089,.034)*lid*lip*smoothstep(-.37,.43,sin(dot(localBlock.xz,vec2(117.,95.)))+.54*cos(dot(localBlock.xz,vec2(46.,135.))));
-       }else edge=.62;
+         col*=1.-.091*(1.-smoothstep(0.,.003,localBlock.y+halfBlock.y));
+         edge=.84;
+       }else edge=.56;
      #endif
      #ifdef BLOOMS
        col*=vec3(1.065,1.047,1.02)-vec3(.46,.52,.54)*(.6*smoothstep(.19,.89,covered)+.4*covered);
@@ -122,7 +130,7 @@ export function paint(gltf,meta,scene,renderer){
      #ifdef SIDE
        if(N.y>.9){
         for(int i=0;i<2;i++){
-          vec3 b=i==0?vec3(.695,-.176,.066):vec3(.835,-.132,.051);
+          vec3 b=i==0?vec3(.695,-.176,.066):vec3(.835,-.132,.0516);
           vec2 rel=(pos.xz-b.xy)/b.z;
           float r=length(rel);
           col*=1.-vec3(.82,.91,.98)*(.48*(1.-smoothstep(.84,1.035,r))+.31*(1.-smoothstep(.68,1.50,length(rel+.085*ray.xz))));
@@ -130,8 +138,18 @@ export function paint(gltf,meta,scene,renderer){
        }
      #endif
      #ifdef CRYSTALS
-       col=mix(col,diffuseColor.rgb*vec3(.96,.92,.82),.58);
-       col*=mix(vec3(.84,.76,.68),vec3(1.09,1.04,1.),smoothstep(.44,.94,N.y));edge=.17;
+       float plane=smoothstep(.21,.83,N.y);
+       float grains=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+       col=diffuseColor.rgb*(mix(vec3(.85,.766,.728),vec3(1.11,1.14,1.18),plane)+.095*grains);
+       col*=.955+.045*facing;edge=.2;
+     #endif
+     #ifdef CORK
+       col=diffuseColor.rgb*mix(vec3(.63,.58,.56),vec3(1.16,1.14,1.),smoothstep(.28,.87,N.y));
+       col*=.9+.24*k+.09*facing;edge=.57;
+     #endif
+     #ifdef TOWEL
+       col*=.97+.09*smoothstep(.67,.96,N.y);
+       edge=.45;
      #endif
      #ifdef SOFT_CRUMB
        col*=1.045;edge=.65;
@@ -145,17 +163,57 @@ export function paint(gltf,meta,scene,renderer){
      geom=vec4(formN.xy*.5+.5,k,edge);
      outgoingLight=col;
      #ifdef CLEAR_WALL
+       // Cylindrical, view-relative window reflections. Back glass stays transparent.
        vec2 rel=(pos.xz-foot.xy)/foot.z;
-       float h=(pos.y-.90)/(foot.z*2.47);
-       float sx=dot(rel,normalize(vec2(-V.z,V.x)));
-       float side=1.-smoothstep(.06,.45,facing);
-       float stroke=(1.-smoothstep(.013,.029,abs(sx+.853)))*smoothstep(.05,.15,h)*(1.-smoothstep(.59,.78,h));
-       float dash=(1.-smoothstep(.028,.069,abs(sx-.795)))*smoothstep(.39,.53,h)*(1.-smoothstep(.62,.72,h));
-       float shine=stroke+dash+.76*smoothstep(.23,.71,abs(N.y))+.47*side;
-       float rim=1.-smoothstep(.01,.1,facing);
-       outgoingLight=mix(vec3(1.,.88,.61),vec3(.14,.057,.025),rim);
-       diffuseColor.a=clamp(.028+.84*shine+.65*rim,.0,.95);
-       geom=vec4(normal.xy*.5+.5,k,.065+.6*rim);
+       float h=(pos.y-.9)/(foot.z>.06?.165:.1175);
+       vec2 eye=V.xz/max(.001,length(V.xz));
+       float sx=dot(rel,vec2(eye.y,-eye.x)),along=dot(rel,eye);
+       float front=smoothstep(-.06,.28,along),ra=length(rel);
+       float side=smoothstep(.69,.986,abs(sx));
+       float aa=clamp(fwidth(h)*.73,.001,.018);
+       float blurX=clamp(fwidth(sx)*.58,.002,.036);
+       float body=smoothstep(.028,.071,h)*(1.-smoothstep(.698,.795,h));
+       float arch=1.-smoothstep(.697,.789,h);
+       float curve=smoothstep(.638,.803,h);
+       float drift=.005*sin(11.*h+sx*3.)+.002*sin(42.*h);
+       float x=sx+drift;
+       float seam=1.-smoothstep(.001,.004+aa,abs(h-.806));
+       float neck=smoothstep(.77,.859,h)*(1.-smoothstep(.893,.925,h));
+       float rim=1.-smoothstep(.001,.004+aa,abs(h-.924));
+       float footrim=1.-smoothstep(.001,.005+aa,abs(h-.011));
+       float heel=smoothstep(.028,.055,h)*(1.-smoothstep(.052,.107,h));
+       float ink=max(max(rim,.73*seam),.95*footrim)*front;
+       ink=max(ink,1.-smoothstep(.015,.15,facing));
+       // Thin warm outline at the shoulder and outer wall, including the unfilled part.
+       ink=max(ink,body*(1.-smoothstep(.001,.008+blurX,abs(abs(sx)-ra+.006)))*.89);
+       float white=0.;
+       float edgeL=abs(x+.952-.143*curve);
+       float edgeR=abs(x-.907+.123*curve);
+       float beamL=(1.-smoothstep(.012,.019+blurX,edgeL))*smoothstep(.40,.597,h)*arch;
+       float beamR=(1.-smoothstep(.014,.032+blurX,edgeR))*smoothstep(.31,.54,h)*arch;
+       white=max(beamL,beamR);
+       float leftFoot=1.-smoothstep(.012,.027+blurX,abs(x+.933));
+       float rightFoot=1.-smoothstep(.015,.029+blurX,abs(x-.912));
+       white=max(white,max(leftFoot,rightFoot)*smoothstep(.038,.08,h)*(1.-smoothstep(.232,.286,h)));
+       white=max(white,(1.-smoothstep(.004,.015+blurX,abs(x-.924)))*smoothstep(.304,.314,h)*(1.-smoothstep(.337,.351,h)));
+       float shoulder=1.-smoothstep(.77,1.04,length(vec2((x+.758+curve*.047)/.037,(h-.717)/.026)));
+       float fleck=1.-smoothstep(.67,1.16,length(vec2((x+.694)/.014,(h-.686)/.011)));
+       float spark=1.-smoothstep(.73,1.05,length(vec2((x-.810+curve*.09)/.046,(h-.718)/.03)));
+       white=max(white,max(max(shoulder,fleck),spark));
+       float accent=(1.-smoothstep(.003,.008+blurX,abs(x-.817+.021*curve)))*smoothstep(.494,.55,h)*(1.-smoothstep(.638,.686,h));
+       ink=max(ink,accent*front*.9);
+       float breakL=smoothstep(-.98,-.8,sx)*(1.-smoothstep(-.42,-.28,sx));
+       float breakR=smoothstep(.18,.89,sx);
+       float strips=.14+.92*breakL+.82*breakR;
+       white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.844))));
+       white=max(white,(.09+breakL+breakR)*(1.-smoothstep(.002,.008+aa,abs(h-.019))));
+       float wash=.04+.095*side+.21*heel+.13*neck+.12*max(0.,N.y);
+       wash+=.158*(1.-smoothstep(.022,.042+blurX,abs(x+.73+.03*curve)))*body;
+       // Permit a faint second wall behind the stopper, never an opaque white stripe.
+       white*=front*min(1.,length(V.xz)*1.45);
+       outgoingLight=mix(mix(vec3(.88,.58,.26),vec3(.092,.031,.012),ink),vec3(1.12,1.,.71),white);
+       diffuseColor.a=clamp(wash*(.32+.68*front)+.8*ink+.93*white,0.,.985);
+       geom=vec4(0.);
      #endif
      #include <opaque_fragment>`)
    }
