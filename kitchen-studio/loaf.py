@@ -31,6 +31,10 @@ def bread_piece(origin, yaw, sliced):
     verts=[];faces=[];slots=[];coords=[]
     turn=Matrix.Rotation(yaw,3,'Z')@Matrix.Rotation(-pi/2 if sliced else 0,3,'X')
     def vertex(x,y,z):
+        # The baked heel rounds off inside the board's juice groove.
+        # Preserve the cut plane (and the thickness of the loose slice).
+        if not sliced and y>0:
+            y*=1-.185*min(y/106,1)
         verts.append(turn @ V((x,y,z)))
         return len(verts)-1
     def face(ids,uv,slot=0,flip=False):
@@ -166,6 +170,6 @@ def bread_piece(origin, yaw, sliced):
 def loaf(k,o,a,stage,with_slice):
     group(k,'切开的欧包' if with_slice else '剩余的欧包',o,stage,'蔓越莓与核桃欧包，手工割纹。')
     bread_piece(o,a,False)
-    if with_slice:bread_piece(at(o,a)(10,-158,0),.119,True)
-loaf('Bread',(-10,-62,922),.14,'slice',True)
+    if with_slice:bread_piece(at(o,a)(10,-146.5,0),.119,True)
+loaf('Bread',(-10,-69.5,922),.14,'slice',True)
 loaf('Remainder',(932,-185,922),.14,'serve',False)

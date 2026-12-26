@@ -28,6 +28,16 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
             mat = scene['materials'][prim['material']]
             roughness[mat['name']] = mat['pbrMetallicRoughness'].get('roughnessFactor', 1)
         assert .30 < roughness['frostedRim'] < .34 and roughness['glass'] < .05, (filename, jar)
+    if 'Remainder' in required:
+        # The displayed heel uses the same cut as the slicing stage. A
+        # single repeated crumb texture on all three faces is a regression.
+        def surfaces(name):
+            m = next(m for m in scene['meshes'] if m.get('name') == name)
+            return {scene['materials'][p['material']]['name'] for p in m['primitives']}
+        assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
+        if 'Bread' in required:
+            assert surfaces('Half loaf') == surfaces('Half loaf.001')
+            assert surfaces('Bread slice') == {'tex_country', 'tex_crumbFront', 'tex_crumbBack'}
     print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
