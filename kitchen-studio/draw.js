@@ -12,7 +12,9 @@ export function paint(gltf,meta,scene,renderer){
   const by=new Map(),group=new T.Group()
   gltf.scene.getObjectByName(key).traverse(o=>{
    if(!o.isMesh)return
-   const mat=o.material,name=mat.name
+   // Blender exports the ground seat as a second primitive. Keep both
+   // regions in the same transparent draw so they sort as one vessel.
+   const mat=o.material,slot=mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
    if(!mat.map)g.deleteAttribute('uv')
@@ -21,10 +23,12 @@ export function paint(gltf,meta,scene,renderer){
     g.setAttribute('blockPos',o.geometry.attributes.position)
     o.geometry.computeBoundingBox();mat.userData.half=o.geometry.boundingBox.getSize(V()).multiplyScalar(.5)
    }
-   if(!by.has(mat))by.set(mat,[])
-   by.get(mat).push(g)
+   if(!by.has(slot))by.set(slot,{src:mat,items:[]})
+   const batch=by.get(slot)
+   if(slot===mat.name)batch.src=mat
+   batch.items.push(g)
   })
-  for(const [src,items] of by){
+  for(const {src,items} of by.values()){
    const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
    const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
    if(mat.map)mat.map.anisotropy=4

@@ -17,7 +17,7 @@ S.world.node_tree.nodes['Background'].inputs[1].default_value=.69
 S.view_settings.view_transform='AgX'
 random.seed(723)
 u=random.uniform
-pal={'milk':'fff1d5','brass':'bf813b','edge':'914423','leaf':'536437','stalk':'496037','plank':'d8914a','honey':'e9a54c','dark':'4e2e1d','green':'425332','tile':'92a998','cream':'f5e0b8','iron':'3b3431','steel':'b4afa2','white':'fff7e4','cork':'ba7334','clay':'b45739','skin':'c36c31','floor':'be805e','gingham':'edc591','Dough':'ffe0a3','pat':'fad77b','block':'f6cf6f','dish':'fff2db','sugar':'e8b262','salt':'ffefd1','mist':'d3e2d2','enamel':'fff4df','glass':'faefdb'}
+pal={'milk':'fff1d5','brass':'bf813b','edge':'914423','leaf':'536437','stalk':'496037','plank':'d8914a','honey':'e9a54c','dark':'4e2e1d','green':'425332','tile':'92a998','cream':'f5e0b8','iron':'3b3431','steel':'b4afa2','white':'fff7e4','cork':'ba7334','clay':'b45739','skin':'c36c31','floor':'be805e','gingham':'edc591','Dough':'ffe0a3','pat':'fad77b','block':'f6cf6f','dish':'fff2db','sugar':'e8b262','salt':'ffefd1','mist':'d3e2d2','enamel':'fff4df','glass':'faefdb','frostedRim':'fff2d6'}
 def rgb(h):
     def lin(c):return c/12.92 if c<.04045 else ((c+.055)/1.055)**2.4
     return [lin(int(h[i:i+2],16)/255) for i in (0,2,4)]+[1]
@@ -33,6 +33,10 @@ def mat(k):
     else:
         c=rgb(pal.get(k,k));m.diffuse_color=c;bs.inputs[0].default_value=c
     bs.inputs['Roughness'].default_value=.28 if k in ('enamel','dish','milk','brass') else .81
+    if k=='frostedRim':
+        bs.inputs['Transmission Weight'].default_value=.78
+        bs.inputs['IOR'].default_value=1.47
+        bs.inputs['Roughness'].default_value=.58
     if k=='glass':
         bs.inputs['Transmission Weight'].default_value=1;bs.inputs['IOR'].default_value=1.47;bs.inputs['Roughness'].default_value=.035
     if k in ['brass','steel']:bs.inputs['Metallic'].default_value=.43
