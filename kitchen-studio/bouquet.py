@@ -1,9 +1,42 @@
 # Run from build.py. XYZ here follow the bouquet's long, cross and up axes.
 def bouquet():
     rng=random.Random(1237);rr=rng.uniform
-    group('Linen','格纹布',(-353,231,900))
-    pos=at((-353,231,901.6),.23)
-    sheet('Check linen',[[pos(273*a+sin(v*6)*2,(v-.5)*205+3*sin(6*a),2+2*sin(12*a+v*3)+.8*sin(27*a+v*4))for a in [i/27-.5 for i in range(28)]] for v in [j/38 for j in range(39)]],'tex_linen',.55)
+    # A doubled linen towel. Keep UVs in cloth space, including across the turned corner.
+    group('Linen','亚麻茶巾',(-353,228,900),desc='包边沿折角翻回，条纹和针脚随褶皱连续转折。')
+    pos=at((-353,228,900),.174)
+    def cloth(u,v,upper):
+        x=272*(u-.5)+6*sin(4*v+5*u)+3*sin(12*v+u)+8*v*(u-.5)
+        y=184*(v-.5)+9.5*sin(5*u+1.2*v)+4*sin(11*u+1.5*v)+6*(u-.5)
+        if not upper:
+            # Offset folded-under layer stays visible at the hem.
+            x=x*.965+8*v-5
+            y=y*.94+10-22*u
+        # Large folds die away under the weight of the bouquet.
+        free=max(0,min(1,(abs(x)-48)/52))
+        free=free*free*(3-2*free)
+        def ridge(d,w):return math.exp(-(d/w)**2)
+        folds=(11*ridge(x-86-19*v+5*sin(6*v),12)*(.23+.77*v)+
+               7*ridge(x-59-36*v,7)*(1-v)+
+               8*ridge(x+96+19*v+4*sin(7*v),10)*(.93-.7*v)+
+               12*ridge(y-44-.38*(x-121),13)*ridge(x-144,49)+
+               4*ridge(y+63+sin(6*u)*9,9)+
+               2*(1+sin(v*8+u*7))*ridge(x+120,24))
+        z=.52+.17*sin(x*.17+y*.086)+free*folds*(1 if upper else .27)
+        if upper:
+            z+=.83+.13*sin(.2*y+.023*x)
+            # Roll the near tip through 166 degrees, then lay it on the top layer.
+            d=.76*(x-135)-.65*(y+92)+37
+            if d>0:
+                a=min(2.90,d/5.6)
+                move=d-5.6*sin(a)-max(0,d-5.6*a)*cos(a)
+                x-=.76*move;y+=.65*move
+                z+=5.6*(1-cos(a))+.055*max(0,d-16)
+        return pos(x,y,z)
+    for upper in (False,True):
+        nx,ny=(102,74) if upper else (44,34)
+        grid=[[(i/nx,j/ny) for i in range(nx+1)] for j in range(ny+1)]
+        sheet('Linen face' if upper else 'Underfold',[[cloth(u,v,upper) for u,v in row]for row in grid],
+              'tex_towel',.48,[uv for row in grid for uv in row])
     group('Camomile','纸包洋甘菊',(-380,35,955),desc='牛皮纸在格纹布上收拢，前端展开。低处的花瓣和叶尖贴近木台。')
     place=at((-357,254,900),rad(-96));f=lambda q:place(*q);xyz=lambda x,y,z:V((x,y,z))
     def cord(label,path,r,ma,loop=False):return tube(label,[f(q) for q in path],r,ma,loop)

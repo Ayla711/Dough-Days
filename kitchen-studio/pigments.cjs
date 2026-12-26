@@ -33,6 +33,41 @@ function stroke(start,end,path,size,alpha,col='#65341d'){
  c.beginPath();c.moveTo(...top[0]);for(let p of top.concat(bottom.reverse()))c.lineTo(...p)
  c.globalAlpha=alpha;c.fillStyle=col;c.fill();c.globalAlpha=1
 }
+// Fine clustered strokes with broad unmarked intervals, bending around a walnut eye.
+function veins(w,l,pitch,knot,path){
+ const [kx,ky,R]=knot||[-1e3,0,5]
+ for(let band=0;band<5;band++){
+  let y=l+pitch*([.026,.207,.49,.63,.868][band]+U(-.035,.035))
+  if(knot&&Math.abs(y-ky)<1.4*R)continue
+  const p=path(y)
+  for(let x=U(-145,-20);x<w;){
+   const reach=U(103,332),to=x+reach,bold=band===0||band===2
+   const value=U(.49,.78)*(bold?1:.72)
+   const line=U(.56,1.10)*(bold?1.16:1)
+   const split=U(2.3,5.3)*(r()<.52?-1:1)
+   stroke(x,to,p,line,value,'#532912')
+   if(r()<.86)stroke(x+5,to-12,(z,t)=>p(z)+split*(.42+.58*sin(PI*t)),.78*line,value*.84,'#642e14')
+   if(r()<.78)stroke(x+23,to+11,(z,t)=>p(z)-split*(1.05-.9*t),.74*line,value*.74)
+   if(bold){
+    stroke(x-25,to-47,(z,t)=>p(z)-split*1.66-.23*sin(.09*z),line*.72,value*.51)
+    stroke(x+6,to-19,z=>p(z)+1.39,.86,.58,'#f6bf74')
+   }
+   if(r()<.6)for(let i=0;i<3;i++){
+    const d=U(-2,1.4);stroke(x+7*i,x+7*i+U(12,41),z=>p(z)+d,.85,value)
+   }
+   x+=reach+U(-37,108)
+  }
+ }
+ if(knot){
+  const heart=x=>ky+.15*R*sin(.076*(x-kx))+.47*cos(.14*x)
+  stroke(kx-R*1.56,kx+R*1.31,heart,.50*R,.84,'#48200e')
+  for(let s of [-1,1])for(let j=1;j<=6;j++){
+   const left=kx-R*(1.75+j*U(.83,2.45)),right=kx+R*(1.85+j*U(.68,1.84))
+   const o=s*R*(.09+.38*j)
+   stroke(left,right,(x,t)=>heart(x)+o*(1-Math.pow(2*t-1,2))**.94,U(.68,1.2),U(.49,.89),'#562510')
+  }
+ }
+}
 function wood(name,w,h,boards,col,knots){
  const res=2.6
  begin(Math.round(w*res),Math.round(h*res),col)
@@ -49,10 +84,11 @@ function wood(name,w,h,boards,col,knots){
   for(let i=0;i<w*.084;i++){
    let y=l+r()*pitch,x=U(-200,w);stroke(x,x+U(80,550),path(y),U(.6,9),U(.025,.14),r()<.5?'#7b3813':'#ffdda6')
   }
+  const tabletop=boards>1, startAlpha=tabletop?.37:1
   for(let y=l+U(8,16);y<l+pitch-5;y+=U(14,31)){
    const p=path(y)
    for(let x=U(-220,42);x<w;x+=U(120,312)){
-    let end=x+U(86,240),size=U(.72,1.46),alpha=U(.4,.81)*(boards===1?.61:1)
+    let end=x+U(86,240),size=U(.72,1.46),alpha=U(.4,.81)*(boards===1?.61:startAlpha)
     stroke(x,end,p,size,alpha)
     let off=U(2.5,6.8)*(r()<.5?1:-1)
     if(r()<.75)stroke(x+28,end+18,(z,t)=>p(z)+off*(.61+.46*sin(PI*t)),size*.8,alpha*.88,'#794221')
@@ -61,7 +97,8 @@ function wood(name,w,h,boards,col,knots){
     if(r()<.49)for(let j=0;j<3;j++){let a=U(-3,3);stroke(x+8*j,x+8*j+U(8,24),z=>p(z)+a,size*.9,alpha)}
    }
   }
-  if(knots[k]){
+  if(tabletop){const restore=state;veins(w,l,pitch,knots[k],path);state=restore}
+  if(knots[k]&&!tabletop){
    const heart=x=>ky+.31*R*sin((x-kx)/R*.39)+.38*sin(x*.085)
    stroke(kx-R,kx+R*1.6,heart,.51*R,.69)
    for(let s of [1,-1])for(let j=1;j<5;j++){
@@ -93,7 +130,13 @@ for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['cru
    stroke(x,x+U(4,36),(_,t)=>y+5*t,U(1.2,5),U(.31,.89),i%7?'#713511':'#ffc778')
   }
  }
- if(name==='sugar'||name==='salt')fleck(16200,['#77362139','#fffbd65a','#fffbed39'],.4,2.2)
+ if(name==='sugar'||name==='salt')fleck(20200,['#6e351e48','#fffbd687','#fffbed5e'],.54,2.5)
+ if(name==='cork'||name==='paper'){
+   for(let j=0;j<1300;j++){
+     const x=r()*W,y=r()*H
+     stroke(x,x+U(2,21),(_,t)=>y+7*t,U(1.4,4.7),U(.08,.38),j%3?'#743516':'#ffe0ad')
+   }
+ }
  if(name==='dough'){
   fleck(90,['#86522397','#fffbeeaa'],.8,3);fleck(130,['#fff9d028','#e7872313'],2,22)
  }
@@ -108,13 +151,54 @@ for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['cru
   }}
  save(name,gr)
 }
-for(let text of ['SUGAR','SALT']){
- begin(660,228,'#fff4d9')
- c.strokeStyle='#765333';c.lineWidth=9;c.strokeRect(1,2,W-3,H-4)
- c.fillStyle='#362a22';c.font='bold 143px sans-serif';c.textAlign='center'
- let n=text.length
- for(let j=0;j<n;j++){
-  c.save();c.translate(64+(W-128)/n*(j+.5),169+U(-6,6));c.rotate(U(-.075,.075));c.fillText(text[j],0,0);c.restore()
- }
- save('tag_'+text.toLowerCase(),5)
+// Hand-lettered capitals on a warm, thin paper band. The jar UVs bend the letters.
+const cap={
+ S:'M79 13 C54 -8 12 1 13 25 C12 49 80 48 77 77 C73 103 37 107 8 88',
+ U:'M9 3 Q5 45 11 79 C17 107 75 111 77 72 L78 0',
+ G:'M78 14 C45 -17 8 11 8 54 C8 93 45 112 78 88 L77 53 L52 53',
+ A:'M3 98 Q24 43 42 1 Q48 0 84 100 M21 62 L67 61',
+ R:'M11 100 L10 3 C95 -5 98 48 13 49 M34 50 L80 97',
+ L:'M13 1 L11 98 Q55 101 78 96',
+ T:'M2 4 L83 1 M44 4 Q42 50 46 100'
 }
+const {Path2D}=require('@napi-rs/canvas')
+for(let text of ['SUGAR','SALT']){
+ begin(840,272,'#f8e9c5')
+ c.strokeStyle='#705033';c.lineWidth=6;c.strokeRect(.5,.5,W-1,H-1)
+ c.strokeStyle='#402d23';c.lineJoin='round';c.lineCap='round'
+ const n=text.length,fw=text==='SALT'?1.87:1.59
+ for(let j=0;j<n;j++){
+  c.save()
+  c.translate(20+(W-40)/n*(j+.5),137+[3,-2,2,-1,0][j])
+  c.rotate([-.044,.032,.024,-.046,.021][j]);c.scale(fw,1.66)
+  c.translate(-43,-50)
+  c.lineWidth=12+(j%3)*.74
+  c.stroke(new Path2D(cap[text[j]]))
+  c.restore()
+ }
+ save('tag_'+text.toLowerCase(),7)
+}
+// Plain flour-sack twill, with a faded double stripe near the two selvages.
+begin(1110,768,'#f4e5cb')
+for(const flip of [false,true]){
+ c.save()
+ if(flip){c.translate(W,0);c.scale(-1,1)}
+ for(const [x,w,col] of [[9,2,'#b28565a0'],[16,3,'#fffdf191'],[72,6,'#b65941'],[84,24,'#ac4432'],[115,4,'#b65941']]){
+   c.fillStyle=col;c.fillRect(x,0,w,H)
+ }
+ for(let y=0;y<H;y+=13){
+  c.fillStyle='#a4785592';c.fillRect(25,y,2,9)
+  c.fillStyle='#fffbedb8';c.fillRect(27,y,3,8)
+ }
+ c.restore()
+}
+for(let i=0;i<W;i+=3){
+ c.fillStyle=i%9?'#72492111':'#fff7dc30';c.fillRect(i,0,1,H)
+}
+for(let y=0;y<H;y+=3){
+ c.fillStyle=y%12?'#89522d0d':'#fff8de24';c.fillRect(0,y,W,1)
+}
+for(let j=0;j<2400;j++){
+ c.fillStyle=j%2?'#99663e23':'#fffee939';c.fillRect(r()*W,r()*H,U(2,11),U(.6,1.8))
+}
+save('towel',15)

@@ -1,24 +1,33 @@
-group('Butter','黄油碟',(1029,197,900),desc='黄油块、切片和瓷碟分别沿圆角中线勾出转折。')
+group('Butter','黄油碟',(1029,197,900),desc='黄油块、切片和瓷碟仅在可见面相交的位置勾一条线。')
 f=at((1029,197,900),-.21)
-box('Porcelain dish',f(0,0,8),(202,133,16),'dish',7,-.21)
-box('Butter block',f(18,8,42),(113,77,52),'block',8,-.21)
-box('Pat',f(-60,-1,25),(28,74,18),'pat',3,-.07)
-for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.12),('Salt','玻璃盐罐',835,132,51,117.5,.08)]:
+box('Porcelain dish',f(0,0,8),(202,133,16),'dish',3.4,-.21)
+box('Butter block',f(18,8,42),(113,77,52),'block',2.25,-.21)
+box('Pat',f(-60,-1,25),(28,74,18),'pat',1.12,-.07)
+for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.12),('Salt','玻璃盐罐',835,132,51.6,117.5,.107)]:
     group(key,title,(x,y,900))
     base=(x,y,900);k=key.lower()
     def jar(label,pr,ma,loop=False):
-        return lathe(label,base,[(a*R,t*H) for a,t in pr],ma,80,loop=loop)
-    jar('Glass '+key,[(.001,0),(.83,0),(.936,.01),(.99,.045),(1,.10),(1,.71),(.982,.752),(.93,.78),(.782,.819),(.754,.84),(.76,.855),(.827,.86),(.84,.88),(.832,.914),(.81,.92),(.692,.92),(.69,.852),(.71,.807),(.91,.75),(.94,.711),(.94,.082),(.91,.061),(.85,.048),(.001,.048)],'glass',True)
-    h=.55 if key=='Sugar' else .615
-    jar('Pantry fill '+key,[(.76,.052),(.866,.055),(.918,.076),(.928,h-.015),(.92,h),(.72,h+.039),(.33,h+.064),(.08,h+.073)],'tex_'+k)
-    jar('Cork '+key,[(.63,.817),(.665,.82),(.672,.882),(.678,.92),(.742,.928),(.75,.982),(.73,.995),(.67,1)],'tex_cork')
-    ring('Stopper lip',(x,y,900+H*.943),.746*R,.99,'954e24')
+        return lathe(label,base,[(a*R,t*H) for a,t in pr],ma,112,loop=loop)
+    # Curved shoulder, rolled lip, thin inner wall and a heavy clear foot.
+    jar('Glass '+key,[(.001,0),(.865,0),(.944,.008),(.984,.025),(1,.060),(1,.617),
+        (.998,.665),(.982,.704),(.949,.738),(.903,.762),(.817,.798),(.773,.821),
+        (.758,.844),(.760,.855),(.785,.859),(.789,.898),(.773,.921),(.743,.927),
+        (.693,.927),(.678,.914),(.682,.845),(.70,.807),(.772,.775),(.885,.73),
+        (.928,.694),(.945,.645),(.945,.061),(.921,.046),(.866,.036),(.001,.036)],'glass',True)
+    h=.408 if key=='Sugar' else .466
+    # A shallow meniscus keeps the grain visible through the transparent shoulder.
+    jar('Pantry fill '+key,[(.79,.037),(.854,.038),(.916,.052),(.942,.068),(.942,h-.009),
+        (.938,h),(.904,h+.006),(.724,h+.017),(.516,h+.024),(.28,h+.021),(.10,h+.016)],'tex_'+k)
+    jar('Cork '+key,[(.616,.805),(.653,.814),(.661,.901),(.673,.927),(.698,.933),
+        (.699,.99),(.688,.998),(.662,1)],'tex_cork')
+    ring('Stopper lip',(x,y,900+H*.929),.68*R,.56,'80451f')
+    bottom,top=(.178,.387) if key=='Sugar' else (.192,.446)
     uv=[];rows=[]
     for j in range(6):
         t=j/5;row=[]
         for i in range(65):
-            a=(i/64-.5)*(1.49 if key=='Sugar' else 1.65)+angle
-            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+H*(.246+.25*t)+.57*sin(a*5+2*t)))
+            a=(i/64-.5)*(1.507 if key=='Sugar' else 1.454)+angle
+            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+H*(bottom+(top-bottom)*t)+.51*sin(a*5+2*t)+.22*cos(a*8)))
             uv.append((i/64,t))
         rows.append(row)
     sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
