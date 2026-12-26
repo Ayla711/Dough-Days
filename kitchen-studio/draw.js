@@ -49,6 +49,8 @@ export function paint(gltf,meta,scene,renderer){
    if(/^tex_tag/.test(name))defs.TAG=1
    if(key==='Pin')defs.TURNED=1
    if(/tex_dough|tex_crumb/.test(name))defs.SOFT_CRUMB=1
+   if(/^tex_crumb(Loaf|Back|Front)$/.test(name))defs.CUT_BREAD=1
+   if(name==='tex_country')defs.BAKED=1
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
@@ -179,6 +181,21 @@ export function paint(gltf,meta,scene,renderer){
      #endif
      #ifdef SOFT_CRUMB
        col*=1.045;edge=.65;
+     #endif
+     #ifdef CUT_BREAD
+       // UV is the physical knife plane, so the toasted edge stays put
+       // when the slice is put down or the camera moves around it.
+       vec2 cutMm=vec2((vMapUv.x-.5)*250.,(1.-vMapUv.y)*125.);
+       float h=cutMm.y;
+       float rim=length(vec2((cutMm.x+.063*h)/106.,(h-6.)/95.));
+       float blush=max(smoothstep(.87,1.025,rim),1.-smoothstep(2.,12.,h));
+       col*=1.-vec3(.106,.205,.31)*blush;
+       col*=.86+.137*smoothstep(.921,.952,pos.y);
+     #endif
+     #ifdef BAKED
+       // Warm bounce from the table gradually falls away into the heel.
+       col*=vec3(1.11,1.079,1.027)*(.8+.20*smoothstep(.921,.935,pos.y));
+       edge=.79;
      #endif
      #ifdef SKY
        col=vec3(1.1,.96,.78);

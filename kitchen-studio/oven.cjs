@@ -56,7 +56,7 @@ function inclusion(kind,x,z,a,b,angle,variant){
     for(let j=0;j<54;j++){
       const t=j*TAU/54
       const r=s*(1+.113*sin(3*t+phase)+.085*cos(5*t+phase)+.052*sin(9*t-phase)+.043*cos(13*t+phase))
-      ctx.lineTo(dx+r*cos(t),dy+r*sin(t)*(nut?.76-.185*cos(4*t+.53)+.105*sin(7*t):.88+.09*cos(3*t)))
+      ctx.lineTo(dx+r*cos(t),dy+r*sin(t)*(nut?.86-.129*cos(4*t+.53)+.098*sin(7*t):.88+.09*cos(3*t)))
     }
     ctx.closePath()
   }
@@ -68,9 +68,9 @@ function inclusion(kind,x,z,a,b,angle,variant){
   ctx.clip()
   if(nut){
     for(const q of [-.54,.14,.66]){
-      path(.41,q,.04);fill('#df8d42')
-      path(.27,q,-.07);fill('#f4b968')
-      line([[q-.16,.18],[q-.07,.02],[q+.08,-.23]],'#ffda8a',.085)
+      path(.41,q,.04);fill('#c77a3c')
+      path(.27,q,-.07);fill('#e6ac62')
+      line([[q-.16,.18],[q-.07,.02],[q+.08,-.23]],'#ffd38a',.085)
       line([[q-.45,-.87],[q-.26,-.41],[q-.34,.07],[q-.29,.21]],'#80341fa3',.072)
     }
     line([[-1,.35],[-.63,.5],[-.17,.28],[.5,.55],[1,.06]],'#69311692',.08)
@@ -92,9 +92,9 @@ function cut(name,depth,n){
   ctx.setTransform(4,0,0,-4,500,500)
   for(let i=0;i<990;i++){
     const r=pick(1,14)
-    oval(pick(-126,126),pick(0,125),r,r*pick(.35,1),pick(0,PI),i%3?'#fff7c518':'#c5773215')
+    oval(pick(-126,126),pick(0,125),r,r*pick(.35,1),pick(0,PI),i%3?'#fff7c512':'#c577320d')
   }
-  for(let i=0;i<19700;i++){
+  for(let i=0;i<26300;i++){
     const r=.065+.35*rnd()**4
     oval(pick(-125,125),pick(0,125),r,r*pick(.4,1.1),pick(-1,1),i%3?'#92502248':'#fff7d49f')
   }
@@ -102,9 +102,9 @@ function cut(name,depth,n){
   for(let i=0;i<2180;i++){
     const x=pick(-125,125),z=pick(0,125)
     const big=rnd()**6
-    const a=(.17+1.46*big)*pick(.64,1.21),b=a*pick(.42,.93)
+    const a=(.16+1.27*big)*pick(.64,1.21),b=a*pick(.42,.93)
     const tilt=pick(-1.23,1.23)+.004*x
-    if(a>1.25)pockets.push([x,z,a,b,.34])
+    if(a>1.04)pockets.push([x,z,a,b,.34])
     ctx.save();ctx.translate(x,z);ctx.rotate(tilt)
     oval(.02,.23*b,a*1.33,b*1.31,0,'#fff9d1d1')
     oval(0,0,a*1.22,b*1.25,0,'#b8793c52')
@@ -120,7 +120,7 @@ function cut(name,depth,n){
     const size=sqrt(1-d*d)
     const u=x+.28*d*rx,v=z-.17*d*rz
     pockets.push([u,v,rx*size,rz*size,kind==='berry'?.94:.73])
-    inclusion(kind,u,v,rx*size,rz*size,tilt+.33*d,id)
+    inclusion(kind,u,v,rx*size*1.09,rz*size*1.12,tilt+.33*d,id)
   })
   finish(name,11)
 }
@@ -160,13 +160,18 @@ for(let x=0;x<1584;x++){
   ctx.fillStyle='#562710ae';ctx.fillRect(x,0,1,13+.58*q)
   ctx.fillStyle='#6f2d1459';ctx.fillRect(x,12+.58*q,1,6)
   ctx.fillStyle='#ffbd6c5a';ctx.fillRect(x,42+q,1,3.5)
-  ctx.fillStyle='rgba(95,33,10,'+bottom*.22+')';ctx.fillRect(x,0,1,768)
+  ctx.fillStyle='rgba(95,33,10,'+bottom*.22+')';ctx.fillRect(x,0,1,598)
 }
-for(let n=0;n<920;n++){
-  const x=rnd()*1584,y=pick(605,756),w=pick(12,157)
+for(let n=0;n<259;n++){
+  const x=rnd()*1584,y=pick(605,756),w=pick(7,98)
   const f=pick(0,6)
-  const points=Array.from({length:16},(_,j)=>[x+w*j/15,y+2.2*sin(f+j*.32)+pick(-.71,.71)])
-  line(points,n%3?'#eea35056':'#54200e47',pick(.5,3.8))
+  const points=Array.from({length:16},(_,j)=>[x+w*j/15,y+4.4*sin(f+j*.32)+pick(-1.31,1.31)])
+  line(points,n%3?'#ffc16b57':'#6f220e32',pick(.7,5.1))
+}
+// Flecks of caramel and little bubbles break up the underside.
+for(let i=0;i<830;i++){
+  const x=pick(0,1584),y=pick(603,762),r=pick(2,16)
+  oval(x,y,r*1.65,r*pick(.28,.86),pick(-.3,.3),i%4?'#fa9c492b':'#85341829')
 }
 for(let i=0;i<6400;i++){
   const x=rnd()*1584,y=rnd()*768,s=.28+2.57*rnd()**4

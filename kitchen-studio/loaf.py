@@ -10,10 +10,10 @@ def contour(i, depth):
         t = pi*i/120
         w = max(0, sin(t))
         a = .026*depth
-        uneven = (1.75*sin(5*t+.72+a)+1.18*cos(9*t-.67*a)
-                  +.79*sin(17*t+.5*a)+.52*cos(27*t-a)+.24*sin(49*t+a))
+        uneven = (1.74*sin(5*t+.72+a)+1.04*cos(9*t-.67*a)
+                  +.51*sin(17*t+.5*a)+.33*cos(27*t-a)+.19*sin(49*t+a))
         x = (113.5+uneven)*cos(t)-7.9*w**1.4+1.56*sin(3*t)*w
-        z = 5.8+(104.8+uneven+1.76*cos(4*t+.21)+2.8*cos(3*t-.57))*w**.873
+        z = 5.8+(104.6+uneven+.85*cos(4*t+.21)+2.45*cos(3*t-.57))*w**.873
         return x,z
     if i<126 or i>190:
         side,idx=(-1,i-120) if i<126 else (1,196-i)
@@ -78,15 +78,15 @@ def bread_piece(origin, yaw, sliced):
                 edge=min(y,20-y)
                 scale=1-.018*(1-edge/20)**2-.009*math.exp(-edge*.96)
                 x*=scale
-                z*=scale
+                z*=scale*.955
                 py=y+.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015)
-                row=615+y*6.77
+                row=615+y*6.77+3.81*sin(t*9+y*.28)+1.1*cos(t*27+y*.34)
             else:
                 # A plump middle and a continuous curved return at the rear.
                 a=y/106.1
                 scale=sqrt(max(.0001,1-a**2.65))*(1+.018*sin(.067*y)-.014*math.exp(-y))
                 x=x*scale+1.8*sin(y*.078)
-                z=z*scale+32*(1-scale)**2
+                z=z*scale*(1-.045*math.exp(-y/10))+32*(1-scale)**2
                 x+=relief*cos(t)
                 z+=relief*sin(t)
                 py=y+(.35*sin(x*.066+z*.052)+.2*sin(z*.139))*(1-a)
@@ -110,7 +110,7 @@ def bread_piece(origin, yaw, sliced):
         rim=[]
         for i,(x,y,z) in enumerate(profile):
             a=i*2*pi/N
-            thickness=.063+.009*sin(7*a)+.006*sin(17*a+.4)+.004*cos(43*a+.21)
+            thickness=.069+.008*sin(7*a)+.004*sin(17*a+.4)+.0029*cos(43*a+.21)
             rim.append((x*(1-thickness),y,(z-43)*(1-thickness)+43))
         for step,lift,v in [(.23,-.65,46),(.67,-.76,24),(1,-.18,7)]:
             ids=[]
@@ -166,6 +166,6 @@ def bread_piece(origin, yaw, sliced):
 def loaf(k,o,a,stage,with_slice):
     group(k,'切开的欧包' if with_slice else '剩余的欧包',o,stage,'蔓越莓与核桃欧包，手工割纹。')
     bread_piece(o,a,False)
-    if with_slice:bread_piece(at(o,a)(12,-145,0),.102,True)
-loaf('Bread',(-10,-76,922),.14,'slice',True)
+    if with_slice:bread_piece(at(o,a)(10,-158,0),.119,True)
+loaf('Bread',(-10,-62,922),.14,'slice',True)
 loaf('Remainder',(932,-185,922),.14,'serve',False)
