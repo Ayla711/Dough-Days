@@ -11,7 +11,7 @@ async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  const canvas=renderer.domElement;display.prepend(canvas)
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=141').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=141')])
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=142').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=142')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const detail={Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,36,.278,.188],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[18,46,.375,.283],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}

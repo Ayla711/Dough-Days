@@ -14,7 +14,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  // Simulate a reader loading only the archive contents with the network disabled.
  let gallery=false
  await p.route('**/*',async route=>{
-   const url=route.request().url(),file=url.slice(local('').length)
+   const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
    if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }

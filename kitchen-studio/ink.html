@@ -21,7 +21,7 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 </style>
 </head>
 <body>
-<header><h1>Dough Days</h1><span>厨房细节 · 14.1</span><a id="model" class="dl">在 3D 中查看 ↗</a></header>
+<header><h1>Dough Days</h1><span>厨房细节 · 14.2</span><a id="model" class="dl">在 3D 中查看 ↗</a></header>
 <main>
 <figure>
 <figcaption><span id="count"></span><h2 id="name" aria-live="polite"></h2><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><select id="jump" aria-label="跳转至"></select></figcaption>
@@ -34,6 +34,7 @@ const shots=/*shots*/[]
 const names={B:'斜俯视',A:'正俯视',sun:'窗光的方向',plan:'空间平面',all:'厨房全景',table:'餐盘与面包板',Camomile:'纸包洋甘菊',Butter:'黄油切面与瓷碟',Salt:'盐罐与糖罐',Sugar:'糖罐与软木塞',Tea:'红茶与杯碟',Pin:'擀面杖',Spreader:'抹刀与黄油',RestServe:'木板上的欧包',Tartine:'无花果吐司',Bread:'面包的切面',KnifeSlice:'切片用锯齿刀',Pot:'白珐琅铸铁锅',Remainder:'剩余的欧包',BreadKnife:'面包刀',KnifeServe:'刀刃与木柄',RestRise:'胡桃木面包板',Bowl:'发酵碗'}
 const phases={knead:'揉面',rise:'发酵',slice:'切片',serve:'摆盘'}
 const $=id=>document.getElementById(id)
+const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=142')
 let current=0
 function caption(shot){
  const [id,stage='rise']=shot.split('-')
@@ -41,17 +42,17 @@ function caption(shot){
 }
 shots.forEach((key,i)=>{
  const a=document.createElement('a'),img=new Image()
- a.href='#'+key;img.alt=a.title=caption(key);img.loading='lazy';img.src='views/'+key+'.jpg'
+ a.href='#'+key;img.alt=a.title=caption(key);img.loading='lazy';img.src=viewURL(key)
  a.append(img);$('roll').append(a);$('jump').add(new Option((i+1)+'  '+caption(key),key))
 })
 function show(){
  current=Math.max(0,shots.indexOf(location.hash.slice(1)))
  const shot=shots[current], [id,stage='rise']=shot.split('-')
- const path=(location.protocol==='file:'?'Kitchen.html':'./?v=141')+'#stage='+stage+'&'
+ const path=(location.protocol==='file:'?'Kitchen.html':'./?v=142')+'#stage='+stage+'&'
  $('model').href=path+(['B','A','all','plan','table','sun'].includes(id)?'view=':'part=')+id
  $('name').textContent=$('hero').alt=caption(shot)
  $('count').textContent=String(current+1).padStart(2,'0')+' / '+shots.length
- $('full').href=$('hero').src='views/'+shot+'.jpg';$('jump').value=shot
+ $('full').href=$('hero').src=viewURL(shot);$('jump').value=shot
  Array.from($('roll').children).forEach((a,i)=>a.setAttribute('aria-current',i===current))
  const active=$('roll').children[current]
  $('roll').scrollLeft=active.offsetLeft-$('roll').offsetLeft-($('roll').clientWidth-active.offsetWidth)/2
