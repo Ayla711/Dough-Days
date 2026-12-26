@@ -116,6 +116,7 @@ export function paint(gltf,meta,scene,renderer){
        // Blend in the flat face colour instead of outlining a specular bevel.
        float sunAmount=clamp(k/max(.16,ndl),0.,1.)*max(0.,dot(localN,ray));
        vec3 cream=mix(vec3(.59,.48,.39),vec3(.78,.685,.565),up);
+       cream*=1.-.127*flank;
        col=diffuseColor.rgb*(cream+smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
        col*=.963+.037*max(0.,dot(N,V));
        if(kind>.5){
@@ -177,6 +178,9 @@ export function paint(gltf,meta,scene,renderer){
        col=vec3(1.1,.96,.78);
      #endif
      geom=vec4(formN.xy*.5+.5,k,edge);
+     #ifdef BUTTER
+       geom.z=.17+.31*kind;
+     #endif
      outgoingLight=col;
      #ifdef CLEAR_WALL
        // Cylindrical, view-relative window reflections. Back glass stays transparent.

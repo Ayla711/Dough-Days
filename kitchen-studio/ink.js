@@ -36,9 +36,12 @@ export function makeInk(renderer){
     // Butter and the dish have a single material-space stroke. Keep only their
     // external silhouettes here, skipping the two lips of the rounded geometry.
     if(c.w>.988){
-      float rim=1.-smoothstep(.65,.985,min(l.w,r.w));
-      float contact=smoothstep(2.7,7.2,max(dz.x,dz.y)/stepPx);
-      line=power*max(.78*rim,contact);
+      // The blue component carries a stable per-solid ID for this group.
+      // A steep depth gradient inside the same solid is not a contour.
+      vec2 other=1.-smoothstep(vec2(.56),vec2(.987),vec2(l.w,r.w));
+      vec2 piece=smoothstep(vec2(.045),vec2(.208),abs(vec2(l.z,r.z)-c.z));
+      vec2 boundary=max(other,piece*step(vec2(.96),vec2(l.w,r.w)));
+      line=power*.89*max(boundary.x,boundary.y);
     }
     ink=max(ink,line*(j>=2?.56:1.));
   }
