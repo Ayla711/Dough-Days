@@ -15,7 +15,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[234]-(Salt|Sugar|Butter|B-slice|Rim|table-serve)\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[2345]-(Salt|Sugar|Butter|B-slice|Rim|table-serve)\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -70,10 +70,10 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  assert.equal(await split.inputValue(),'51')
  assert.equal(await p.locator('#jump').inputValue(),'Salt')
  await p.selectOption('#jump','Sugar')
- await p.waitForSelector('#old[src$="144-Sugar.jpg"]')
+ await p.waitForSelector('#old[src$="145-Sugar.jpg"]')
  await p.locator('#old').evaluate(el=>el.decode())
  await fit()
- for(const [id,version] of [['Butter','143'],['B-slice','143'],['Rim','144'],['table-serve','144']]){
+ for(const [id,version] of [['Butter','143'],['B-slice','143'],['Rim','145'],['table-serve','145']]){
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
@@ -82,7 +82,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.click('#compare')
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.3 and 14.4 comparisons with 14.5, keyboard and mobile OK')
+ console.log('14.3 and 14.5 comparisons with 14.6, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])
