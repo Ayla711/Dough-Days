@@ -19,17 +19,21 @@ import {
 // The bread knife and the spreading knife of the Finish step, picked up
 // from the table like the rolling pin at Stretch.
 //
-// THE MODELS ARE STAND-INS. Each knife is loaded from the file named in
-// `files`; while that file is not there, a plain grey block of the same size
-// and pose is drawn in its place (`standIn`). To swap in the real models,
-// put them at these two paths and nothing else has to change:
+// Each knife is loaded from the file named in `files`:
 //
 //   public/props/bread-knife.glb
 //   public/props/spreading-knife.glb
 //
-// A file holds one knife as the kitchen scene's own `knife()` builds it
-// (kitchen-studio/props.py on the branch backup/kitchen-studio-v14) before
-// the scene moves or turns it: glTF binary in metres, Y up, lying flat with
+// These are the kitchen scene's own knives, exported unchanged: each is what
+// the scene's `knife()` builds (kitchen-studio/props.py on the branch
+// backup/kitchen-studio-v14, at 0ca4178), called at the origin with no turn
+// and exported alone with the scene's export settings. To take a newer
+// model, replace the file; nothing else has to change. Should a file be
+// missing or fail to load, a plain grey block of the same size and pose is
+// drawn in its place (`standIn`).
+//
+// A file holds one knife as `knife()` builds it before the scene moves or
+// turns it: glTF binary in metres, Y up, lying flat with
 // its underside at Y = 0 and its rivets up, the heel of the blade (where it
 // meets the handle) at the origin, the blade toward -X, the handle toward +X
 // and the cutting edge toward +Z. The bread knife is 229 mm of blade and
