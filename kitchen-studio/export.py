@@ -6,7 +6,7 @@ def cam(k,p,t,ortho,el):
     c=b.data.cameras.new(k);o=b.data.objects.new('View '+k,c);S.collection.objects.link(o)
     o.location=p;o.rotation_euler=(V(t)-V(p)).to_track_quat('-Z','Y').to_euler()
     if ortho:c.type='ORTHO';c.ortho_scale=ortho
-    else:c.lens=47.25
+    else:c.lens=45.1
     views[k]=dict(position=p,target=t,ortho=ortho,el=el)
     if k=='B':S.camera=o
 cam('all',(1.62,-3.46,2.46),(-.415,.03,1.06),4.14,20)

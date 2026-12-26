@@ -1,0 +1,121 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {paint} from './draw.js'
+import {makeInk} from './ink.js'
+const $=q=>document.querySelector(q),$$=q=>Array.from(document.querySelectorAll(q))
+const V=(...v)=>new T.Vector3(...v),world=([x,y,z])=>V(x,z,-y)
+const stageKey={rise:'Bowl',serve:'Tartine',slice:'Bread',knead:'Knead'}
+const display=$('#display'),select=$('#objects')
+async function start(){
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true})
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ const canvas=renderer.domElement;display.prepend(canvas)
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=141').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=141')])
+ const scene=new T.Scene(),{groups,bounds,relight,sunRay}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer)
+ const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
+ const detail={Pot:[20,31,.61,.405],Butter:[9,50,.66,.408],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.395,.26],Camomile:[26,53,.66,.49],Tea:[-7,36,.278,.188],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[18,46,.375,.283],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
+ let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
+ const arrows=new T.Scene()
+ for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
+ function draw(){
+  if(queued||!cam)return
+  queued=true
+  requestAnimationFrame(()=>{
+   queued=false;ink(scene,cam,ctrl.target,sunRay)
+   if(arrows.visible){renderer.autoClear=false;renderer.clearDepth();renderer.render(arrows,cam);renderer.autoClear=true}
+   const a=cam.position.clone().sub(ctrl.target).normalize()
+   $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
+   canvas.dataset.ready=view+'-'+step
+   $('#status').hidden=true;$('#tags').replaceChildren()
+   if($('#labels').checked)for(const id of ['Camomile','Butter','Salt','Pot','Tea','Pin',stageKey[step]]){
+    const pt=bounds[id].getCenter(V()).project(cam)
+    if(Math.abs(pt.x)>.92||Math.abs(pt.y)>.9)continue
+    let tag=document.createElement('button');tag.textContent=meta.parts[id].title;tag.style.left=(pt.x+1)*50+'%';tag.style.top=(1-pt.y)*50+'%'
+    tag.onclick=()=>go(step,'all',id);$('#tags').append(tag)
+   }
+  })
+ }
+ function resize(){
+  if(!cam)return
+  w=display.clientWidth;h=display.clientHeight
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2560000/(w*h))))
+  renderer.setSize(w,h)
+  let ar=w/h,H=Math.max(tall,wide/ar)
+  Object.assign(O,{top:H*.5,bottom:-H*.5,left:-H*ar*.5,right:H*ar*.5})
+  P.aspect=ar;P.fov=2*Math.atan(Math.tan(14.9*Math.PI/180)*Math.max(1,1.28/ar))*180/Math.PI
+  cam.updateProjectionMatrix();draw()
+ }
+ const targetOverrides={Camomile:[-.377945,.968465,-.14488],Butter:[.953,.955,-.144],Sugar:[.757,.977,-.153],Salt:[.757,.977,-.153],table:[.526,.946,.113]}
+ function describe(k){
+  const obj=meta.parts[k]
+  select.value=k
+  $('#detail').replaceChildren()
+  const strong=document.createElement('strong');strong.textContent=obj.title
+  const dims=bounds[k].getSize(V())
+  $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
+ }
+ function go(stage='rise',v='B',id=null){
+  if(!stageKey[stage])stage='rise'
+  if(!meta.views[v]&&v!=='table')v='B'
+  if(id&&!groups[id])id=null
+  if(id&&meta.parts[id].stage!=='fixed')stage=meta.parts[id].stage
+  if(v==='table')stage='serve'
+  step=stage;view=id?'all':v;part=id
+  select.replaceChildren()
+  for(const [k,obj] of Object.entries(meta.parts)){
+   const show=['fixed',step].includes(obj.stage)
+   groups[k].visible=show&&!(k==='Vista'&&!part&&['plan','sun','all'].includes(view))&&!(k==='PotLid'&&open)
+   if(show&&!['PotLid','Vista'].includes(k))select.add(new Option(obj.title,k))
+  }
+  arrows.visible=view==='sun'
+  ctrl?.dispose()
+  cam=view==='B'?P:O;cam.zoom=1;cam.up.set(0,1,0)
+  const close=id||view==='table'&&'table'
+  let aim
+  if(close){
+   aim=targetOverrides[close]?V(...targetOverrides[close]):bounds[close].getCenter(V())
+   const sz=close==='table'?1:bounds[close].getSize(V()).length()
+   const spec=detail[close]||[19,42,sz*1.3,sz*.9]
+   let az=spec[0]*Math.PI/180,el=spec[1]*Math.PI/180
+   wide=spec[2];tall=spec[3]
+   cam.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(5).add(aim)
+  }else{
+   const q=meta.views[view];cam.position.copy(world(q.position));aim=world(q.target)
+   if(q.el===90)cam.position.z+=.00001
+   wide=q.ortho*(view==='A'?.84:.95);tall=q.ortho/1.5
+  }
+  cam.lookAt(aim);ctrl=new OrbitControls(cam,canvas);ctrl.target.copy(aim)
+  ctrl.minZoom=.38;ctrl.maxZoom=15;ctrl.minDistance=.18;ctrl.maxDistance=9;ctrl.update()
+  ctrl.addEventListener('change',draw)
+  relight(aim,close?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  for(const q of $$('[data-view]'))q.setAttribute('aria-pressed',!part&&q.dataset.view===view)
+  for(const q of $$('[data-step]'))q.setAttribute('aria-pressed',q.dataset.step===step)
+  $('#glb').href=step==='serve'?'Dough-Days-Serve.glb':'Dough-Days.glb'
+  describe(id||stageKey[step]);resize()
+  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view))
+ }
+ const read=()=>{const q=new URLSearchParams(location.hash.slice(1));go(q.get('stage')||'rise',q.get('view')||'B',q.get('part'))}
+ window.addEventListener('hashchange',read)
+ for(const q of $$('[data-view]'))q.onclick=()=>go(step,q.dataset.view)
+ for(const q of $$('[data-part]'))q.onclick=()=>go(step,'all',q.dataset.part)
+ for(const q of $$('[data-step]'))q.onclick=()=>go(q.dataset.step,view==='table'||part?'B':view)
+ $('#inspect').onclick=()=>go(step,'all',select.value)
+ $('#reset').onclick=canvas.ondblclick=()=>go(step,view,part)
+ $('#together').onclick=()=>go('serve','table')
+ $('#lid').onclick=()=>{open=!open;groups.PotLid.visible=!open;$('#lid').textContent=open?'盖上锅盖':'揭开锅盖';relight(ctrl.target,part ? .96 : 1.5);draw()}
+ select.onchange=()=>describe(select.value)
+ $('#labels').onchange=draw
+ const ray=new T.Raycaster()
+ let down=[0,0]
+ canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY])
+ canvas.addEventListener('pointerup',e=>{
+  if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return
+  const r=canvas.getBoundingClientRect()
+  ray.setFromCamera(new T.Vector2((e.clientX-r.x)/w*2-1,1-2*(e.clientY-r.y)/h),cam)
+  const hit=ray.intersectObjects(Object.values(groups).filter(o=>o.visible),true)[0]
+  if(hit){const k=hit.object.userData.key;if(k!=='Vista')describe(k==='PotLid'?'Pot':k)}
+ })
+ read();new ResizeObserver(resize).observe(display)
+}
+start().catch(e=>{$('#status').textContent='模型加载失败 · '+e.message;console.error(e)})

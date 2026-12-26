@@ -1,0 +1,10 @@
+const fs=require('fs'),esbuild=require('esbuild')
+const root='studio/',get=f=>fs.readFileSync(f,'utf8'),b64=f=>fs.readFileSync(f).toString('base64')
+const css=get('studio.css').replace('FONT',b64('node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2'))
+const html=get('index.html').replace('/*styles*/',()=>css)
+function bundle(src){return esbuild.buildSync({stdin:{contents:src,resolveDir:process.cwd()},bundle:true,format:'iife',minify:true,write:false,target:'es2022'}).outputFiles[0].text}
+const js=get('studio.js')
+fs.writeFileSync(root+'app.js',bundle(js))
+fs.writeFileSync(root+'index.html',html.replace('<script>/*code*/</script>','<script src="app.js?v=141"></script>'))
+const local=js.replace("fetch('scene.json?v=141').then(r=>r.json())",()=>get(root+'scene.json')).replace("new GLTFLoader().loadAsync('stages.glb?v=141')",()=>"new GLTFLoader().parseAsync(Uint8Array.from(atob('"+b64(root+'stages.glb')+"'),c=>c.charCodeAt(0)).buffer,'')")
+fs.writeFileSync(root+'Kitchen.html',html.replace('/*code*/',()=>bundle(local)).replace(/<a class="dl".*?<\/a>/,'').replace('ink.html?v=141','ink.html'))

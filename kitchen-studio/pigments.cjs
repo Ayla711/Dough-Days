@@ -72,7 +72,8 @@ function wood(name,w,h,boards,col,knots){
  }
  if(name==='kneading'){
   for(let j=0;j<2100;j++){
-   const x=600+U(118,225)*(j%2?1:-1),y=552+U(-41,42)*r()
+   const side=j%2?1:-1,q=r()+r()+r()-1.5
+   const x=600+side*(153+q*68)+U(-10,10),y=550+U(-78,67)*r()**2+q*(side===1?24:-41)+10*sin(x*.037)
    dot(x,y,U(.21,1.75),U(.24,1.2),'#fff6d7'+(j%3?'8c':'ce'))
    if(j%30===0)dot(x,y,U(3,22),U(2,11),'#fff6d72a')
   }
@@ -86,6 +87,13 @@ wood('beech',312,158,1,'#d48745',{})
 for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['crumb','#ffdf9e',12],['fig','#b23431',20],['pistachio','#99a740',10],['salt','#ffedcc',5],['sugar','#e6ac5d',16],['cork','#b87138',22],['paper','#f1dbb5',9]]){
  begin(848,576,color)
  fleck(2600,['#77362132','#fffbd62e'],.2,2)
+ if(name==='cork'){
+  for(let i=0;i<298;i++){
+   const x=r()*W,y=r()*H
+   stroke(x,x+U(4,36),(_,t)=>y+5*t,U(1.2,5),U(.31,.89),i%7?'#713511':'#ffc778')
+  }
+ }
+ if(name==='sugar'||name==='salt')fleck(16200,['#77362139','#fffbd65a','#fffbed39'],.4,2.2)
  if(name==='dough'){
   fleck(90,['#86522397','#fffbeeaa'],.8,3);fleck(130,['#fff9d028','#e7872313'],2,22)
  }
