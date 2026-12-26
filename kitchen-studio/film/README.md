@@ -7,7 +7,8 @@ and edits no model, material, texture or light. Nothing outside this folder is c
 - `shots.js`: the 14 shots as data (stage, start and end camera, timing) and the maths that turns a
   time into a camera. Scene metres, as in `scene.json`. No three.js, so any script can read it.
 - `film.js`, `film.html`: a page that shows any moment of any shot and plays the film.
-- `build.cjs`: bundles the page into `studio/film.html` and `studio/film.js`.
+- `build.cjs`: bundles the page into `studio/film.html` and `studio/film.js`; with `offline`, also
+  into a copy that carries the scene's data in its own scripts, as `Kitchen.html` does.
 - `render.cjs`: photographs frames from that page.
 - `shots.test.mjs`: checks the timing and the last frame's camera.
 
@@ -18,6 +19,7 @@ From `kitchen-studio/`, once `studio/` holds `stages.glb` and `scene.json` (`npm
 
 ```sh
 node film/build.cjs                 # writes studio/film.html
+node film/build.cjs offline         # also studio/film-offline.html, which opens straight from a folder
 npm start                           # then open /kitchen-3d/film.html
 node film/render.cjs stills         # first and last frame of each shot, 1920 x 1080, in studio/film/stills/
 node film/render.cjs frames s04     # every frame of a shot, in studio/film/frames/s04/
