@@ -1,14 +1,23 @@
 import * as T from 'three'
 export function makeInk(renderer){
- const rt=new T.WebGLRenderTarget(1,1,{count:2,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
- const u={paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel:{value:.001},focus:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
+ const rt=new T.WebGLRenderTarget(1,1,{count:3,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ // Two independent coverages survive alpha blending and 4x MSAA. The
+ // opaque depth texture alone cannot locate the shoulder of an empty jar.
+ const vessels=rt.textures[2]
+ vessels.format=T.RGFormat
+ vessels.minFilter=vessels.magFilter=T.LinearFilter
+ const u={vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel:{value:.001},focus:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
  const vertexShader='varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const fragmentShader=`
- varying vec2 p;uniform sampler2D paper,form,zbuf;uniform vec2 d;uniform float focus,persp,pixel;
+ varying vec2 p;uniform sampler2D paper,form,zbuf,vessels;uniform vec2 d;uniform float focus,persp,pixel;
  uniform vec3 ray;uniform mat4 inv;
  float dep(vec2 v){float s=texture2D(zbuf,v).r;return mix(.01+39.99*s,.4/(40.-39.99*s),persp);}
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+33.33);return fract((p.x+p.y)*p.z);}
- float peak(vec4 v){return max(max(v.x,v.y),max(v.z,v.w));}
+ vec2 ids(vec2 q){return texture2D(vessels,q).rg;}
+ vec2 boundary(vec2 q){
+   vec2 a=ids(p+q), b=ids(p-q);
+   return a-b;
+ }
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);
@@ -64,6 +73,29 @@ export function makeInk(renderer){
   }
   ink*=1.-.94*blur;
   col=mix(col,min(vec3(.044,.022,.018),col*.21),ink*(1.23-.23*ink));
+  // Orient the pen across the projected silhouette. Lighter, thinner
+  // strokes face the sun. Read the two IDs separately even at an overlap.
+  float scale=clamp(1./(800.*d.y),.74,1.75);
+  vec2 cov=ids(p);
+  vec2 H=boundary(x*scale),V=boundary(y*scale);
+  vec2 amp=H*H+V*V;
+  if(max(amp.x,amp.y)>.0001||dot(cov,vec2(1.))>.01){
+   vec2 inward=amp.x>amp.y?vec2(H.x,V.x):vec2(H.y,V.y);
+   vec2 normal=inward*inversesqrt(dot(inward,inward)+.0001);
+   float dark=clamp(.55+.5*dot(normal,normalize(ray.xy)),0.,1.);
+   float radius=scale*(.72+.411*dark+.117*gesture);
+   vec2 diff=abs(boundary(d*normal*radius));
+   float outline=smoothstep(.03,1.03,max(diff.x,diff.y));
+   float filled=max(cov.x,cov.y);
+   vec3 base=src.rgb/max(.09,src.a);
+   float regular=1.-smoothstep(.00028,.00076,unit);
+   // Suppress depth edges belonging to the table and fill inside clear glass.
+   col=mix(col,base*(1.-.058*occ),max(outline,filled)*.92);
+   float pressure=clamp(.76+.16*dark+.079*gesture,.62,.98);
+   vec3 tone=mix(sqrt(max(col,vec3(0.))),vec3(.241,.124,.077),
+                 outline*pressure*(.78+.22*regular)*(1.-blur));
+   col=tone*tone;
+  }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   col+=grain*min(vec3(.017),col*.072);
   gl_FragColor=vec4(col,src.a);
