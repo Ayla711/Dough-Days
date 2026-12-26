@@ -1,0 +1,171 @@
+"""Continuous baked shell, recessed scores and cut crumb. Units are mm."""
+bake = json.loads((P/'textures'/'oven.json').read_text())
+N = len(bake['scores'])-1
+assert N == 196
+
+def contour(i, depth):
+    # The crown drifts to the left as it rises. The two shoulders and the
+    # bottom corners have different radii. Neighbouring slices stay related.
+    if i <= 120:
+        t = pi*i/120
+        w = max(0, sin(t))
+        a = .026*depth
+        uneven = (1.75*sin(5*t+.72+a)+1.18*cos(9*t-.67*a)
+                  +.79*sin(17*t+.5*a)+.52*cos(27*t-a)+.24*sin(49*t+a))
+        x = (113.5+uneven)*cos(t)-7.9*w**1.4+1.56*sin(3*t)*w
+        z = 5.8+(104.8+uneven+1.76*cos(4*t+.21)+2.8*cos(3*t-.57))*w**.873
+        return x,z
+    if i<126 or i>190:
+        side,idx=(-1,i-120) if i<126 else (1,196-i)
+        a=idx*pi/12
+        dx=contour(120 if side<0 else 0,depth)[0]
+        return dx-side*5.9*(1-cos(a)),5.8*(1-sin(a))
+    v=(i-126)/64
+    l=contour(120,depth)[0]+5.9
+    r=contour(0,depth)[0]-5.9
+    return l+(r-l)*v, .56*sin(pi*v)**2*(1+sin(v*12.5+depth*.03))
+
+def bread_piece(origin, yaw, sliced):
+    # Shell and both cut surfaces share the same perimeter vertices. The
+    # loaf has a rounded heel. A freed slice lies with its first cut up.
+    verts=[];faces=[];slots=[];coords=[]
+    turn=Matrix.Rotation(yaw,3,'Z')@Matrix.Rotation(-pi/2 if sliced else 0,3,'X')
+    def vertex(x,y,z):
+        verts.append(turn @ V((x,y,z)))
+        return len(verts)-1
+    def face(ids,uv,slot=0,flip=False):
+        faces.append(ids[::-1] if flip else ids)
+        coords.extend(uv[::-1] if flip else uv)
+        slots.append(slot)
+    def strip(a,c,flip=False):
+        first,uv=a
+        second,vv=c
+        for i in range(N):
+            j=(i+1)%N
+            face((first[i],second[i],second[j],first[j]),
+                 [uv[i],vv[i],vv[i+1],uv[i+1]],flip=flip)
+    def band(ids,ys):
+        return ids,[((8+8*i)/1584,1-ys[i%N]/768) for i in range(N+1)]
+
+    # Longitudinal samples follow each gash. A rolled lip falls rapidly on
+    # one side, then rises more slowly through the lighter torn interior.
+    if sliced:
+        stations=[0,1,2.7,5,9,13,16,18,19,20]
+    else:
+        stations=[0,1,2.8,5,7]
+        for k in range(2):
+            stations.extend((k,q) for q in [-1.37,-1.12,-.94,-.77,-.53,-.3,.02,.32,.61,.81,.99,1.18,1.43])
+            if k==0:stations.extend([37,40])
+        stations.extend([74,76,78,81,84,87,90,93,96,98,100,102,103.5,104.5,105.3,105.8,106])
+    rings=[]
+    cut_profiles=[]
+    for station in stations:
+        ids=[];ys=[];profile=[]
+        for i in range(N):
+            relief=0
+            if isinstance(station,tuple):
+                k,q=station
+                center,width=bake['scores'][i][k]
+                y=center+q*max(2.5,width)
+                # The floor drops up to ~5 mm below the neighbouring crust.
+                relief=width*(.19*math.exp(-((q+.99)/.22)**2)
+                              -.79*math.exp(-((q-.16)/.64)**2)
+                              +.115*math.exp(-((q-1.12)/.19)**2))
+            else:y=station
+            x,z=contour(i,y-21 if sliced else y)
+            t=i*pi/120
+            if sliced:
+                edge=min(y,20-y)
+                scale=1-.018*(1-edge/20)**2-.009*math.exp(-edge*.96)
+                x*=scale
+                z*=scale
+                py=y+.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015)
+                row=615+y*6.77
+            else:
+                # A plump middle and a continuous curved return at the rear.
+                a=y/106.1
+                scale=sqrt(max(.0001,1-a**2.65))*(1+.018*sin(.067*y)-.014*math.exp(-y))
+                x=x*scale+1.8*sin(y*.078)
+                z=z*scale+32*(1-scale)**2
+                x+=relief*cos(t)
+                z+=relief*sin(t)
+                py=y+(.35*sin(x*.066+z*.052)+.2*sin(z*.139))*(1-a)
+                row=64+4*y
+            profile.append((x,py,z))
+            ids.append(vertex(x,py,z));ys.append(row)
+        if station in (0,20):cut_profiles.append(profile)
+        rings.append(band(ids,ys))
+        if len(rings)>1:strip(rings[-2],rings[-1])
+    if not sliced:
+        ids,uv=rings[-1]
+        end=vertex(1.6,106.1,32)
+        for i in range(N):
+            face((ids[i],end,ids[(i+1)%N]),[uv[i],(.4,.255),uv[i+1]])
+
+    def cross_section(which,texture):
+        reverse=which==1
+        inward=-1 if reverse else 1
+        profile=cut_profiles[which]
+        last=band(rings[-1 if reverse else 0][0],[57]*N)
+        rim=[]
+        for i,(x,y,z) in enumerate(profile):
+            a=i*2*pi/N
+            thickness=.063+.009*sin(7*a)+.006*sin(17*a+.4)+.004*cos(43*a+.21)
+            rim.append((x*(1-thickness),y,(z-43)*(1-thickness)+43))
+        for step,lift,v in [(.23,-.65,46),(.67,-.76,24),(1,-.18,7)]:
+            ids=[]
+            for (x,y,z),(cx,_,cz) in zip(profile,rim):
+                ids.append(vertex(x+(cx-x)*step,y+lift*inward,z+(cz-z)*step))
+            current=band(ids,[v]*N)
+            strip(last,current,not reverse)
+            last=current
+        # Map pore relief and cut inclusions back into the mesh. Bucket by
+        # x coordinate to avoid scanning every pore for every vertex.
+        pockets={}
+        for u,v,rx,rz,amount in bake['faces'][texture]:
+            for j in range(math.floor((u-rx*2)/8),math.floor((u+rx*2)/8)+1):
+                pockets.setdefault(j,[]).append((u,v,rx,rz,amount))
+        def depth(x,z):
+            dip=0
+            for u,v,rx,rz,amount in pockets.get(math.floor(x/8),()):
+                d=((x-u)/rx)**2+((z-v)/rz)**2
+                if d<4:dip+=amount*math.exp(-1.35*d)
+            wave=.19*sin(.123*x+.062*z)+.11*cos(.202*z-.137*x)+.23*sin(.067*x-.083*z)
+            return dip+wave
+        def crumb_uv(x,z):return (.5+x/250,z/125)
+        slot=which+1
+        old=last[0];uv=[crumb_uv(x,z) for x,y,z in rim]
+        for m in range(36,0,-1):
+            r=m/37
+            ids=[];vv=[]
+            for i,(x,y,z) in enumerate(rim):
+                x*=r;z=43+r*(z-43)
+                y=(20 if reverse else 0)*(1-r)+r*y
+                y+=inward*(.04+depth(x,z)*min(1,(1-r)*11))
+                ids.append(vertex(x,y,z));vv.append(crumb_uv(x,z))
+            for i in range(N):
+                j=(i+1)%N
+                face((old[i],old[j],ids[j],ids[i]),[uv[i],uv[j],vv[j],vv[i]],slot,reverse)
+            old,uv=ids,vv
+        c=vertex(0,(20 if reverse else 0)+inward*(.04+depth(0,43)),43)
+        for i in range(N):
+            j=(i+1)%N
+            face((old[i],old[j],c),[uv[i],uv[j],crumb_uv(0,43)],slot,reverse)
+    cuts=['crumbFront','crumbBack'] if sliced else ['crumbLoaf']
+    for i,name in enumerate(cuts):cross_section(i,name)
+    # The lowest point always rests on the board, even when turned flat.
+    px,py,pz=origin
+    pos=(px,py,pz-min(v.z for v in verts))
+    obj=mesh('Bread slice' if sliced else 'Half loaf',verts,faces,'tex_country',pos,smooth=True,
+             corner_uv=coords)
+    for name in cuts:obj.data.materials.append(mat('tex_'+name))
+    obj.data.polygons.foreach_set('material_index',slots)
+    assert len(coords)==len(obj.data.loops)
+    return obj
+
+def loaf(k,o,a,stage,with_slice):
+    group(k,'切开的欧包' if with_slice else '剩余的欧包',o,stage,'蔓越莓与核桃欧包，手工割纹。')
+    bread_piece(o,a,False)
+    if with_slice:bread_piece(at(o,a)(12,-145,0),.102,True)
+loaf('Bread',(-10,-76,922),.14,'slice',True)
+loaf('Remainder',(932,-185,922),.14,'serve',False)

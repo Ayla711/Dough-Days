@@ -53,7 +53,7 @@ def group(k,title,anchor,stage='fixed',desc=''):
     parts[k]={'title':title,'stage':stage,'point':[round(val*.001,6) for val in anchor],'info':desc}
 def at(p,th=0):
     R=Matrix.Rotation(th,3,'Z');return lambda x,y,z:V(p)+R@V((x,y,z))
-def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None):
+def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None,corner_uv=None):
     me=b.data.meshes.new(label);me.from_pydata([V(q)*.001 for q in vs],[],fs);me.update()
     obj=b.data.objects.new(label,me);coll.objects.link(obj);obj.parent=root
     obj.location=V(o)*.001-root.location;obj.rotation_euler=rot
@@ -61,6 +61,9 @@ def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None):
     me.materials.append(mat(ma))
     if ma.startswith('tex_'):
         layer=me.uv_layers.new(name='Paper')
+        if corner_uv is not None:
+            layer.data.foreach_set('uv',[v for pair in corner_uv for v in pair])
+            return obj
         lo=[min(q[j] for q in vs) for j in range(3)];scale=[max(.0001,max(q[j] for q in vs)-lo[j]) for j in range(3)]
         for face in me.polygons:
             a=max(range(3),key=lambda i:abs(face.normal[i]))

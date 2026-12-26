@@ -167,3 +167,4 @@ for(let j=0;j<2400;j++){
  c.fillStyle=j%2?'#99663e23':'#fffee939';c.fillRect(r()*W,r()*H,U(2,11),U(.6,1.8))
 }
 save('towel',15)
+require('./oven.cjs')
