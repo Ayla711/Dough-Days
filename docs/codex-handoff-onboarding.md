@@ -210,9 +210,9 @@ Raise or lower `-crf` until the fourteen films fit the 8 MB. If the ink lines br
 
 ## Models needed: bread knife and butter knife
 
-The game needs the bread knife and the butter knife from the 3D scene as two standalone model files. Ayla wants cutting the bake and spreading on the slices done with a tool the player picks up, the way the rolling pin already works at the Stretch step (Ayla, 2026-12-25). The web side has built the picking up, cutting and spreading with grey stand-in blocks (PR 50, not yet merged) and swaps in the real models when the files arrive.
+The game needs the bread knife and the butter knife from the 3D scene as two standalone model files. Ayla wants cutting the bake and spreading on the slices done with a tool the player picks up, the way the rolling pin already works at the Stretch step (Ayla, 2026-12-25). The web side has built the picking up, cutting and spreading with grey stand-in blocks (PR 50, not yet merged) and swaps in the real models when the files arrive. That pull request’s description is the reference for what the game expects of a file; if it and this section ever differ, it wins.
 
-**What the scene has.** Both knives come from `knife()` in `props.py`. The bread knife (锯齿面包刀) has a serrated blade of 22.9 cm and a handle of 14.3 cm with dark wooden scales, a bolster and three brass rivets; `stages.glb` holds one per stage, as `KnifeKnead`, `BreadKnife`, `KnifeSlice` and `KnifeServe`. The butter knife (圆头抹刀, `Spreader`) has a round-tipped blade of 9.3 cm and a handle of 8.6 cm with lighter scales. Each is built lying flat, with the tip toward -X, the handle toward +X and the bread knife’s teeth toward -Y, then turned into place. Their materials are plain colours without textures. The ink lines are drawn by the viewer (`ink.js`), not stored in the model, so in the game the knives appear without them, lit like the rolling pin.
+**What the scene has.** Both knives come from `knife()` in `props.py`. The bread knife (锯齿面包刀) has a serrated blade of 22.9 cm and a handle of 14.3 cm with dark wooden scales, a bolster and three brass rivets; `stages.glb` holds one per stage, as `KnifeKnead`, `BreadKnife`, `KnifeSlice` and `KnifeServe`. The butter knife (圆头抹刀, `Spreader`) has a round-tipped blade of 9.3 cm and a handle of 8.6 cm with lighter scales. Each is built lying flat with its rivets up, the heel of the blade at the origin, the blade toward -X, the handle toward +X and the bread knife’s teeth toward -Y (which is +Z in a GLB), and only then moved and turned into place. The branch has no separate knife files: the knives are groups inside the whole-scene exports. Their materials are plain colours without textures. The ink lines are drawn by the viewer (`ink.js`), not stored in the model, so in the game the knives appear without them, lit like the rolling pin.
 
 **The pattern they follow.** The rolling pin is `public/props/rolling-pin.glb`: 0.89 MB, one mesh of 9,343 vertices. It is in metres at real size, lies along X and rests on Y = 0. The game loads it with three.js, draws it in real time with the game’s own window light and makes its shadow from the model’s outline.
 
@@ -221,14 +221,14 @@ The game needs the bread knife and the butter knife from the 3D scene as two sta
 | Files | `public/props/bread-knife.glb` and `public/props/spreading-knife.glb`, one knife per file |
 | Format | glTF 2.0 binary. No cameras, lights or animation. No Draco or meshopt compression: the game’s loader has no decoder set up |
 | Units and size | Metres, at the size modelled in the scene |
-| Pose | Lying flat on its side, Y up in the GLB, lowest point at Y = 0, long axis along X, origin at the middle of its length and width. Either end may hold the handle: export it as built and say which way it lies |
+| Pose | Exactly as the scene builds it before moving or turning it, so exporting needs no re-posing: Y up in the GLB, lying flat with its rivets up, the heel of the blade at the origin, blade toward -X, handle toward +X, cutting edge toward +Z. The game turns the file round by itself on load |
 | Geometry | Blade and handle may be one mesh or separate meshes. Under about 15,000 vertices per knife |
 | Material | The scene’s plain colours are enough. If textures are added, embed them, 1024 px at most, with no lighting baked in |
 | Butter knife | A clean blade: the game draws the chosen spread. Optional: a small separate mesh named `spread` lying on the end of the blade, which the game shows and tints to the spread in use |
 | Shadow | None. The game makes it from the model’s outline |
 | File size | Under 1 MB each |
 
-**Tell the web side in the report, for each knife:** overall length, the X where the blade starts and the X of the tip, which way the cutting edge faces, vertex count and file size.
+**Tell the web side in the report, for each knife:** overall length, vertex count and file size, and anything that differs from the pose above (where the heel of the blade is, how high the blade lies, which way the cutting edge faces).
 
 ## Onboarding flow and where 3D is needed
 
