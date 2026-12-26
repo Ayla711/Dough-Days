@@ -91,7 +91,7 @@ export function makeInk(renderer){
    float regular=1.-smoothstep(.00028,.00076,unit);
    // Suppress depth edges belonging to the table and fill inside clear glass.
    col=mix(col,base*(1.-.058*occ),max(outline,filled)*.92);
-   float pressure=clamp(.76+.16*dark+.079*gesture,.62,.98);
+   float pressure=clamp(.78+.16*dark+.087*gesture,.62,.98);
    vec3 tone=mix(sqrt(max(col,vec3(0.))),vec3(.241,.124,.077),
                  outline*pressure*(.78+.22*regular)*(1.-blur));
    col=tone*tone;

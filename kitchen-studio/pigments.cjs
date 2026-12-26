@@ -42,8 +42,8 @@ function veins(w,l,pitch,knot,path){
   const p=path(y)
   for(let x=U(-145,-20);x<w;){
    const reach=U(103,332),to=x+reach,bold=band===0||band===2
-   const value=U(.61,.93)*(bold?1:.86)
-   const line=U(.77,1.28)*(bold?1.38:1.02)
+   const value=U(.62,.90)*(bold?.95:.87)
+   const line=U(.77,1.28)*(bold?1.29:1.02)
    const split=U(2.9,7.2)*(r()<.52?-1:1)
    stroke(x,to,(z,t)=>p(z)+.42*sin(.048*z+t),line,value,'#532912')
    if(r()<.86)stroke(x+5,to-12,(z,t)=>p(z)+split*(.19+.81*sin(PI*t)),.77*line,value*.87,'#642e14')
@@ -109,6 +109,12 @@ function wood(name,w,h,boards,col,knots){
     stroke(x,x+len,run,pressure,.72,'#482316')
     stroke(x+len*start,x+len+9,(z,t)=>run(z,(z-x)/len)+3.6*(1-t),pressure*.65,.71)
     if(j===2)stroke(x+7,x+len-5,(z,t)=>run(z,t)-1.32,.96,.36,'#ffdea3')
+   }
+   // Very short spur lines on the unoccupied portions of the grain.
+   for(let n=0;n<5;n++){
+    const x=U(-20,w),y=l+U(6,pitch-8),run=path(y)
+    stroke(x,x+U(17,79),run,U(.64,1.15),.57)
+    stroke(x+12,x+U(30,96),(z,t)=>run(z)+2.5*t+.33,.7,.53)
    }
    state=restore
   }

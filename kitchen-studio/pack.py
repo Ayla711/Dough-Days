@@ -36,9 +36,9 @@ for shot in shots:
     img=studio/name
     assert img.stat().st_size>16384 and img.stat().st_mtime >= (studio/'stages.glb').stat().st_mtime, name
     entries[name]=img
-for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md','AGENTS.md'):
+for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md','AGENTS.md','reference/*.jpg'):
     for f in src.glob(pattern):
-        entries['source/'+f.name]=f
+        entries['source/'+f.relative_to(src).as_posix()]=f
 digest=[]
 with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for name,path in sorted(entries.items()):

@@ -15,7 +15,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/142-(Salt|Sugar)\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -57,6 +57,25 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
+ await p.click('#next')
+ await p.waitForSelector('a#model[href$="part=Salt"]')
+ await p.click('#compare')
+ await p.locator('#old').evaluate(el=>el.decode())
+ await fit()
+ assert.equal(await p.locator('#old').evaluate(img=>img.naturalWidth),1200)
+ const split=p.locator('#split')
+ await split.focus()
+ await split.press('ArrowRight')
+ assert.equal(await split.inputValue(),'51')
+ assert.equal(await p.locator('#jump').inputValue(),'Salt')
+ await p.selectOption('#jump','Sugar')
+ await p.waitForSelector('#old[src$="142-Sugar.jpg"]')
+ await p.locator('#old').evaluate(el=>el.decode())
+ await fit()
+ await p.click('#compare')
+ assert(await p.locator('#overlay').isHidden())
+ assert(await p.locator('#full').evaluate(el=>!el.inert))
+ console.log('14.2/14.3 comparison, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])

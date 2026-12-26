@@ -37,6 +37,7 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Camomile')defs.BLOOMS=1
    if(key==='Butter')defs.BUTTER=1
    if(key==='Linen'||name==='tex_kneading')defs.GROUND=1
+   if(name==='tex_kneading'||name==='tex_maple')defs.COUNTER=1
    if(name==='tex_maple')defs.SIDE=1
    if(key==='Vista')defs.SKY=1
    if(glass)defs.CLEAR_WALL=1
@@ -143,6 +144,18 @@ export function paint(gltf,meta,scene,renderer){
        col*=1.+.027*grain+.021*sin(y*17.-x*20.);
        if(abs(x)>.121)edge=.57;
      #endif
+     #ifdef COUNTER
+       // The two worktops meet at X = 600 mm. Follow the eased edges
+       // independently from their UVs, including in the grazing view.
+       float seam=abs(pos.x-.600);
+       float drag=.66+.14*sin(pos.z*73.)+.11*sin(pos.z*241.+pos.y*107.);
+       float legible=1.-smoothstep(.00066,.0025,fwidth(pos.x));
+       float pair=nib(seam-.00282+.00019*drag,.85);
+       float join=nib(seam-.00018,.65);
+       float mark=max(pair*drag,join*.85);
+       float over=smoothstep(.899,.900,pos.y);
+       col=etch(col,vec3(.074,.022,.009),mark*legible*(.47+.53*over));
+     #endif
      #ifdef SIDE
        if(N.y>.9){
         for(int i=0;i<2;i++){
@@ -199,16 +212,18 @@ export function paint(gltf,meta,scene,renderer){
        float bead=h-.851-.085*(radius-.757)+.0008*dry;
        float line=h-.829+.24*(radius-.768)+.0007*dry;
        float bottom=h-.056+.22*(radius-.998)+.0009*dry;
-       float seat=nib(lip,width*1.21);
+       float seat=nib(lip,width*1.08);
        float roll=nib(bead,width*.98);
        float returnLine=nib(line,width*.96);
        float footLine=nib(bottom,width*1.13);
-       float left=smoothstep(-.66,-.58,x)*(1.-smoothstep(-.47,-.32,x));
-       float wall=nib(line+.022,width*(1.23+left));
+       float left=smoothstep(-.642,-.546,x)*(1.-smoothstep(-.48,-.36,x));
+       float wall=nib(line+.016,width*(.79+.88*left));
        float penInk=max(max(.91*seat,.86*returnLine),max(.73*roll,.63*footLine));
-       float stain=max(max(.36*nib(lip,width*2.79),.40*nib(line+.015,width*3.44)),
+       float stain=max(max(.455*nib(lip,width*2.30),.37*nib(line+.010,width*2.72)),
                        max(.37*nib(bottom,width*2.16),.23*nib(bead,width*3.15)));
-       ink=max(max(penInk,stain),wall*left*.89)*front*small;
+       ink=max(max(penInk,stain),wall*left*.76)*front*small;
+       ink*=.72+.28*atScale;
+       ink=max(ink,.64*nib(h-.013+.142*(radius-.957),width*1.18)*front*small);
        ink=max(ink,.35*smoothstep(.924,.999,abs(sx)));
        ink=max(ink,.135*heel);
        float white;
@@ -219,34 +234,48 @@ export function paint(gltf,meta,scene,renderer){
        white=max(beamL,beamR);
        float leftFoot=1.-smoothstep(.012,.027+blurX,abs(x+.933));
        float rightFoot=1.-smoothstep(.015,.029+blurX,abs(x-.912));
-       white=max(white,max(.53*leftFoot,rightFoot)*smoothstep(.038,.08,h)*(1.-smoothstep(.234,.294,h)));
+       white=max(white,max(.73*leftFoot,rightFoot)*smoothstep(.038,.073,h)*(1.-smoothstep(.28,.325,h)));
+       white=max(white,.53*(1.-smoothstep(.008,.021,abs(x+.949)))*smoothstep(.152,.204,h)*(1.-smoothstep(.345,.386,h)));
        white=max(white,.82*leftFoot*smoothstep(.083,.104,h)*(1.-smoothstep(.13,.15,h)));
        white=max(white,(1.-smoothstep(.004,.015+blurX,abs(x-.924)))*smoothstep(.304,.314,h)*(1.-smoothstep(.337,.351,h)));
        float shoulder=1.-smoothstep(.77,1.04,length(vec2((x+.758+curve*.038)/.034,(h-.72)/.020)));
        float fleck=1.-smoothstep(.67,1.16,length(vec2((x+.694)/.014,(h-.686)/.011)));
        float spark=1.-smoothstep(.73,1.05,length(vec2((x-.810+curve*.068)/.041,(h-.718)/.024)));
        white=max(white,max(max(shoulder,fleck),spark));
-       float accent=(1.-smoothstep(.003,.008+blurX,abs(x-.817+.021*curve)))*smoothstep(.56,.595,h)*(1.-smoothstep(.649,.688,h));
-       ink=max(ink,accent*front*.9);
+       // Wider facets near both shoulders, interrupted by the turn in the glass.
+       float facetL=smoothstep(-.89,-.86,x)*(1.-smoothstep(-.75,-.72,x));
+       float facetR=smoothstep(.72,.735,x)*(1.-smoothstep(.85,.89,x));
+       float glint=step(.669,h+sx*.037)*(1.-smoothstep(.726,.74,h+sx*.019));
+       white=max(white,(.11*facetL+.15*facetR)*glint);
        float breakL=smoothstep(-.98,-.8,sx)*(1.-smoothstep(-.42,-.28,sx));
        float breakR=smoothstep(.18,.89,sx);
-       float strips=.12+1.14*breakL+.86*breakR;
+       float strips=.17+1.17*breakL+.87*breakR;
        float zone=step(.06,foot.z);
        white=max(white,(.7+.3*zone)*smoothstep(.941,.96,abs(x))*(1.-smoothstep(.982,.996,abs(x)))*smoothstep(.071,.11,h)*(1.-smoothstep(.217,.266,h)));
-       white=max(white,(.04+.57*breakL+.14*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
+       white=max(white,(.02+.47*breakL+.11*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
+       // A short glint turns down the side where the rounded lip catches light.
+       float lipGlint=1.-smoothstep(.009,.016+blurX,abs(x+.611+.29*(h-.86)));
+       white=max(white,lipGlint*smoothstep(.836,.857,h)*(1.-smoothstep(.897,.917,h)));
        white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.848))));
-       white=max(white,(.09+1.32*breakL+.69*breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.033))));
+       white=max(white,(.059+1.28*breakL+.67*breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.037))));
        float wash=.046+.22*side+.41*heel+.19*neck+.11*max(0.,N.y)+.17*shade;
-       wash+=.22*smoothstep(.43,.615,h)*(1.-smoothstep(.705,.80,h));
+       wash+=.08*facetL*smoothstep(.014,.085,h)*(1.-smoothstep(.52,.59,h));
+       wash+=.36*smoothstep(.43,.615,h)*(1.-smoothstep(.705,.80,h));
        wash+=.15*curve*(1.-smoothstep(.81,.90,h));
        wash+=.158*(1.-smoothstep(.022,.042+blurX,abs(x+.73+.03*curve)))*body;
        // Slender dark reflected seams sit next to the broken lights.
        float tickL=nib(x+.891+.021*h,width*1.01)*smoothstep(.076,.090,h)*(1.-smoothstep(.21,.258,h));
-       float tickR=nib(x-.805+.018*curve,width*1.19)*smoothstep(.57,.592,h)*(1.-smoothstep(.64,.693,h));
+       float tickR=nib(x-.812+.077*curve,width*1.14)*smoothstep(.57,.592,h)*(1.-smoothstep(.64,.693,h));
        ink=max(ink,max(.86*tickR,.63*tickL)*front*small);
        // Permit a faint second wall behind the stopper, never an opaque white stripe.
        white*=front*min(1.,length(V.xz)*1.45);
-       outgoingLight=mix(mix(vec3(.822,.50,.241)*(1.-.52*shade-.36*neck-.16*heel),umber,min(1.,1.41*ink)),vec3(1.06,.96,.68),min(1.,white));
+       float pool=smoothstep(.785,.814,h)*(1.-smoothstep(.817,.846,h));
+       vec3 tintGlass=vec3(.824,.482,.231)*(1.-.39*shade-.14*neck-.074*heel-.19*pool);
+       float plug=1.-smoothstep(.599,.677,abs(sx));
+       float rimShade=front*plug*smoothstep(.84,.862,h)*(1.-smoothstep(.894,.919,h));
+       tintGlass=mix(tintGlass,vec3(.382,.139,.049),.69*rimShade);
+       wash+=.19*rimShade;
+       outgoingLight=mix(mix(tintGlass,umber,min(1.,1.38*ink)),vec3(1.06,.96,.68),min(1.,white));
        diffuseColor.a=clamp(wash*(.32+.68*front)+.9*ink+.96*white,0.,.985);
        geom=vec4(0.);
      #endif
