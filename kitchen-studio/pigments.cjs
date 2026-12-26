@@ -20,3 +20,93 @@ for(const axis of [0,1]){
  for(let i=0;i<s;i+=3){c.fillStyle='#a0794829';c.fillRect(i,0,1,900)}c.restore()
 }
 save('linen',21)
+const {sin,cos,exp,PI}=Math
+function stroke(start,end,path,size,alpha,col='#65341d'){
+ const n=Math.max(10,Math.ceil((end-start)/1.45)),a=U(.16,.65),phi=r()*6.28,top=[],bottom=[]
+ for(let j=0;j<=n;j++){
+  const t=j/n,x=start+(end-start)*t
+  const y=path(x,t)+size*(.065*sin(x*.38+phi)+.1*sin(x*.095+phi)+.07*(r()-.5))
+  const lift=sin(PI*.5*(t<a?t/a:(1-t)/(1-a)))**.54
+  const half=size*.5*lift*(.93+.21*sin(x*.078+phi)+.1*sin(x*.32+phi))
+  top.push([x,y-half]);bottom.push([x,y+half])
+ }
+ c.beginPath();c.moveTo(...top[0]);for(let p of top.concat(bottom.reverse()))c.lineTo(...p)
+ c.globalAlpha=alpha;c.fillStyle=col;c.fill();c.globalAlpha=1
+}
+function wood(name,w,h,boards,col,knots){
+ const res=2.6
+ begin(Math.round(w*res),Math.round(h*res),col)
+ c.save();c.scale(res,res)
+ for(let k=0;k<boards;k++){
+  const pitch=h/boards,l=k*pitch
+  c.save();c.beginPath();c.rect(0,l,w,pitch);c.clip()
+  c.fillStyle=k%3==1?'#a24a1a12':'#ffdd990d';c.fillRect(0,l,w,pitch)
+  const [kx,ky,R]=knots[k]||[-500,0,5],phase=U(0,6.28)
+  const path=y=>x=>{
+   const m=y+2.5*sin(x*.011+phase+y*.012)+.72*sin(x*.032+phase)+1.25*cos(x*.006+y*.039)+.18*sin(x*.102+phase)
+   let dx=(x-kx)/R,dy=(m-ky)/R
+   return m+1.9*R*Math.tanh(dy*.86)*exp(-dx*dx/128-dy*dy/13)}
+  for(let i=0;i<w*.084;i++){
+   let y=l+r()*pitch,x=U(-200,w);stroke(x,x+U(80,550),path(y),U(.6,9),U(.025,.14),r()<.5?'#7b3813':'#ffdda6')
+  }
+  for(let y=l+U(8,16);y<l+pitch-5;y+=U(14,31)){
+   const p=path(y)
+   for(let x=U(-220,42);x<w;x+=U(120,312)){
+    let end=x+U(86,240),size=U(.72,1.46),alpha=U(.4,.81)*(boards===1?.61:1)
+    stroke(x,end,p,size,alpha)
+    let off=U(2.5,6.8)*(r()<.5?1:-1)
+    if(r()<.75)stroke(x+28,end+18,(z,t)=>p(z)+off*(.61+.46*sin(PI*t)),size*.8,alpha*.88,'#794221')
+    if(r()<.66)stroke(x+11,end-25,(z,t)=>p(z)-off*(1-t)*1.9,size*.87,alpha*.9)
+    if(r()<.55)stroke(x+35,end-35,z=>p(z)+1.28,.78,alpha*.86,'#ffe1a0')
+    if(r()<.49)for(let j=0;j<3;j++){let a=U(-3,3);stroke(x+8*j,x+8*j+U(8,24),z=>p(z)+a,size*.9,alpha)}
+   }
+  }
+  if(knots[k]){
+   const heart=x=>ky+.31*R*sin((x-kx)/R*.39)+.38*sin(x*.085)
+   stroke(kx-R,kx+R*1.6,heart,.51*R,.69)
+   for(let s of [1,-1])for(let j=1;j<5;j++){
+    stroke(kx-U(1.6,3.4)*R*j,kx+U(2.5,3.8)*R*j,(x,t)=>heart(x)+s*R*(.15+j*.31)*sin(PI*t)**.7,U(.84,1.24),U(.49,.84))
+   }}
+  if(k){c.fillStyle='#80381599';c.fillRect(0,l,w,1);c.fillStyle='#ffe2a651';c.fillRect(0,l+1,w,.87)}
+  c.restore()
+ }
+ if(name==='kneading'){
+  for(let j=0;j<2100;j++){
+   const x=600+U(118,225)*(j%2?1:-1),y=552+U(-41,42)*r()
+   dot(x,y,U(.21,1.75),U(.24,1.2),'#fff6d7'+(j%3?'8c':'ce'))
+   if(j%30===0)dot(x,y,U(3,22),U(2,11),'#fff6d72a')
+  }
+ }
+ c.restore();save(name,6)
+}
+wood('kneading',1200,800,6,'#da9958',{1:[504,167,8],2:[122,326,6.6],4:[566,609,9.6]})
+wood('maple',680,800,6,'#da9958',{1:[269,167,7],2:[191,357,5],4:[331,609,9]})
+wood('walnut',548,284,1,'#a35432',{0:[401,192,6]})
+wood('beech',312,158,1,'#d48745',{})
+for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['crumb','#ffdf9e',12],['fig','#b23431',20],['pistachio','#99a740',10],['salt','#ffedcc',5],['sugar','#e6ac5d',16],['cork','#b87138',22],['paper','#f1dbb5',9]]){
+ begin(848,576,color)
+ fleck(2600,['#77362132','#fffbd62e'],.2,2)
+ if(name==='dough'){
+  fleck(90,['#86522397','#fffbeeaa'],.8,3);fleck(130,['#fff9d028','#e7872313'],2,22)
+ }
+ if(name==='crumb'||name==='crust'){
+  fleck(1900,['#81370a5a','#a2542f50','#ffebd254'],.5,4);fleck(146,['#702f1488','#a9493483'],2,8)
+  if(name==='crust')fleck(110,['#fffbd536','#ffe7af65'],2,18)
+ }
+ if(name==='fig'){
+  for(let i=0;i<2400;i++){
+   let a=r()*PI*2,t=U(.06,.94)
+   dot(W/2+t*W*.5*cos(a),H/2+t*H*.5*sin(a),r()*7,r()*5,'#ffe27796')
+  }}
+ save(name,gr)
+}
+for(let text of ['SUGAR','SALT']){
+ begin(660,228,'#fff4d9')
+ c.strokeStyle='#765333';c.lineWidth=9;c.strokeRect(1,2,W-3,H-4)
+ c.fillStyle='#362a22';c.font='bold 143px sans-serif';c.textAlign='center'
+ let n=text.length
+ for(let j=0;j<n;j++){
+  c.save();c.translate(64+(W-128)/n*(j+.5),169+U(-6,6));c.rotate(U(-.075,.075));c.fillText(text[j],0,0);c.restore()
+ }
+ save('tag_'+text.toLowerCase(),5)
+}

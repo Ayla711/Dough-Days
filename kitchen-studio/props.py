@@ -1,0 +1,78 @@
+group('Butter','黄油碟',(1029,197,900),desc='黄油块、切片和瓷碟分别沿圆角中线勾出转折。')
+f=at((1029,197,900),-.21)
+box('Porcelain dish',f(0,0,8),(202,133,16),'dish',7,-.21)
+box('Butter block',f(18,8,42),(113,77,52),'block',8,-.21)
+box('Pat',f(-60,-1,25),(28,74,18),'pat',3,-.07)
+for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.12),('Salt','玻璃盐罐',835,132,51,117.5,.08)]:
+    group(key,title,(x,y,900))
+    base=(x,y,900);k=key.lower()
+    def jar(label,pr,ma,loop=False):
+        return lathe(label,base,[(a*R,t*H) for a,t in pr],ma,80,loop=loop)
+    jar('Glass '+key,[(.001,0),(.83,0),(.936,.01),(.99,.045),(1,.10),(1,.71),(.982,.752),(.93,.78),(.782,.819),(.754,.84),(.76,.855),(.827,.86),(.84,.88),(.832,.914),(.81,.92),(.692,.92),(.69,.852),(.71,.807),(.91,.75),(.94,.711),(.94,.082),(.91,.061),(.85,.048),(.001,.048)],'glass',True)
+    h=.55 if key=='Sugar' else .615
+    jar('Pantry fill '+key,[(.76,.052),(.866,.055),(.918,.076),(.928,h-.015),(.92,h),(.72,h+.039),(.33,h+.064),(.08,h+.073)],'tex_'+k)
+    jar('Cork '+key,[(.63,.817),(.665,.82),(.672,.882),(.678,.92),(.742,.928),(.75,.982),(.73,.995),(.67,1)],'tex_cork')
+    ring('Stopper lip',(x,y,900+H*.943),.746*R,.99,'954e24')
+    uv=[];rows=[]
+    for j in range(6):
+        t=j/5;row=[]
+        for i in range(65):
+            a=(i/64-.5)*(1.49 if key=='Sugar' else 1.65)+angle
+            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+H*(.246+.25*t)+.57*sin(a*5+2*t)))
+            uv.append((i/64,t))
+        rows.append(row)
+    sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
+tea=(502,35,900)
+group('Tea','茶杯与小碟',tea)
+lathe('Tea saucer',tea,[(31,0),(40,0),(43,.7),(45,2.5),(63,5),(76,8.5),(79,10),(80,12),(79,13),(76,13),(63,9),(48,6.4),(43,6),(28,6)],'milk',80)
+lathe('Teacup',tea,[(22,6),(26,6),(27,7),(28,10),(32,13),(36,19),(41,30),(45,40),(47,50),(48,60),(47.8,61.5),(47,62.2),(45,62.2),(44,61.5),(44,60),(43,50),(41,40),(37,30),(32,21),(28,17),(23,15)],'clay',80)
+f=at(tea,rad(-19))
+tube('Teacup handle',[bez(f(45.6,0,52),f(79,0,80),f(80,0,22),f(35.5,0,21),i/32) for i in range(33)],3.84,'clay',n=14)
+lathe('Tea surface',tea,[(40.9,41),(42.8,50),(43.25,54.8),(42.4,54.35),(40,54.2)],'58331d')
+pin=(253,52,930)
+group('Pin','擀面杖',pin)
+roll=(0,pi/2,-.846)
+lathe('Maple roller',pin,[(24,-125),(28,-124),(30,-120),(30,-115),(30,115),(30,120),(28,124),(24,125)],'cf8042',72,roll)
+for k in [-1,1]:
+    p=[(10,112),(10,134),(13,148),(14,173),(13,197),(10,204),(6,205)]
+    lathe('Turned handle',pin,[(r,h*k)for r,h in (p if k>0 else p[::-1])],'a95d2c',48,roll)
+    for j in [113,118]:
+        ring('Turning',at(pin,roll[2])(j*k,0,0),30,.46,'965225',roll)
+def knife(key,o,a,stage,long=True):
+    group(key,'锯齿面包刀' if long else '圆头抹刀',o,stage)
+    f=at(o,a)
+    L=229 if long else 93;h=143 if long else 86
+    w=15.35 if long else 11
+    def shift(x,y,z):return (x,y,z+6)
+    blade=[(-L+10,-w*.56),(-L*.86,-w*.92)]
+    if long:
+        for i in range(23):
+            for j in range(6):
+                t=(i+j/6)/23;blade.append((-L*.854+L*.80*t,-w+2.45*sin(pi*j/6)))
+    blade+=[(-10,-w),(6,-9),(7,9),(-14,w*.87),(-L*.85,w*.9),(-L+8,w*.64),(-L+2,w*.42),(-L,0),(-L+2,-w*.33)]
+    flat('Blade',f(0,0,6),blade,2.55,'steel',.58,a)
+    tube('Honed edge',[f(x,y+1.33,8.68) for x,y in blade[:-6]],.74,'fff5d6',n=5)
+    flat('Tang',f(h*.5,0,6.5),rounded(h,22,8),2.2,'929692',.54,a)
+    for z in [0,8.7]:flat('Scale',f(h*.5,0,z),rounded(h,21.6,8),6.5,'743823' if long else 'b36b35',1.9,a)
+    box('Bolster',f(2,0,7.8),(13,23,14),'b6ad92',3,a)
+    for x in [.19,.55,.87]:disc('Rivet',f(x*h,0,15.5),2.35,.93,'brass',.32,n=14)
+knife('Spreader',(1166,83,900),-1.22,'fixed',False)
+group('Flour','面粉',(-152,-169,900))
+for i in range(77):
+    x=(-1 if i%2 else 1)*u(126,207);y=u(-193,-137)
+    egg('Dust',(x,y,900.15),(u(.6,2.5),u(.6,1.58),u(.3,1.3)),'fff2cd',n=8)
+def board(key,o,a,stage):
+    group(key,'胡桃木面包板',o,stage)
+    f=at(o,a)
+    path=rounded(412,284,27)
+    flat('Walnut plank',o,path,22,'tex_walnut',4.7,a)
+    tube('Juice groove',[f(.932*x,.903*y,22)for x,y in path],1.1,'73331f',True)
+    path=[(-180,63),(-231,35),(-317,31),(-337,20),(-342,0),(-337,-20),(-320,-32),(-234,-37),(-170,-65)]
+    flat('Board grip',o,path,21.9,'974928',5,a)
+    disc('Grip well',f(-310,0,22),12,.3,'63311e')
+    ring('Grip lip',f(-310,0,22.1),12,1.2,'803721')
+for key,stage in [('RestKnead','knead'),('RestRise','rise'),('RestServe','serve')]:
+    board(key,(944,-195,900),.053,stage)
+    knife(dict(knead='KnifeKnead',rise='BreadKnife',serve='KnifeServe')[stage],(989,-275 if stage=='serve' else -166,922.2),-.116,stage)
+board('Board',(0,-102,900),.07,'slice')
+knife('KnifeSlice',(51,-287,900),-.14,'slice')
