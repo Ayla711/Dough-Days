@@ -1,12 +1,15 @@
+import {penFit,objectStroke} from './outlines.js'
 import * as T from 'three'
 export function makeInk(renderer){
- const rt=new T.WebGLRenderTarget(1,1,{count:3,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const rt=new T.WebGLRenderTarget(1,1,{count:4,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  // Two independent coverages survive alpha blending and 4x MSAA. The
  // opaque depth texture alone cannot locate the shoulder of an empty jar.
  const vessels=rt.textures[2]
  vessels.format=T.RGFormat
  vessels.minFilter=vessels.magFilter=T.LinearFilter
- const u={vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel:{value:.001},focus:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
+ const shapes=rt.textures[3]
+ shapes.minFilter=shapes.magFilter=T.LinearFilter
+ const u={shapes:{value:shapes},vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel:{value:.001},focus:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
  const vertexShader='varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const fragmentShader=`
  varying vec2 p;uniform sampler2D paper,form,zbuf,vessels;uniform vec2 d;uniform float focus,persp,pixel;
@@ -18,6 +21,7 @@ export function makeInk(renderer){
    vec2 a=ids(p+q), b=ids(p-q);
    return a-b;
  }
+ ${penFit}
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);
@@ -42,16 +46,6 @@ export function makeInk(renderer){
     float turn=max(crease.x,crease.y);
     float power=clamp(.17+.52*c.w+.29*away+.19*gesture-.13*c.z,.16,.96);
     float line=max(edge*power,turn*(.14+.41*c.w+.09*gesture));
-    // Butter and the dish have a single material-space stroke. Keep only their
-    // external silhouettes here, skipping the two lips of the rounded geometry.
-    if(c.w>.988){
-      // The blue component carries a stable per-solid ID for this group.
-      // A steep depth gradient inside the same solid is not a contour.
-      vec2 other=1.-smoothstep(vec2(.56),vec2(.987),vec2(l.w,r.w));
-      vec2 piece=smoothstep(vec2(.045),vec2(.208),abs(vec2(l.z,r.z)-c.z));
-      vec2 boundary=max(other,piece*step(vec2(.96),vec2(l.w,r.w)));
-      line=power*.89*max(boundary.x,boundary.y);
-    }
     ink=max(ink,line*(j>=2?.56:1.));
   }
   for(int i=0;i<9;i++){
@@ -71,12 +65,16 @@ export function makeInk(renderer){
    }
    col=sum/count;
   }
+  // Do not superimpose the older depth contour on the fitted silhouette.
+  float scale=clamp(1./(800.*d.y),.74,1.75);
+  vec4 areaMask=texture2D(shapes,p);
   ink*=1.-.94*blur;
+  ink*=1.-.91*clamp(areaMask.r+areaMask.g,0.,1.);
   col=mix(col,min(vec3(.044,.022,.018),col*.21),ink*(1.23-.23*ink));
   // Each vessel is its own multisampled coverage field. Estimate the subpixel
   // position of its contour from integrated area, not just the contrast of
   // two neighbouring texels. Otherwise slanting edges pulse between 1 and 2 px.
-  float scale=clamp(1./(800.*d.y),.74,1.75);
+  ${objectStroke}
   vec2 cov=ids(p);
   vec2 H=boundary(3.*x),V=boundary(3.*y);
   vec2 amp=H*H+V*V;
@@ -89,19 +87,8 @@ export function makeInk(renderer){
     // section both channels can be strong, so prefer the front jar.
     vec2 channel=amp.y>=.94*amp.x?vec2(0.,1.):vec2(1.,0.);
     vec2 inward=vec2(dot(H,channel),dot(V,channel));
-    vec2 axis=abs(inward.x)>=abs(inward.y)?vec2(1.,0.):vec2(0.,1.);
-    vec2 side=axis.yx;
-    // A local line fit using three parallel transects. Interpolate across
-    // the tangent to smooth quantised MSAA samples without blurring the image.
-    vec3 area=vec3(-4.5);
-    for(int j=-4;j<=4;j++){
-     vec2 at=p+float(j)*axis*d;
-     vec2 t=1.375*side*d;
-     area+=vec3(dot(ids(at-t),channel),dot(ids(at),channel),dot(ids(at+t),channel));
-    }
-    float slope=clamp((area.z-area.x)/2.75,-1.,1.);
-    vec2 normal=normalize(axis*sign(dot(inward,axis))+side*slope);
-    float sd=dot(area,vec3(.29,.42,.29))*abs(dot(normal,axis));
+    vec2 normal;
+    float sd=traceEdge(vessels,vec4(channel,0.,0.),inward,normal);
     dark=clamp(.54+.49*dot(normal,normalize(ray.xy)),0.,1.);
     // Keep the taper tied to the sun. Depth behind clear glass can jump by
     // metres at the counter edge, so it must not drive width or brush noise.

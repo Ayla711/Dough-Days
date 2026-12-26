@@ -1,3 +1,4 @@
+import {areas} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -56,7 +57,7 @@ export function paint(gltf,meta,scene,renderer){
    if(name==='tex_towel')defs.TOWEL=1
    mat.customProgramCacheKey=()=>'ink-kitchen-14'
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,name))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef BLOOMS
     attribute float canopy;varying float covered;
@@ -74,6 +75,8 @@ export function paint(gltf,meta,scene,renderer){
     #endif`)
     s.fragmentShader=`layout(location=1) out highp vec4 geom;
       layout(location=2) out highp vec4 vessel;
+      layout(location=3) out highp vec4 shape;
+      uniform vec4 inkArea;
       varying vec3 pos;
       uniform float sheetScale;
       ${pen}
@@ -206,6 +209,7 @@ export function paint(gltf,meta,scene,renderer){
      #endif
      // Separate per-jar coverage keeps the transparent shoulder and the
      // overlapping jars independent of the opaque depth behind the glass.
+     shape=inkArea;
      vessel=vec4(0.,0.,0.,1.);
      #ifdef PANTRY
        vessel.rg=vec2(1.-salt,salt);
