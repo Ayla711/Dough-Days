@@ -90,8 +90,9 @@ async function start() {
     return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
   }
 
-  // Playing: each shot's film runs to the start of its tail, then the next one starts under a
-  // dissolve from the last frame drawn (the real player dissolves between two running films).
+  // Playing: each shot's film runs until the next one's begins, a lead-in before its screen time,
+  // and the next starts under a dissolve from the last frame drawn (the real player dissolves
+  // between two running films).
   function dissolve() {
     const veil = $('#veil')
     veil.src = canvas.toDataURL('image/jpeg', 0.9)
@@ -106,11 +107,11 @@ async function start() {
     if (!playing) return
     time += Math.min(0.1, (now - clock) / 1000)
     clock = now
-    const last = shot === shots[shots.length - 1]
-    if (time >= length(shot) - (whole && !last ? tail : 0)) {
-      if (whole && !last) {
+    const next = whole && shots[shots.indexOf(shot) + 1]
+    if (time >= (next ? begins(next) - begins(shot) : length(shot))) {
+      if (next) {
         dissolve()
-        shot = shots[shots.indexOf(shot) + 1]
+        shot = next
         time = 0
       } else {
         time = length(shot)
