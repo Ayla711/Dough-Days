@@ -8,11 +8,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 // sides, and the short warm shadow under the butter dish.
 
 /** Model metres to scene units: the dough is 3.24 units and 28 cm wide. */
-const metre = 3.24 / 0.28
+export const metre = 3.24 / 0.28
 /** The pin is drawn as thick as the painted one it replaces. */
 const pinScale = 1.41
 /** Towards the window: behind the table and a little to the left. */
-const sun = new T.Vector3(-0.4, 1, -0.8).normalize()
+export const sun = new T.Vector3(-0.4, 1, -0.8).normalize()
 /** Lit table colour, and how much of it a full contact shadow leaves. */
 const table = [0.894, 0.58, 0.306],
   contact = [0.58, 0.45, 0.24]
@@ -34,7 +34,7 @@ function sampleLight(i: number, n: number, out: T.Vector3) {
 
 /** How much of the light each point of the table around `model` loses, as a
  *  texture seen from straight above: x to the right, far side of the table up. */
-function bakeShadow(renderer: T.WebGLRenderer, model: T.Object3D, halfX: number, halfZ: number) {
+export function bakeShadow(renderer: T.WebGLRenderer, model: T.Object3D, halfX: number, halfZ: number) {
   const w = 768,
     h = Math.round((w * halfZ) / halfX),
     n = 51 // 255 / 51 is a whole step, so the sum reaches full strength
@@ -107,7 +107,7 @@ export const shadeHalf = { x: 4.8, z: 2.4 }
  *  over the painting, so the warm tint is mixed in rather than multiplied.
  *  `lift` is how far the prop is held above the table: its shadow slides
  *  away from the window, spreads and pales. */
-function shadowPatch(map: T.Texture, halfX: number, halfZ: number) {
+export function shadowPatch(map: T.Texture, halfX: number, halfZ: number) {
   const patch = new T.Mesh(
     new T.PlaneGeometry(halfX * 2, halfZ * 2),
     new T.ShaderMaterial({

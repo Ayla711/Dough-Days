@@ -22,8 +22,8 @@ export const button = (id: string) => el(id) as HTMLButtonElement
 const round = (id: string, name: Glyph, label: string) =>
   `<button id="${id}" class="round" aria-label="${label}" title="${label}">${icon(name, 22)}</button>`
 /** What a switch's buttons say when it isn't their id. */
-const said: Record<string, string> = { Roll: 'Rolling pin' }
-function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval' | 'Roll' | 'Hands')[]) {
+const said: Record<string, string> = { Roll: 'Rolling pin', Knife: 'Bread knife', Free: 'Hands' }
+function choices(...names: ('Bread' | 'Muffin' | 'Dust' | 'Glaze' | 'Score' | 'Sprinkle' | 'Spread' | 'Round' | 'Oval' | 'Roll' | 'Hands' | 'Knife' | 'Free')[]) {
   return names.map((n) => `<button id="${n}">${said[n] ?? n}</button>`).join('')
 }
 function flavourPicker() {
@@ -70,6 +70,7 @@ export function mount() {
       <div id="fillTools" class="switch" hidden>${choices('Spread', 'Sprinkle')}</div>
       <div id="shapeTools" class="switch" hidden>${choices('Round', 'Oval')}</div>
       <div id="stretchTools" class="switch" role="group" aria-label="Stretching tools" hidden>${choices('Roll', 'Hands')}</div>
+      <div id="knifeTools" class="switch" role="group" aria-label="Knife or hands" hidden>${choices('Knife', 'Free')}</div>
       <button id="ingredient" popovertarget="kinds" hidden></button>
       <div id="cutCount" hidden></div>
     </div>
