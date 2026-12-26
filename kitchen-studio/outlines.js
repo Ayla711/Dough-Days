@@ -17,7 +17,8 @@ export function areas(key, name) {
    return name==='milk' ? base : name==='clay' ? body : seam
   case 'Pin': return name==='a95d2c' ? seam : body
   case 'Tartine':
-   if(name==='tex_crust'||name==='tex_crumb')return body
+   if(name==='tex_crust')return body
+   if(name==='tex_crumb')return seam
    return name==='tex_pistachio' ? seam : detail
   case 'Spreader': case 'KnifeSlice': case 'KnifeKnead': case 'BreadKnife': case 'KnifeServe':
    if(name==='brass')return detail
@@ -73,10 +74,10 @@ export const objectStroke = `
                .12*cos(dot(strokePoint,vec3(-273.,369.,-436.)));
    float shade=clamp(.54+.49*dot(normal,normalize(ray.xy)),0.,1.);
    float close=1.-smoothstep(.00065,.0028,mm);
-   float size=dot(channel,vec4(1.,1.,.80,.64));
-   float breadth=scale*size*(.696+.413*shade+.105*wrist)*(.72+.28*close);
+   float size=dot(channel,vec4(1.,1.,.86,.78));
+   float breadth=scale*size*(.736+.453*shade+.134*wrist)*(.72+.28*close);
    float band=1.-smoothstep(breadth-.765,breadth+.765,abs(sd));
-   float pressure=clamp(.804+.141*shade+.052*wrist-.073*channel.b-.145*channel.a,0.,.98);
+   float pressure=clamp(.804+.141*shade+.052*wrist-.035*channel.b-.081*channel.a,0.,.98);
    float sharp=1.-persp*smoothstep(.13,.61,zz-focus);
    float amount=band*pressure*sharp*(.68+.32*close)*smoothstep(.025,.52,peak);
    vec3 inkColour=mix(vec3(.305,.158,.092),vec3(.221,.109,.068),shade);
@@ -84,3 +85,110 @@ export const objectStroke = `
    col=tone*tone;
  }
 `
+
+// Internal contours follow the model in millimetres. Keep one path through
+// the centre of a rounded transition, with the far side fading into the
+// silhouette. This avoids drawing the two edges of every bevel.
+const accents = {
+ board: `
+   // Signed distance to the rounded plank in props.py. The grip joins the
+   // left side, so lift the pen across that junction.
+   bool stored=pos.x>.6;
+   float angle=stored?.053:.07;
+   vec2 q=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*
+          (mm.xy-(stored?vec2(944.,-195.):vec2(0.,-102.)));
+   vec2 corner=abs(q)-vec2(179.,115.);
+   float border=length(max(corner,0.))+min(max(corner.x,corner.y),0.)-27.;
+   float gap=q.x<0.?smoothstep(45.,61.,abs(q.y)):1.;
+   line=.85*nib(border+22.-mm.z,width)*gap*nearSide;
+ `,
+ roller: `
+   vec3 axis=vec3(cos(.846),0.,sin(.846));
+   float along=dot(pos-vec3(.244,.93,-.052),axis)*1000.;
+   float cap=dot(axis,V)*sign(along);
+   line=.94*nib(abs(along)-123.5,width)*smoothstep(.025,.28,cap);
+ `,
+ grip: `
+   float height=mm.z-(mm.z>22.?22.2:0.);
+   line=.95*nib(height-14.46,width)*nearSide;
+ `,
+ cup: `
+   float r=length(mm.xy-vec2(502.,35.));
+   line=.93*nib(r-44.83,width)*smoothstep(60.,62.,mm.z);
+   line=max(line,.72*nib(mm.z-10.2,width)*nearSide);
+ `,
+ saucer: `
+   float r=length(mm.xy-vec2(502.,35.));
+   line=max(.74*nib(r-76.8,width),.54*nib(r-44.5,width*.82))*smoothstep(.12,.75,N.y);
+ `,
+ crock: `
+   float r=length(mm.xy-vec2(0.,-102.));
+   // Outer roll of the glaze and its foot, clear of the wheat transfer.
+   line=.91*nib(mm.z-94.2,width)*smoothstep(132.,137.,r)*nearSide;
+   line=max(line,.73*nib(mm.z-7.45,width)*nearSide);
+ `,
+ bowlLip: `
+   float r=length(mm.xy-vec2(0.,-102.));
+   line=.85*nib(r-130.55,width)*smoothstep(97.,99.,mm.z);
+ `,
+ plate: `
+   float r=length(mm.xy-vec2(0.,-102.));
+   line=max(.56*nib(r-87.,width*.91)*smoothstep(.3,.88,N.y),
+            .91*nib(mm.z-27.5,width)*nearSide*smoothstep(142.,144.,r));
+ `,
+ toast: `
+   line=.89*nib(mm.z-34.34,width)*nearSide;
+ `,
+ fig: `
+   line=.88*nib(mm.z-49.9,width)*nearSide;
+ `,
+ loaf: `
+   // A broken, softer line at the turn from the knife plane to the crust.
+   // The atlas has a break here so no derivatives cross onto the heel.
+   float row=vMapUv.y*768.;
+   line=.61*nib(row-49.,width*.84)*smoothstep(.1,.66,facing);
+ `,
+ lid: `
+   float r=length(mm.xy-vec2(-1824.,147.));
+   float bead=r-(r<104.?96.:r<120.?113.:128.);
+   line=.6*nib(bead-1.94,width)*smoothstep(.12,.63,N.y);
+ `,
+ knob: `
+   line=.88*nib(pos.y-1.102,width)*nearSide;
+ `,
+ pot: `
+   float r=length(mm.xy-vec2(-1824.,147.));
+   line=.88*nib(r-142.,width)*smoothstep(114.,125.,mm.z);
+   line=max(line,.6*nib(pos.y-1.044,width)*nearSide*step(r,141.));
+ `
+}
+export function structure(key,name){
+ switch(name){
+  case 'tex_walnut':return 'board'
+  case 'cf8042':return 'roller'
+  case '743823':case 'b36b35':return 'grip'
+  case 'clay':return key==='Tea'?'cup':null
+  case 'milk':return ({Tea:'saucer',Plate:'plate',PotLid:'lid'})[key]
+  case '948241':return 'crock'
+  case 'fff2cc':return key==='Bowl'?'bowlLip':null
+  case 'tex_crust':return 'toast'
+  case '74314a':return 'fig'
+  case 'tex_country':return 'loaf'
+  case 'brass':return key==='PotLid'?'knob':null
+  case 'enamel':return key==='Pot'?'pot':null
+ }
+}
+export function crease(profile){
+ if(!profile)return ''
+ return `{
+   vec3 mm=vec3(pos.x,-pos.z,pos.y-.9)*1000.;
+   float px=min(length(dFdx(pos)),length(dFdy(pos)));
+   float focusInk=1.-smoothstep(.0011,.00275,px);
+   float drift=.65*sin(dot(mm,vec3(.075,.043,.126)))+.35*cos(dot(mm,vec3(.162,-.208,.096)));
+   float width=clamp(sheetScale,.74,1.75)*(.715-.165*light+.138*drift);
+   float nearSide=smoothstep(.028,.31,dot(V.xz,N.xz));
+   float line=0.;
+   ${accents[profile]}
+   col=etch(col,vec3(.048,.012,.0045),line*(.916-.128*light+.126*drift)*focusInk);
+ }`
+}

@@ -1,4 +1,4 @@
-import {areas} from './outlines.js'
+import {areas,structure,crease} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -55,7 +55,8 @@ export function paint(gltf,meta,scene,renderer){
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
-   mat.customProgramCacheKey=()=>'ink-kitchen-14'
+   const profile=structure(key,name)
+   mat.customProgramCacheKey=()=>'ink-kitchen-148-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,name))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
@@ -122,7 +123,9 @@ export function paint(gltf,meta,scene,renderer){
        localN.xz=rot*localN.xz;
        // Antialias the single bisector in screen pixels, independent of bevel width.
        vec3 gap=delta.xyz-delta.yzx;
-       vec3 stroke=1.-smoothstep(vec3(.19),vec3(1.23),abs(gap)/px);
+       float flex=.68*sin(dot(pos,vec3(83.,55.,62.)))+.32*sin(dot(pos,vec3(208.,-11.,-147.)));
+       float width=clamp(sheetScale,.74,1.75)*(.806+.106*flex);
+       vec3 stroke=1.-smoothstep(vec3(width-.57),vec3(width+.57),abs(gap)/px);
        vec3 nearEdge=step(max(delta,delta.yzx),delta.zxy+px*.54);
        vec3 visible=smoothstep(.058,.21,eye*sign(localBlock));
        stroke*=nearEdge*visible*visible.yzx;
@@ -137,7 +140,7 @@ export function paint(gltf,meta,scene,renderer){
        if(kind>.5){
          col*=1.-.135*(1.-smoothstep(0.,.0023,localBlock.y+halfBlock.y));
        }
-       col=mix(col,vec3(.117,.046,.018),seam*(kind>.5?.69:.45));
+       col=etch(col,vec3(.066,.021,.007),seam*(.82+.075*flex-.104*light));
        edge=1.;
      #endif
      #ifdef BLOOMS
@@ -203,6 +206,7 @@ export function paint(gltf,meta,scene,renderer){
      #ifdef SKY
        col=vec3(1.1,.96,.78);
      #endif
+     ${crease(profile)}
      geom=vec4(formN.xy*.5+.5,k,edge);
      #ifdef BUTTER
        geom.z=.17+.31*kind;
@@ -286,7 +290,7 @@ export function paint(gltf,meta,scene,renderer){
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
-   if(defs.PANTRY)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
+   if(defs.PANTRY||defs.BUTTER||profile)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!glass&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=key;group.add(mesh)
   }
