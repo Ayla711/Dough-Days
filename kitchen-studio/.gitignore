@@ -1,0 +1,7 @@
+node_modules/
+tests/renders/
+preview/
+studio/
+*.blend1
+textures/
+__pycache__/
