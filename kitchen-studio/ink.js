@@ -1,3 +1,4 @@
+import {coffeeSteam} from './steam.js'
 import {brush} from './brush.js'
 import {focusFalloff} from './joinery.js'
 import {penFit,objectStroke} from './outlines.js'
@@ -6,6 +7,7 @@ export function makeInk(renderer,focus,pixel){
  const rt=new T.WebGLRenderTarget(1,1,{count:4,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  // Two independent coverages survive alpha blending and 4x MSAA. The
  // opaque depth texture alone cannot locate the shoulder of an empty jar.
+ const steam=coffeeSteam(renderer,rt.depthTexture)
  const vessels=rt.textures[2]
  vessels.format=T.RGFormat
  vessels.minFilter=vessels.magFilter=T.LinearFilter
@@ -128,5 +130,6 @@ export function makeInk(renderer,focus,pixel){
   u.pixel.value=(cam.isPerspectiveCamera?2*f*Math.tan(cam.fov*Math.PI/360):cam.top-cam.bottom)/h/cam.zoom
   rt.setSize(w,h);renderer.setRenderTarget(rt);renderer.render(scene,cam)
   renderer.setRenderTarget(null);renderer.render(screen,flat)
+  steam(cam,u.pixel.value)
  }
 }
