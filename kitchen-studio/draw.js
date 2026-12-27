@@ -1,3 +1,4 @@
+import {breakfast,decorate} from './breakfast.js'
 import {millwork} from './kitchenFinish.js'
 import {surfaceTools,rawDough,casserole} from './finish.js'
 import {brush} from './brush.js'
@@ -23,7 +24,7 @@ export function paint(gltf,meta,scene,renderer){
    // outline where the two overlap. glTFLoader sanitizes spaces in names.
    const handle=/^(Cast[ _]loop[ _]ear|Teacup[ _]handle)/.test(o.userData.name||o.name)
    const basin=key==='Sink'&&(o.userData.name||o.name)==='Basin'
-   const mat=o.material,slot=basin?'basin':handle?'loop':mat.name==='frostedRim'?'glass':mat.name
+   const mat=o.material,slot=key==='Tea'&&mat.name==='milk'&&o.parent.name.startsWith('Teacup')?'inner':basin?'basin':handle?'loop':mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
    if(!mat.map)g.deleteAttribute('uv')
@@ -66,6 +67,7 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Camomile')weight=.49
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
+   breakfast(key,name,slot,defs)
    if(joint)defs.JOINERY=1
    if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
     defs.CUPBOARD=1
@@ -304,6 +306,7 @@ export function paint(gltf,meta,scene,renderer){
      ${rawDough}
      ${casserole}
      ${millwork}
+     ${decorate}
      ${crease(profile)}
      ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);

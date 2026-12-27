@@ -206,3 +206,30 @@ for(let j=0;j<830;j++){
  dot(x,y,s,s*.77,j%3?'#9d4a1565':'#b16121a3')
 }
 save('dough',10)
+
+// Radial florets and a hollow heart. Each cut maps this disk into its own
+// asymmetric longitudinal section. The pith and skin are separate surfaces.
+state=237701
+begin(512,512,'#ffbb86')
+for(let i=0;i<155;i++){
+ let a=i*PI*2/155,phi=U(-.05,.05),spread=U(28,65)
+ c.save();c.translate(256,256);c.rotate(a)
+ c.beginPath()
+ c.moveTo(spread,-6);c.bezierCurveTo(94,8,153,phi*141,204,2)
+ c.lineTo(U(179,201),7);c.quadraticCurveTo(135,U(1,19),spread,5)
+ c.closePath();c.fillStyle=['#cf3926','#ed6242','#e55635','#d54139','#bc3135'][i%5];c.fill()
+ c.beginPath();c.moveTo(U(12,60),0);c.quadraticCurveTo(117,12,U(156,196),2)
+ c.lineWidth=U(1,4);c.strokeStyle=i%4?'#9d1b26af':'#ffe38dba';c.stroke()
+ c.restore()
+}
+for(let i=0;i<3400;i++){
+ let angle=r()*2*PI,ratio=U(.13,1)**.65,x=256+ratio*cos(angle)*186,y=256+ratio*sin(angle)*186
+ const b=U(1,3.9)
+ dot(x,y,b*2,b*1.3,['#a3192bd3','#fc763ddc','#bf2331ce','#971638b3'][i%4])
+ if(r()<.48)dot(x,y-1,b,b*U(.43,.79),i%2?'#ffdc7add':'#fff4b0d2')
+}
+for(let i=0;i<86;i++){
+ const a=r()*2*PI,sz=U(5,39)
+ dot(256+sz*sin(a),256+sz*cos(a),U(3,10),2,i%3?'#8e162dae':'#ffad86cc')
+}
+save('honeyfig',13)

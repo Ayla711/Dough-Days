@@ -14,7 +14,7 @@ async function start(){
  const [meta,gltf]=await Promise.all([fetch('scene.json?v=151').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=151')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
- const detail={Towel:[10,6,1.075,.58],Sink:[-10,12,1.54,1.6],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[-12,11,1.32,1.20],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,36,.278,.188],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[18,46,.375,.283],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
+ const detail={Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[13,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
@@ -46,7 +46,7 @@ async function start(){
   P.aspect=ar;P.fov=2*Math.atan(Math.tan(14.9*Math.PI/180)*Math.max(1,1.28/ar))*180/Math.PI
   cam.updateProjectionMatrix();draw()
  }
- const targetOverrides={Towel:[-.64,1.283,-.32],Sink:[-.939,.78,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.526,.946,.113]}
+ const targetOverrides={Tea:[.502,.973,-.035],Tartine:[0,.93,.102],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.526,.946,.113]}
  // A second inspection angle on the same physical sugar jar.
  const owner=k=>k==='Rim'?'Sugar':k
  function describe(k){

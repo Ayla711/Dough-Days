@@ -21,12 +21,14 @@ export function areas(key, name) {
   case 'Butter':
    return name==='dish' ? base : name==='block' ? body : seam
   case 'Tea':
-   return name==='milk' ? base : name==='clay' ? body : name==='loop' ? [1,0,0,1] : seam
+   return name==='milk' ? base : name==='inner'||name==='oxblood' ? body : name==='loop' ? [1,0,0,1] : seam
   case 'Pin': return name==='a95d2c' ? seam : body
   case 'Tartine':
-   if(name==='tex_crust')return body
-   if(name==='tex_crumb')return seam
-   return name==='tex_pistachio' ? seam : detail
+   if(name==='tex_country'||name==='paste')return body
+   if(name==='figSkin')return detail
+   if(name==='tex_honeyfig'||name==='pith')return [1,0,0,1]
+   if(name.startsWith('tex_crumb'))return seam
+   return [0,0,0,0]
   case 'Spreader': case 'KnifeSlice': case 'KnifeKnead': case 'BreadKnife': case 'KnifeServe':
    if(name==='brass')return detail
    if(name==='b6ad92')return [1,0,0,1]
@@ -201,17 +203,6 @@ const accents = {
    float r=length(mm.xy-vec2(0.,-102.));
    line=.85*nib(r-130.55,width)*smoothstep(97.,99.,mm.z);
  `,
- plate: `
-   float r=length(mm.xy-vec2(0.,-102.));
-   line=max(.56*nib(r-87.,width*.91)*smoothstep(.3,.88,N.y),
-            .91*nib(mm.z-27.5,width)*nearSide*smoothstep(142.,144.,r));
- `,
- toast: `
-   line=.89*nib(mm.z-34.34,width)*nearSide;
- `,
- fig: `
-   line=.88*nib(mm.z-49.9,width)*nearSide;
- `,
  loaf: `
    // A broken, softer line at the turn from the knife plane to the crust.
    // The atlas has a break here so no derivatives cross onto the heel.
@@ -227,12 +218,10 @@ export function structure(key,name){
   case 'tex_walnut':return 'board'
   case 'cf8042':return 'roller'
   case '743823':case 'b36b35':return 'grip'
-  case 'clay':return key==='Tea'?'cup':null
-  case 'milk':return ({Tea:'saucer',Plate:'plate'})[key]
+  case 'oxblood':return 'cup'
+  case 'milk':return key==='Tea'?'saucer':null
   case '948241':return 'crock'
   case 'fff2cc':return key==='Bowl'?'bowlLip':null
-  case 'tex_crust':return 'toast'
-  case '74314a':return 'fig'
   case 'tex_country':return 'loaf'
  }
 }

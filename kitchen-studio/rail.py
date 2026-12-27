@@ -22,24 +22,24 @@ def linen(x,length,width,phase,ma):
     tube('Woven loop',[(x+9*cos(a),318,1383+11*sin(a))for a in [i*pi/18 for i in range(19)]],2.4,'cream')
     def cloth(t,a):
         fold=3.12*pi*a+phase+.61*sin(t*4+a*2)
-        drop=t*(length+10*sin(a*4+phase)+16*abs(a)+6*cos(fold))
-        return (x+a*width*(.09+.91*t**.61)+6*sin(t*4+phase),
-                318-15*t+(2+13*t**.6)*cos(fold)+4*sin(t*6+a)+5*a,
+        drop=t*(length+11*sin(a*4+phase)+16*abs(a)+7*cos(fold)+a*(26 if phase<1 else -14))
+        return (x+a*width*(.09+.91*(1-(1-t)**(2.15 if phase<1 else 1.42)))+7*sin(t*4+phase)+8*sin(fold)*t+9*a*t*cos(phase*4.),
+                318-15*t+(3+17*t**.45)*cos(fold)+4*sin(t*6+a)+5*a,
                 1383-drop+3*sin(6*t+fold))
     rows=[[cloth(i/24,j/17-1)for j in range(35)] for i in range(25)]
     sheet('Hanging linen',rows,ma,1.25,[(j/34,1-i/24)for i in range(25)for j in range(35)])
     for a in [-1,1]:tube('Selvedge',[cloth(i/24,a)for i in range(25)],.87,'cream',n=5)
     tube('Turned hem',rows[-1],1.28,'cream',n=5)
-linen(-856,297,81,.37,'tex_towel')
-linen(-353,238,86,1.77,'tex_linen')
+linen(-856,292,71,.37,'tex_towel')
+linen(-353,229,79,1.77,'tex_linen')
 
 def hanger(x,tilt):
     ring('Eyelet',(x,318,1384),8,2,'oldbrass',front,n=24)
     return lambda z,dx=0,dy=0: V((x+tilt*z+dx,318-.043*z+dy,1377-z))
 lad=hanger(-743,.058)
-tube('Ladle handle',[lad(d,0,q) for d,q in [(0,0),(5,0),(115,1),(193,-7),(206,-10),(211,1)]],[3,7,6,5,6,7],'steel',n=12)
-disc('Ladle grip',lad(57),8,102,'tex_beech',3,(.044,-.058,0),20)
-lathe('Soup ladle',lad(246,0,-25),[(4,-26),(17,-23),(29,-16),(38,-7),(42,0),(41,2),(39,1),(35,-7),(26,-15),(16,-20),(4,-22)],'steel',42,(1.22,0,-.26))
+tube('Ladle handle',[lad(d,0,q) for d,q in [(0,0),(5,0),(115,1),(193,-7),(206,-10),(208,-9)]],[3,7,6,5,6,7],'steel',n=12)
+tube('Ladle grip',[lad(d)for d in [2,6,103,108]],[6,9,9,7.5],'tex_beech',n=14)
+lathe('Soup ladle',lad(246,0,-25),[(4,-26),(17,-23),(29,-16),(38,-7),(42,0),(41,2),(39,1),(35,-7),(26,-15),(16,-20),(4,-22)],'steel',42,(1.22,0,-.14))
 sp=hanger(-617,-.048)
 tube('Olive wood handle',[sp(d) for d in (0,8,150,176)],[4,9,7,10],'tex_beech',n=14)
 skin('Paddle',[[(sp(d,cos(t)*w,sin(t)*h))for t in [j*pi/16 for j in range(32)]]for d,w,h in [(260,24,2),(258,32,3),(250,34,3),(202,28,5),(187,21,6),(174,10,6),(167,6,6)]],'tex_beech')

@@ -1,0 +1,103 @@
+"""The knife cut served on a shallow scalloped dish. Coordinates in the toast frame, mm."""
+pal.update(porcelain='ffefce',figSkin='673449',pith='ffddb0',paste='a9b44e',crumbGold='c8803e',
+           shell='80492d',nut='bdd15c',kernel='e3dd80',fresh='599045',tip='8aa545',rib='bcc960')
+group('Plate','花口陶盘',C,'serve',desc='奶白釉下的青绿叶纹，口沿随十二道浅花瓣起伏。')
+def plate():
+    profile=[(52,2),(74,2),(77,.5),(78,0),(82,0),(85,1),(87,3),(114,4),(121,5),
+             (127,7),(139,12),(148,16),(151,18),(151.6,19.6),(151,21),(149.5,22),
+             (147,22.3),(144,22),(140,21),(136,19.3),(128,14),(124,11.8),
+             (120,10.5),(116,10),(109,10),(80,10),(40,10)]
+    def petal(r,z,a):
+        t=max(0,min(1,(r-119)/31))**1.5
+        w=cos(12*a+.39)
+        radius=r+t*(1.93*w-.24*cos(24*a+.78)+.24*sin(3*a))
+        return (radius*cos(a),radius*sin(a),z+t*(.84*w+.21*cos(5*a)))
+    skin('Petal dish',[[petal(r,z,i*pi/144)for i in range(288)]for r,z in profile],'porcelain',C)
+plate()
+
+group('Tartine','无花果开心果欧包',C,'serve',desc='取自木板上的蔓越莓核桃欧包，配开心果酱、鲜切无花果、碎果仁和薄荷。')
+angle=-.115
+plated=at((0,-102,910),angle)
+bread_piece(plated(0,-48,0),angle,True).name='Served slice'
+rng=random.Random(51286)
+rv=rng.uniform
+
+def spread(x,y):
+    wave=y-6*sin(x*.031)-.026*x
+    return (24+.54*sin(x*.133+y*.12)+.27*cos(y*.72+x*.052)+
+            .92*sin(wave*.39)+.42*sin(.13*wave+.045*x)+.36*cos(.085*x-.055*y))
+def dollop(a,r,rise):
+    def curve(v,k):return math.copysign(abs(v)**k,v)
+    wav=1+.033*sin(5*a)+.018*cos(13*a)+.023*sin(19*a+.7)+.012*cos(31*a)
+    x=curve(cos(a),.75)*90
+    y=-5+curve(sin(a),.74)*(44 if sin(a)>0 else 34)*(1-.39*(x/90)**2 if sin(a)>0 else 1)
+    x-=.08*(y+4)
+    x*=wav*r;y=-4+(y+4)*wav*r
+    return plated(x,y,(1-rise)*18.8+rise*(spread(x,y)+.55*sin(a*4)*r))
+spread_profile=[(.986,0),(1,.33),(.998,.69),(.984,.91)]+[(i/40,1)for i in range(39,0,-1)]
+skin('Pistachio swirls',[[dollop(i*pi/72,r,h)for i in range(144)]for r,h in spread_profile],'paste')
+
+def fresh_fig(index,x,y,turn,w,d,depth,tilt):
+    # Each longitudinal cut has a blunt base, a narrow neck and its own
+    # slope. The lower, curved skin settles into the soft spread.
+    base=spread(x,y)-1.4
+    def local(u,v,z):
+        return plated(x+u*cos(turn)-v*sin(turn),y+u*sin(turn)+v*cos(turn),base+z)
+    def cut(a,r):
+        sx,sy=cos(a),sin(a)
+        lobe=1+.021*sin(a*5+index)+.015*sin(a*8+2*index)
+        return (w*sx*(1-.32*sy-.15*sy*sy)*r*lobe+2.5*max(0,sy)**3*r,
+                d*r*sy*(1+.15*sy+.023*sin(a*4+index)))
+    n=64;pts=[];faces=[];uv=[];slots=[]
+    rings=[(.21,-.2),(.48,.045),(.78,.3),(.93,.62),(.988,.86),(1,.97),
+           (.97,1.),(.88,1.016),(.79,1.018),(.72,1.01),(.59,1.02),(.47,1.028),(.32,1.014),(.19,.997),(.066,.983)]
+    for j,(r,h) in enumerate(rings):
+        for i in range(n):
+            a=2*pi*i/n
+            rad=r
+            if j==8:rad+=.032*sin(a*5+index)+.024*sin(11*a)
+            u,v=cut(a,rad)
+            z=h*(depth+tilt*u+.036*v)+.22*sin(a*11+index)*r
+            pts.append(local(u,v,z))
+            uv.append((.5+.475*r*cos(a+.72*index),.5+.475*r*sin(a+.72*index)))
+            if j:
+                k=(i+1)%n
+                faces.append(((j-1)*n+i,(j-1)*n+k,j*n+k,j*n+i))
+                slots.append(1 if j<7 else 2 if j<=8 else 0)
+    faces.extend((tuple(reversed(range(n))),tuple(range(len(pts)-n,len(pts)))))
+    slots.extend([1,0])
+    fruit=mesh('Fresh fig',pts,faces,'tex_honeyfig',uv=uv,smooth=True)
+    fruit.data.materials.append(mat('figSkin'))
+    fruit.data.materials.append(mat('pith'))
+    fruit.data.polygons.foreach_set('material_index',slots)
+    return fruit
+
+figs=[(-60,-11,.93,16.2,24.1,13.6,.19),(-23,12,.35,19,27,16.6,-.27),
+      (14,-11,-.42,16.4,25,12.5,.23),(57,-7,-.91,18,24,17.8,-.21)]
+for i,args in enumerate(figs):fresh_fig(i,*args)
+
+def leaf(x,y,heading,L,w,ma,lift):
+    def blade(t,a):
+        r=L*t
+        d=w*a*(sin(t*pi)**.76)*(1+.065*sin(22*t*pi))+1.4*sin(t*pi)
+        return plated(x+r*cos(heading)-d*sin(heading),y+r*sin(heading)+d*cos(heading),
+                      24.7+lift*t+(4.6-2.8*abs(a))*sin(t*pi)+a*1.4*sin(t*2*pi))
+    sheet('Spearmint',[[blade(i/34,j/3)for j in range(-3,4)]for i in range(35)],ma,.32)
+    tube('Midrib',[blade(t/18,0)+V((0,0,.24))for t in range(18)],.26,'rib',n=5)
+    for k in [-1,1]:
+        for i in range(4):
+            tube('Lateral vein',[blade(.18+.155*i+.19*t/5,k*t/6)+V((0,0,.19))for t in range(6)],.115,'rib',n=4)
+for a,L,w,ma,h in [(1.42,31,8,'fresh',9),(.27,23,6.3,'tip',4),(2.61,18,6,'tip',6)]:
+    leaf(22,16,a,L,w,ma,h)
+
+def morsel(loc,d,a,ma):
+    pts=[(cos(i*2*pi/6)*rv(.53,1.1),sin(i*2*pi/6)*rv(.64,1.12))for i in range(6)]
+    rows=[[(x*d*s,y*d*s*.68,d*(z+.11*y))for x,y in pts]for z,s in [(0,.76),(.48,1.0),(.9,.53)]]
+    skin('Crushed nut',rows,ma,loc,(0,0,a),smooth=False)
+for cx,cy,n in [(-77,8,7),(-25,-25,6),(48,14,5),(78,-27,5),(-76,-59,4),(57,-66,6),(78,-55,3)]:
+    for i in range(n):
+        x=cx+rv(-11,11);y=cy+rv(-7,7)
+        if cy>-40 and any(math.hypot(x-fx,y-fy)<w+2 for fx,fy,_,w,*_ in figs):continue
+        d=rv(.86,3.7)
+        z=spread(x,y)-.32 if cy>-40 else 0
+        morsel(plated(x,y,z),d,rv(0,pi),rng.choice(['nut','kernel','nut','shell'] if cy>-40 else ['crumbGold','kernel','nut']))
