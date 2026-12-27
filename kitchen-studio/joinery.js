@@ -36,6 +36,19 @@ export const focusFalloff=`
  float defocus(float behind){return smoothstep(.13,.61,behind);}
 `
 
+// A long rail needs independent pressure on its two sides. Sample irregular
+// strokes along the board, never across its thickness or in screen space.
+export const timberMotion=`
+ #ifdef JOINERY
+ vec3 timberWeight(vec3 stations){
+   vec3 i=floor(stations),t=fract(stations);
+   vec3 a=fract(sin(i)*893.43);
+   vec3 b=fract(sin(i+1.)*893.43);
+   return 2.*mix(a,b,t*t*(3.-2.*t))-1.;
+ }
+ #endif
+`
+
 export const joinery=`
 #ifdef JOINERY
  {
@@ -103,23 +116,26 @@ export const joinery=`
   vec3 shade=clamp(.54-.32*(illumination+illumination.yzx),.03,1.);
   float sun=smoothstep(.025,.48,k);
   shade=.77*shade+.23*(1.-sun);
-  vec3 lift=(1.-smoothstep(vec3(.14),vec3(.66),shade))*
-            (1.-smoothstep(-.72,-.02,drag))*(1.-pinch);
-  vec3 halfWidth=max(vec3(.29),.39+.92*shade+.37*drag-.28*lift);
-  // Give the long, planed runs a little more pressure range than the
-  // shorter drawer and tile edges. The two arrises have separate rhythms.
+  // Vary the stroke length with the size of the timber. Opposite
+  // arrises have different starting pressures but meet at the corner.
   vec3 sweep=smoothstep(vec3(135.),vec3(350.),extent.zxy);
-  vec3 pull=sweep*(.61*drag+.22*motion.y);
-  halfWidth=max(vec3(.3),halfWidth+pull);
+  vec3 start=side*17.+side.yzx*39.+floor(extent.zxy+.5);
+  vec3 along=corner.zxy;
+  vec3 slow=timberWeight(start+along*.014);
+  vec3 fast=timberWeight(start*.43+along*.052);
+  vec3 pull=mix(vec3(drag),.60*slow+.21*fast+.19*drag,sweep);
+  vec3 lift=(1.-smoothstep(vec3(.14),vec3(.66),shade))*
+            (1.-smoothstep(vec3(-.72),vec3(-.02),pull))*(1.-pinch);
+  vec3 halfWidth=max(vec3(.39),.46+.85*shade+(.35+.33*sweep)*pull-.2*lift);
   vec3 w=clamp(sheetScale,.74,1.75)*level*(halfWidth+(.69+.21*drag)*pinch)*(.71+.29*detail);
   // The silhouette has coverage on the inside only.
   w*=1.+.45*(1.-smoothstep(vec3(-.16),vec3(.07),seen));
   #ifdef COUNTER
     w.y*=1.+.18*step(.0,side.z)*step(side.y,-.5);
   #endif
-  vec3 strokeDist=abs(path/slope-(.2+.25*sweep)*motion.y);
+  vec3 strokeDist=abs(path/slope-(.15+.09*sweep)*motion.y);
   vec3 pen=(1.-smoothstep(w-.64,w+.64,strokeDist))*live;
-  pen*=clamp(.58+.38*shade+.18*drag-.38*lift+.31*pinch+.22*pull,.15,.99);
+  pen*=clamp(.58+.38*shade+.22*pull-.29*lift+.31*pinch,.15,.99);
   float mark=max(pen.x,max(pen.y,pen.z));
   #ifdef COUNTER
     float backDist=abs(pos.z+.3916)*1000.*max(.16,V.y)/slope;

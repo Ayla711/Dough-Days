@@ -1,5 +1,5 @@
 import {brush} from './brush.js'
-import {prepareEdges,focusFalloff,joinery} from './joinery.js'
+import {prepareEdges,focusFalloff,timberMotion,joinery} from './joinery.js'
 import {areas,structure,crease} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
@@ -116,6 +116,7 @@ export function paint(gltf,meta,scene,renderer){
       ${focusFalloff}
       #endif
       ${brush}
+      ${timberMotion}
       ${pen}
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind;

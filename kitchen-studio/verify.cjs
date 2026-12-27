@@ -15,7 +15,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[2345678]-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[23456789]-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -75,8 +75,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await fit()
  for(const id of ['Butter','B-knead','B','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot']){
-  const room=['B-knead','B','B-slice','table-serve','Camomile','RestRise','Spreader','B-serve','KnifeSlice-slice','Pot']
-  const version=room.includes(id)?'148':id==='Rim'?'146':'147'
+  const version=id==='Rim'?'146':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
@@ -85,7 +84,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.click('#compare')
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 14.8 comparisons with 14.9, keyboard and mobile OK')
+ console.log('14.6 and 14.9 comparisons with 15.0, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])
