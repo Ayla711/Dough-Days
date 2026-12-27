@@ -1,0 +1,121 @@
+const {chromium}=require('playwright')
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
+const kit=path.resolve(process.argv[2]||'studio')
+const local=name=>'http://127.0.0.1:31415/'+name
+const args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']
+const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)
+;(async()=>{
+ const b=await chromium.launch({executablePath,headless:true,args})
+ try{
+ const context=await b.newContext({viewport:{width:1172,height:823},offline:true})
+ const p=await context.newPage(),errors=[]
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,220))})
+ // Simulate a reader loading only the archive contents with the network disabled.
+ let gallery=false
+ await p.route('**/*',async route=>{
+   const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[012])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+     return route.fulfill({path:path.join(kit,file)})
+   }
+   console.error('Unexpected request',url.slice(0,120))
+   errors.push(url.slice(0,120));return route.abort()
+ })
+ p.setDefaultTimeout(120000)
+ const frame=async(view,step='rise',part='')=>{
+   await p.waitForSelector('canvas[data-ready="'+view+'-'+step+'"][data-part="'+part+'"]')
+   console.log('OK',view,step,part)
+ }
+ await p.goto(local('Kitchen.html')+'#stage=rise&view=B')
+ await frame('B')
+ // Compare the two lighting paths on exactly the same body of geometry.
+ // Sample the middle of the bowl shot, away from UI and animated steam.
+ const swatch=()=>p.locator('canvas').evaluate(canvas=>{
+   const probe=document.createElement('canvas')
+   probe.width=96;probe.height=64
+   const ctx=probe.getContext('2d')
+   ctx.drawImage(canvas,.18*canvas.width,.30*canvas.height,.64*canvas.width,
+                 .54*canvas.height,0,0,96,64)
+   return Array.from(ctx.getImageData(0,0,96,64).data)
+ })
+ const daylight=await swatch()
+ const angle=await p.innerText('#angle')
+ let box=await p.locator('canvas').boundingBox()
+ await p.mouse.move(box.x+box.width*.5,box.y+box.height*.55)
+ await p.mouse.down()
+ await p.mouse.move(box.x+box.width*.6,box.y+box.height*.48,{steps:2})
+ await p.mouse.up()
+ await p.waitForFunction(value=>document.getElementById('angle').innerText!==value,angle)
+ await p.click('#reset')
+ await p.waitForFunction(value=>document.getElementById('angle').innerText===value,angle)
+ console.log('Orbit and reset OK')
+ for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
+ await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
+ await p.click('#together');await frame('table','serve')
+ await p.selectOption('#objects','Pot');await p.click('#inspect');await frame('all','serve','Pot')
+ await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
+ await p.click('#lid');assert.equal(await p.innerText('#lid'),'揭开锅盖')
+ await p.click('[data-step=slice]');await frame('B','slice')
+ await p.click('[data-view=A]');await frame('A','slice')
+ await p.click('[data-step=knead]');await frame('A','knead')
+ assert.equal(await p.locator('#glb').getAttribute('download'),'stages.glb')
+ const model=await p.evaluate(async()=>Array.from(new Uint8Array(await (await fetch(document.querySelector('#glb').href)).arrayBuffer(),0,4)))
+ assert.deepEqual(model,[103,108,84,70])
+ await p.setViewportSize({width:390,height:844})
+ const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await fit()
+ await p.setViewportSize({width:1172,height:823})
+ await p.goto(local('Kitchen.html')+'?shadows=classic#stage=rise&view=B')
+ await frame('B')
+ const classic=await swatch()
+ for(const image of [classic,daylight]){
+   assert(image.filter((v,i)=>i%4===3&&v>200).length>96*64*.75,'Empty kitchen render')
+ }
+ const delta=daylight.map((v,i)=>Math.abs(v-classic[i])).filter((_,i)=>i%4!==3)
+ const mean=delta.reduce((a,b)=>a+b,0)/delta.length
+ assert(mean>.25&&mean<32,'Window light comparison out of range: '+mean)
+ console.log('Window and classic sun rendered, mean channel difference',mean.toFixed(2))
+ await p.setViewportSize({width:390,height:844})
+ gallery=true
+ await p.goto(local('ink.html')+'#Camomile')
+ await p.locator('#hero').evaluate(el=>el.decode())
+ await fit()
+ assert.equal(await p.locator('#roll a').count(),36)
+ await p.click('#next')
+ await p.waitForSelector('a#model[href$="part=Butter"]')
+ await p.locator('#hero').evaluate(el=>el.decode())
+ await p.click('#next')
+ await p.waitForSelector('a#model[href$="part=Salt"]')
+ await p.click('#compare')
+ await p.locator('#old').evaluate(el=>el.decode())
+ await fit()
+ assert.equal(await p.locator('#old').evaluate(img=>img.naturalWidth),1200)
+ const split=p.locator('#split')
+ await split.focus()
+ await split.press('ArrowRight')
+ assert.equal(await split.inputValue(),'51')
+ assert.equal(await p.locator('#jump').inputValue(),'Salt')
+ await p.selectOption('#jump','Sugar')
+ await p.waitForSelector('#old[src$="146-Sugar.jpg"]')
+ await p.locator('#old').evaluate(el=>el.decode())
+ await fit()
+ const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
+ for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
+                  'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
+  const version=windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+      'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
+  await p.selectOption('#jump',id)
+  await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
+  await p.locator('#old').evaluate(el=>el.decode())
+  await fit()
+ }
+ await p.click('#compare')
+ assert(await p.locator('#overlay').isHidden())
+ assert(await p.locator('#full').evaluate(el=>!el.inert))
+ console.log('14.6 to 15.2 comparisons with 15.3, keyboard and mobile OK')
+ const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
+ assert(photos.every(s=>s==='1200×800'))
+ assert.deepEqual(errors,[])
+ console.log('Offline kit OK, only local files used, 36 images decoded, mobile layout fits.')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
