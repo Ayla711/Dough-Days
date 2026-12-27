@@ -84,6 +84,14 @@ export const joinery=`
   vec3 run=delta.zxy;
   vec3 reach=min(extent.zxy*.82,vec3(radius+12.)+5.*side.zxy);
   vec3 pinch=1.-smoothstep(vec3(0.),max(vec3(.1),reach),max(vec3(0.),run-.64*radius));
+  #ifdef WINDOW_WOOD
+    // The seat intersects the feet 12.5 mm ABOVE the mesh endpoints.
+    // Use that plane when tapering the uprights, not their hidden ends.
+    float upright=step(500.,extent.y);
+    float rise=(pos.y-1.0775)*1000.;
+    float seatStop=upright*(1.-smoothstep(.0,23.+side.x*8.,abs(rise)));
+    pinch.z=max(pinch.z,seatStop);
+  #endif
   #ifdef COUNTER
     // The back of the worktop lies under the row of tiles. Keep this
     // contact clear even where the rolled edge is hidden by the wall.
@@ -98,20 +106,35 @@ export const joinery=`
   vec3 lift=(1.-smoothstep(vec3(.14),vec3(.66),shade))*
             (1.-smoothstep(-.72,-.02,drag))*(1.-pinch);
   vec3 halfWidth=max(vec3(.29),.39+.92*shade+.37*drag-.28*lift);
+  // Give the long, planed runs a little more pressure range than the
+  // shorter drawer and tile edges. The two arrises have separate rhythms.
+  vec3 sweep=smoothstep(vec3(135.),vec3(350.),extent.zxy);
+  vec3 pull=sweep*(.61*drag+.22*motion.y);
+  halfWidth=max(vec3(.3),halfWidth+pull);
   vec3 w=clamp(sheetScale,.74,1.75)*level*(halfWidth+(.69+.21*drag)*pinch)*(.71+.29*detail);
   // The silhouette has coverage on the inside only.
   w*=1.+.45*(1.-smoothstep(vec3(-.16),vec3(.07),seen));
   #ifdef COUNTER
     w.y*=1.+.18*step(.0,side.z)*step(side.y,-.5);
   #endif
-  vec3 strokeDist=abs(path/slope-.18*motion.y);
+  vec3 strokeDist=abs(path/slope-(.2+.25*sweep)*motion.y);
   vec3 pen=(1.-smoothstep(w-.64,w+.64,strokeDist))*live;
-  pen*=clamp(.58+.38*shade+.18*drag-.38*lift+.31*pinch,.15,.99);
+  pen*=clamp(.58+.38*shade+.18*drag-.38*lift+.31*pinch+.22*pull,.15,.99);
   float mark=max(pen.x,max(pen.y,pen.z));
   #ifdef COUNTER
     float backDist=abs(pos.z+.3916)*1000.*max(.16,V.y)/slope;
     float back=1.-smoothstep(.34+.31*drag,2.18+.76*drag+.7*joint,backDist);
     mark=max(mark,back*(.84+.19*drag+.15*joint)*smoothstep(.892,.899,pos.y));
+  #endif
+  #ifdef WINDOW_WOOD
+    float cornerWeight=1.-smoothstep(.0,14.,min(delta.x,delta.z));
+    float heel=1.-smoothstep(.0,1.86+cornerWeight+.42*drag,rise*max(.2,V.z)/slope);
+    mark=max(mark,.94*heel*upright*step(.0,rise));
+    // Descent of the pen at the post, with a shorter second stroke.
+    float slip=delta.x-.058*rise;
+    float flick=trailingNib(rise,slip-radius-1.9,24.+9.*side.x,.94);
+    float second=trailingNib(rise,slip-radius-5.3,13.+3.*side.x,.56);
+    mark=max(mark,max(.85*flick,.62*second)*upright*smoothstep(.62,.9,N.z));
   #endif
   // Ease the pressure on small profiles, especially distant tile joints.
   float opacity=(.59+.41*detail)*(.15+.85*clear)*min(1.,level+.14);

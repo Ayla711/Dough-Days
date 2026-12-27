@@ -12,6 +12,17 @@ export const brush = `
    float weight=.53*swing+.31*flex+.16*catchUp;
    return vec2(weight+.10*tip,.56*flex+.32*catchUp+.12*tip);
  }
+ // A split nib leaving a corner. The ink loses density before the
+ // point runs out. Along and across use the same local units.
+ float trailingNib(float along,float across,float span,float width){
+   float t=clamp(along/span,0.,1.);
+   float edge=across+.012*span*t*(1.-t*1.45);
+   vec2 g=vec2(dFdx(edge),dFdy(edge));
+   float r=abs(edge)/max(length(g),.0001);
+   float nibWidth=width*(1.-.9*t);
+   return (1.-smoothstep(nibWidth-.59,nibWidth+.59,r))*
+          (1.-smoothstep(.18,1.,t))*smoothstep(-.075,.025,along/span);
+ }
  // Stroke width and pigment fall together on a light-facing stretch.
  // Leave a hairline even at maximum lift.
  float liftNib(float weight,float sun){

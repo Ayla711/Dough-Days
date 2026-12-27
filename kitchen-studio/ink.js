@@ -25,7 +25,7 @@ export function makeInk(renderer,focus,pixel){
  }
  ${focusFalloff}
  ${brush}
-      ${penFit}
+ ${penFit}
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);

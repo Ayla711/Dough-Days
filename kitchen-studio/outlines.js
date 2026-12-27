@@ -112,13 +112,13 @@ export const objectStroke = `
    vec2 motion=penMotion(strokePoint,mm);
    float lift=liftNib(motion.x,1.-shade)*(1.-stop);
    float size=dot(channel,vec4(1.,1.,.81,.7))*(.72+.28*close);
-   float pressure=clamp(.60+.35*shade+.16*motion.x-.33*lift+.27*stop+.09*contact, .21,.99);
-   float halfWidth=clamp(.48+.79*shade+.34*motion.x-.31*lift+.13*contact,.29,1.53);
+   float pressure=clamp(.68+.26*shade+.21*motion.x-.24*lift+.28*stop+.08*contact, .37,.99);
+   float halfWidth=clamp(.585+.63*shade+.51*motion.x-.22*lift+.15*contact,.38,1.58);
    float accent=stop*(.62+.19*motion.x);
    float breadth=scale*size*(halfWidth+accent);
    // Bias the point of the nib toward the solid. Never thicken both
    // sides equally into the negative space around a handle.
-   float tip=sd-scale*size*(.16*motion.y+.57*accent);
+   float tip=sd-scale*size*(.31*motion.y+.57*accent);
    float band=1.-smoothstep(breadth-.735,breadth+.735,abs(tip));
    float sharp=1.-persp*defocus(zz-focus);
    float amount=band*pressure*sharp*(.68+.32*close)*smoothstep(.025,.52,peak);
@@ -161,6 +161,15 @@ const accents = {
    float along=dot(pos-vec3(.244,.93,-.052),axis)*1000.;
    float cap=dot(axis,V)*sign(along);
    line=.94*nib(abs(along)-123.5,width)*smoothstep(.025,.28,cap);
+   // Maple fibres lift off each turned shoulder, following the cylinder.
+   vec3 rel=pos-vec3(.244,.93,-.052);
+   float flank=dot(rel,vec3(axis.z,0.,-axis.x));
+   float arc=30.*atan(rel.y,-flank);
+   float end=113.-abs(along);
+   float mark=trailingNib(end,arc-20.+.047*end,along<0.?43.:28.,.84);
+   float split=trailingNib(end,arc-18.+.062*end,along<0.?17.:11.,.65);
+   float highCut=trailingNib(end,arc-52.-.044*end,along<0.?16.:37.,.65);
+   line=max(line,max(mark,max(split,highCut))*.71);
  `,
  grip: `
    // Knives rest either on the maple counter or on the 22 mm board.

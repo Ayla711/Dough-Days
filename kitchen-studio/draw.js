@@ -30,6 +30,17 @@ export function paint(gltf,meta,scene,renderer){
     g.setAttribute('blockPos',o.geometry.attributes.position)
     o.geometry.computeBoundingBox();mat.userData.half=o.geometry.boundingBox.getSize(V()).multiplyScalar(.5)
    }
+   // A painted transfer should hug the wall, including at a grazing angle.
+   // Project the raised construction mesh onto the two flanks in bread.py.
+   if(key==='Bowl'&&/^(efd49b|dabe82)$/.test(slot)){
+    const verts=g.getAttribute('position')
+    for(let i=0;i<verts.count;i++){
+     const x=verts.getX(i),z=verts.getZ(i)-.102,h=verts.getY(i)-.955
+     const r=.12418+h*(h<0?17/23:8/17)
+     const scale=r/Math.hypot(x,z)
+     verts.setX(i,x*scale);verts.setZ(i,z*scale+.102)
+    }
+   }
    const joint=prepareEdges(T,g,o)
    const batchId=joint?slot+'-joinery':slot
    if(!by.has(batchId))by.set(batchId,{src:mat,items:[],joint})
@@ -48,6 +59,9 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    if(joint)defs.JOINERY=1
+   if(joint&&key==='Window')defs.WINDOW_WOOD=1
+   if(key==='Bowl'&&/^(efd49b|dabe82)$/.test(name))defs.TRANSFER=1
+   if(name==='bd793b')defs.ENDGRAIN=1
    if(joint&&key==='Room')defs.GLAZE_TILE=1
    if(key==='Camomile')defs.BLOOMS=1
    if(key==='Butter')defs.BUTTER=1
@@ -171,6 +185,11 @@ export function paint(gltf,meta,scene,renderer){
      #ifdef BLOOMS
        col*=vec3(1.065,1.047,1.02)-vec3(.46,.52,.54)*(.6*smoothstep(.19,.89,covered)+.4*covered);
      #endif
+     #ifdef TRANSFER
+       // Avoid drawing the back of the motif through the silhouette.
+       vec2 slope=normalize(pos.xz-vec2(0.,.102));
+       if(dot(slope,V.xz)-.52*V.y<.122)discard;
+     #endif
      #ifdef GROUND
        col*=1.-vec3(.82,.92,.98)*texture2D(flowerShade,(pos.xz-area.xy)/area.zw).r*smoothstep(.38,.96,N.y);
      #endif
@@ -180,6 +199,18 @@ export function paint(gltf,meta,scene,renderer){
        float grain=sin(y*44.+.98*sin(x*21.)+.4*cos(y*48.+x*13.));
        col*=1.+.027*grain+.021*sin(y*17.-x*20.);
        if(abs(x)>.121)edge=.57;
+     #endif
+     #ifdef ENDGRAIN
+       // Long cuts in the front end grain taper out of the joints.
+       // Unequal lengths follow the two sides of each cut.
+       float sx=pos.x*1000.;
+       float sy=pos.y*1000.-874.;
+       float fromJoint=min(min(abs(sx-600.),abs(sx+600.)),abs(sx-1280.));
+       float len=sx>600.?54.:88.;
+       float a=trailingNib(fromJoint,sy-6.+.048*fromJoint,len,.83);
+       float b=trailingNib(fromJoint,sy-3.8+.067*fromJoint,len*.37,.59);
+       float c=trailingNib(fromJoint,sy+7.8-.029*fromJoint,len*.72,.71);
+       col=etch(col,vec3(.045,.012,.005),max(a,max(b,c))*.64);
      #endif
      #ifdef COUNTER
        // The two worktops meet at X = 600 mm. Follow the eased edges
@@ -316,7 +347,7 @@ export function paint(gltf,meta,scene,renderer){
    }
    const mesh=new T.Mesh(geo,mat)
    if(defs.PANTRY||defs.BUTTER||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
-   mesh.castShadow=key!=='Vista'&&!glass&&!name.startsWith('tex_tag_')
+   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=key;group.add(mesh)
   }
   scene.add(group);groups[key]=group;bounds[key]=new T.Box3().setFromObject(group)
