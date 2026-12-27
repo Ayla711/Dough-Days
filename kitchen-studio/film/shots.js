@@ -58,14 +58,14 @@ export const shots = [
     from: ortho([-1.824, 0.147, 1.00], 20, 31, 0.86), to: ortho([-1.80, 0.13, 1.02], 12, 44, 0.68),
     caption: 'Bake. Watch it rise and brown.' },
   { id: 's12', name: 'Slice', stage: 'slice', at: 35.0, screen: 3.5, chip: '10 Finish',
-    from: ortho([-0.04, -0.14, 0.91], 18, 46, 1.05), to: ortho([0, -0.09, 0.98], 13, 32, 0.50),
+    from: ortho([-0.04, -0.14, 0.91], 18, 46, 1.05), to: ortho([0, -0.104, 0.95], 13, 32, 0.56),
     caption: 'Slice. Pick up the bread knife.' },
   { id: 's13', name: 'Top and serve', stage: 'serve', at: 38.5, screen: 3.5, chip: '10 Finish',
-    from: ortho([0.526, -0.113, 0.946], -14, 35, 1.64), to: ortho([0, -0.102, 0.93], 18, 46, 0.56),
+    from: ortho([0.526, -0.113, 0.946], -14, 35, 1.64), to: ortho([0, -0.12, 0.91], 13, 49, 0.62),
     caption: 'Top it. Pick up the butter knife.' },
   // Ends where the game's own camera looks: front on, 31 degrees down, the dough 32% of the width.
   { id: 's14', name: 'Your turn', stage: 'knead', at: 42.0, screen: 4.5, rest: 1.0,
-    from: ortho([0, -0.102, 0.94], 35, 24, 0.62), to: ortho([0, -0.102, 0.926], 0, 31, 0.79),
+    from: ortho([0, -0.102, 0.94], 35, 24, 0.62), to: ortho([0, -0.102, 0.933], 0, 31, 0.83),
     caption: 'Your turn. Use the mouse, or turn on the camera and bake with your hands.' },
 ]
 

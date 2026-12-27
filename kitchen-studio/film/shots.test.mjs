@@ -40,7 +40,7 @@ test('the film ends at rest on the game view: front on, 31 degrees down', () => 
   near(z.eye[0], 0)
   const down = Math.atan2(z.eye[2] - z.target[2], z.target[1] - z.eye[1]) * 180 / Math.PI
   near(down, 31, 1e-6)
-  near(z.width, 0.79)
+  near(z.width, 0.83)
 })
 
 test('stand puts azimuth 0 straight in front and positive to the right', () => {

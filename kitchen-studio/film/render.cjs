@@ -17,13 +17,24 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     const errs = []
     p.on('pageerror', e => { console.log(e); errs.push(e) })
     p.on('console', m => { if (m.type() === 'error') { console.log(m.text().slice(0, 600)); errs.push(m.text()) } })
+    // The coffee's steam is the one thing in the scene that moves, and it runs on the page's clock.
+    // Frames are photographed more slowly than they play, so each is drawn at its own time in the film.
+    await p.addInitScript(() => {
+      const real = performance.now.bind(performance), next = requestAnimationFrame.bind(window)
+      window.filmClock = null
+      performance.now = () => window.filmClock ?? real()
+      window.requestAnimationFrame = f => next(() => f(performance.now()))
+    })
     const base = 'http://127.0.0.1:31415/'
     await p.route(base + '**', r => r.fulfill({ path: path.join(studio, new URL(r.request().url()).pathname.slice(1)) }))
     await p.goto(base + 'film.html?fill' + (process.env.TEXT ? '' : '&bare&clean'))
     await p.waitForFunction(() => window.film, null, { timeout: 180000 })
     const shots = await p.evaluate(() => film.shots.map(s => ({ id: s.id, length: film.length(s) })))
     const snap = async (id, t, file) => {
-      await p.evaluate(([id, t]) => film.show(id, t), [id, t])
+      await p.evaluate(([id, t]) => {
+        window.filmClock = 1000 * (film.begins(film.shots.find(s => s.id === id)) + t)
+        return film.show(id, t)
+      }, [id, t])
       fs.mkdirSync(path.dirname(file), { recursive: true })
       await p.screenshot({ type: 'jpeg', quality: 93, path: file, timeout: 120000 })
       if (errs.length) throw errs[0]

@@ -15,7 +15,7 @@ const ratio = 16 / 9
 async function start() {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true })
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.type = query.get('shadows') === 'classic' ? T.PCFShadowMap : T.BasicShadowMap
   const canvas = renderer.domElement
   const stage = $('#stage')
   stage.prepend(canvas)
@@ -24,8 +24,8 @@ async function start() {
     new GLTFLoader().loadAsync('stages.glb'),
   ])
   const scene = new T.Scene()
-  const { groups, relight, sunRay } = paint(gltf, meta, scene, renderer)
-  const ink = makeInk(renderer)
+  const { groups, relight, sunRay, focus, pixelSize } = paint(gltf, meta, scene, renderer)
+  const ink = makeInk(renderer, focus, pixelSize)
   // The viewer's two cameras: its orthographic one and view B's lens.
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
   const lens = new T.PerspectiveCamera(29.8, ratio, 0.01, 40)
