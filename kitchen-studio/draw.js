@@ -1,3 +1,4 @@
+import {prepareEdges,focusFalloff,joinery} from './joinery.js'
 import {areas,structure,crease} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
@@ -7,7 +8,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
+ const u={focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
  for(const key of Object.keys(meta.parts)){
   const by=new Map(),group=new T.Group()
@@ -27,12 +28,14 @@ export function paint(gltf,meta,scene,renderer){
     g.setAttribute('blockPos',o.geometry.attributes.position)
     o.geometry.computeBoundingBox();mat.userData.half=o.geometry.boundingBox.getSize(V()).multiplyScalar(.5)
    }
-   if(!by.has(slot))by.set(slot,{src:mat,items:[]})
-   const batch=by.get(slot)
+   const joint=prepareEdges(T,g,o)
+   const batchId=joint?slot+'-joinery':slot
+   if(!by.has(batchId))by.set(batchId,{src:mat,items:[],joint})
+   const batch=by.get(batchId)
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
   })
-  for(const [slot,{src,items}] of by){
+  for(const [slot,{src,items,joint}] of by){
    const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
    const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
    if(mat.map)mat.map.anisotropy=4
@@ -42,6 +45,7 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Camomile')weight=.49
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
+   if(joint)defs.JOINERY=1
    if(key==='Camomile')defs.BLOOMS=1
    if(key==='Butter')defs.BUTTER=1
    if(key==='Linen'||name==='tex_kneading')defs.GROUND=1
@@ -63,6 +67,9 @@ export function paint(gltf,meta,scene,renderer){
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef JOINERY
+    attribute vec4 localEdge,edgeSize;varying vec4 corner,extent;
+    #endif
     #ifdef BLOOMS
     attribute float canopy;varying float covered;
     #endif
@@ -71,6 +78,9 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef JOINERY
+    corner=localEdge;extent=edgeSize;
+    #endif
     #ifdef BLOOMS
     covered=canopy;
     #endif
@@ -83,6 +93,11 @@ export function paint(gltf,meta,scene,renderer){
       uniform vec4 inkArea;
       varying vec3 pos;
       uniform float sheetScale;
+      #ifdef JOINERY
+      varying vec4 corner,extent;
+      uniform float focus,pixelSize;
+      ${focusFalloff}
+      #endif
       ${pen}
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind;
@@ -210,6 +225,7 @@ export function paint(gltf,meta,scene,renderer){
        col=vec3(1.1,.96,.78);
      #endif
      ${crease(profile)}
+     ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);
      #ifdef BUTTER
        geom.z=.17+.31*kind;
@@ -293,7 +309,7 @@ export function paint(gltf,meta,scene,renderer){
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
-   if(defs.PANTRY||defs.BUTTER||profile)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
+   if(defs.PANTRY||defs.BUTTER||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!glass&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=key;group.add(mesh)
   }
@@ -310,5 +326,5 @@ export function paint(gltf,meta,scene,renderer){
   Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:11})
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,relight,sunRay}
+ return {groups,bounds,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
 }
