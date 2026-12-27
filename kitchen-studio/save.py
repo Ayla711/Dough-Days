@@ -1,5 +1,6 @@
 """Explicit checkpoints and verified archives for the independent kitchen branch."""
 import argparse
+from base64 import b64decode
 from hashlib import sha256
 from pathlib import Path
 import shutil
@@ -29,16 +30,29 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def embedded_model(html):
+    label = b'<script type="application/octet-stream" id="stages">'
+    body = html.partition(label)[2].partition(b'</script>')[0]
+    require(body, 'Missing embedded stages')
+    return b64decode(body, validate=True)
+
+
 def inspect_kit(path, expected, compare_source=False):
     """Check all bytes before extracting or replacing anything."""
     require(digest(path.read_bytes()) == expected, 'Archive SHA-256 mismatch')
     with ZipFile(path) as z:
         files = set(z.namelist())
         require(len(files) == len(z.namelist()), 'Duplicate entry')
-        required = {'Kitchen.html', 'Dough-Days.blend', 'stages.glb', 'parts.csv',
+        required = {'Kitchen.html', 'Dough-Days.blend', 'parts.csv',
                     'Dough-Days.glb', 'Dough-Days-Serve.glb', 'ink.html',
                     'scene.json', 'source/build.py', 'source/views.txt', 'SHA256SUMS'}
         require(required <= files, 'Incomplete kit')
+        # Older archives store the same GLB as both HTML payload and file.
+        if 'stages.glb' not in files:
+            require('stages.glb.sha256' in files, 'Missing stages checksum')
+            model = embedded_model(z.read('Kitchen.html'))
+            require(digest(model) == z.read('stages.glb.sha256').decode().split()[0],
+                    'Embedded GLB mismatch')
         required_views = {'views/' + x + '.jpg' for x in z.read('source/views.txt').decode().split()}
         require(required_views and required_views <= files, 'Missing views')
         sums = {}
@@ -69,6 +83,8 @@ def restore(folder):
     folder.mkdir(parents=True, exist_ok=False)
     with ZipFile(ROOT / KIT) as z:
         z.extractall(folder)
+        if 'stages.glb' not in z.namelist():
+            (folder / 'stages.glb').write_bytes(embedded_model(z.read('Kitchen.html')))
     shutil.copyfile(ROOT / KIT, folder / KIT)
     print('Restored', folder / 'Kitchen.html')
 
@@ -104,7 +120,7 @@ def checkpoint(message, archive=False):
         git('commit', '-m', message)
     head = git('rev-parse', 'HEAD')
     if head != base:
-        git('-c', 'http.postBuffer=100000000', '-c', 'http.version=HTTP/1.1',
+        git('-c', 'http.postBuffer=130000000', '-c', 'http.version=HTTP/1.1',
             'push', '--no-follow-tags', 'origin', head + ':' + REF)
     require(remote_head() == head, 'Remote revision mismatch')
     print('Remote checkpoint', BRANCH, head, flush=True)

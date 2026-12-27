@@ -1,43 +1,59 @@
 group('Butter','黄油碟',(1029,197,900),desc='黄油块、切片和瓷碟仅在可见面相交的位置勾一条线。')
 f=at((1029,197,900),-.21)
-box('Porcelain dish',f(0,0,8),(202,133,16),'dish',3.4,-.21)
-box('Butter block',f(18,8,42),(113,77,52),'block',2.25,-.21)
-box('Pat',f(-60,-1,25),(28,74,18),'pat',1.12,-.07)
-for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.12),('Salt','玻璃盐罐',835,132,51.6,117.5,.107)]:
+box('Porcelain dish',f(0,0,6.5),(169,109,13),'dish',3.4,-.21)
+box('Butter block',f(15,5,33),(90,60,40),'block',2.25,-.21)
+box('Pat',f(-49,-4,20),(21,58,14),'pat',1.12,-.07)
+# One continuous surface of revolution. Only the top seat is ground.
+# The tangent through each Bézier join is shared with the next span.
+def glass_wall(key,base,R,H):
+    profile=[(.001,0),(.863,0)]
+    def arc(c1,c2,end,steps):
+        start=profile[-1]
+        profile.extend(tuple(bez(V(start),V(c1),V(c2),V(end),i/steps)) for i in range(1,steps+1))
+    arc((.963,0),(1,.018),(1,.061),10)
+    profile.append((1,.617))
+    arc((1,.695),(.984,.732),(.899,.765),14)
+    arc((.814,.798),(.748,.818),(.748,.84),10)
+    arc((.748,.852),(.785,.849),(.785,.883),8)
+    arc((.785,.903),(.777,.920),(.750,.920),8)
+    seat=len(profile)-1
+    profile.append((.695,.920))
+    arc((.681,.920),(.677,.915),(.677,.902),4)
+    profile.extend([(.682,.845),(.70,.807),(.772,.775),(.885,.73),
+                    (.928,.694),(.945,.645),(.945,.061),(.921,.046),(.866,.036),(.001,.036)])
+    n=224
+    wall=lathe('Glass '+key,base,[(r*R,z*H) for r,z in profile],'glass',n,loop=True)
+    mesh=wall.data
+    mesh.materials.append(mat('frostedRim'))
+    for j in range(n*seat,n*(seat+1)):
+        face=mesh.polygons[j]
+        assert face.normal.z>.9999
+        face.material_index=1
+
+for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.134),('Salt','玻璃盐罐',835,132,51.6,117.5,.158)]:
     group(key,title,(x,y,900))
     base=(x,y,900);k=key.lower()
     def jar(label,pr,ma,loop=False):
         return lathe(label,base,[(a*R,t*H) for a,t in pr],ma,112,loop=loop)
-    # Curved shoulder, rolled lip, thin inner wall and a heavy clear foot.
-    jar('Glass '+key,[(.001,0),(.865,0),(.944,.008),(.984,.025),(1,.060),(1,.617),
-        (.998,.665),(.982,.704),(.949,.738),(.903,.762),(.817,.798),(.773,.821),
-        (.758,.844),(.760,.855),(.785,.859),(.789,.898),(.773,.921),(.743,.927),
-        (.693,.927),(.678,.914),(.682,.845),(.70,.807),(.772,.775),(.885,.73),
-        (.928,.694),(.945,.645),(.945,.061),(.921,.046),(.866,.036),(.001,.036)],'glass',True)
+    glass_wall(key,base,R,H)
     h=.423 if key=='Sugar' else .466
     # A shallow meniscus keeps the grain visible through the transparent shoulder.
     jar('Pantry fill '+key,[(.79,.037),(.854,.038),(.916,.052),(.942,.068),(.942,h-.009),
         (.938,h),(.904,h+.006),(.724,h+.017),(.516,h+.024),(.28,h+.021),(.10,h+.016)],'tex_'+k)
-    jar('Cork '+key,[(.616,.805),(.653,.814),(.661,.901),(.673,.927),(.698,.933),
+    jar('Cork '+key,[(.616,.805),(.653,.814),(.661,.891),(.673,.915),(.698,.921),
         (.699,.99),(.688,.998),(.662,1)],'tex_cork')
-    ring('Stopper lip',(x,y,900+H*.929),.68*R,.56,'80451f')
-    bottom,top=(.213,.419) if key=='Sugar' else (.208,.465)
+    ring('Stopper lip',(x,y,900+H*.917),.68*R,.56,'80451f')
+    bottom,top=(.218,.416) if key=='Sugar' else (.21,.465)
     uv=[];rows=[]
     for j in range(6):
         t=j/5;row=[]
         for i in range(65):
-            a=(i/64-.5)*(1.507 if key=='Sugar' else 1.454)+angle
-            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+H*(bottom+(top-bottom)*t)+.51*sin(a*5+2*t)+.22*cos(a*8)))
+            a=(i/64-.5)*(1.486 if key=='Sugar' else 1.454)+angle
+            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+H*(bottom+(top-bottom)*t)+.58*sin(a*5+2*t)+.32*cos(a*8)+.13*sin(a*37+t)))
             uv.append((i/64,t))
         rows.append(row)
     sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
-tea=(502,35,900)
-group('Tea','茶杯与小碟',tea)
-lathe('Tea saucer',tea,[(31,0),(40,0),(43,.7),(45,2.5),(63,5),(76,8.5),(79,10),(80,12),(79,13),(76,13),(63,9),(48,6.4),(43,6),(28,6)],'milk',80)
-lathe('Teacup',tea,[(22,6),(26,6),(27,7),(28,10),(32,13),(36,19),(41,30),(45,40),(47,50),(48,60),(47.8,61.5),(47,62.2),(45,62.2),(44,61.5),(44,60),(43,50),(41,40),(37,30),(32,21),(28,17),(23,15)],'clay',80)
-f=at(tea,rad(-19))
-tube('Teacup handle',[bez(f(45.6,0,52),f(79,0,80),f(80,0,22),f(35.5,0,21),i/32) for i in range(33)],3.84,'clay',n=14)
-lathe('Tea surface',tea,[(40.9,41),(42.8,50),(43.25,54.8),(42.4,54.35),(40,54.2)],'58331d')
+include('coffee.py')
 pin=(244,52,930)
 group('Pin','擀面杖',pin)
 roll=(0,pi/2,-.846)

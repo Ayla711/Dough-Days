@@ -17,7 +17,7 @@ S.world.node_tree.nodes['Background'].inputs[1].default_value=.69
 S.view_settings.view_transform='AgX'
 random.seed(723)
 u=random.uniform
-pal={'milk':'fff1d5','brass':'bf813b','edge':'914423','leaf':'536437','stalk':'496037','plank':'d8914a','honey':'e9a54c','dark':'4e2e1d','green':'425332','tile':'92a998','cream':'f5e0b8','iron':'3b3431','steel':'b4afa2','white':'fff7e4','cork':'ba7334','clay':'b45739','skin':'c36c31','floor':'be805e','gingham':'edc591','Dough':'ffe0a3','pat':'fad77b','block':'f6cf6f','dish':'fff2db','sugar':'e8b262','salt':'ffefd1','mist':'d3e2d2','enamel':'fff4df','glass':'faefdb'}
+pal={'milk':'fff1d5','brass':'bf813b','edge':'914423','leaf':'536437','stalk':'496037','plank':'d8914a','honey':'e9a54c','dark':'4e2e1d','green':'425332','tile':'92a998','cream':'f5e0b8','iron':'3b3431','steel':'b4afa2','white':'fff7e4','cork':'ba7334','clay':'b45739','skin':'c36c31','floor':'be805e','gingham':'edc591','Dough':'ffe0a3','pat':'fad77b','block':'f6cf6f','dish':'fff2db','sugar':'e8b262','salt':'ffefd1','mist':'d3e2d2','enamel':'fff4df','glass':'faefdb','frostedRim':'fff2d6'}
 def rgb(h):
     def lin(c):return c/12.92 if c<.04045 else ((c+.055)/1.055)**2.4
     return [lin(int(h[i:i+2],16)/255) for i in (0,2,4)]+[1]
@@ -33,6 +33,10 @@ def mat(k):
     else:
         c=rgb(pal.get(k,k));m.diffuse_color=c;bs.inputs[0].default_value=c
     bs.inputs['Roughness'].default_value=.28 if k in ('enamel','dish','milk','brass') else .81
+    if k=='frostedRim':
+        bs.inputs['Transmission Weight'].default_value=.90
+        bs.inputs['IOR'].default_value=1.47
+        bs.inputs['Roughness'].default_value=.32
     if k=='glass':
         bs.inputs['Transmission Weight'].default_value=1;bs.inputs['IOR'].default_value=1.47;bs.inputs['Roughness'].default_value=.035
     if k in ['brass','steel']:bs.inputs['Metallic'].default_value=.43
@@ -49,7 +53,7 @@ def group(k,title,anchor,stage='fixed',desc=''):
     parts[k]={'title':title,'stage':stage,'point':[round(val*.001,6) for val in anchor],'info':desc}
 def at(p,th=0):
     R=Matrix.Rotation(th,3,'Z');return lambda x,y,z:V(p)+R@V((x,y,z))
-def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None):
+def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None,corner_uv=None):
     me=b.data.meshes.new(label);me.from_pydata([V(q)*.001 for q in vs],[],fs);me.update()
     obj=b.data.objects.new(label,me);coll.objects.link(obj);obj.parent=root
     obj.location=V(o)*.001-root.location;obj.rotation_euler=rot
@@ -57,6 +61,9 @@ def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None):
     me.materials.append(mat(ma))
     if ma.startswith('tex_'):
         layer=me.uv_layers.new(name='Paper')
+        if corner_uv is not None:
+            layer.data.foreach_set('uv',[v for pair in corner_uv for v in pair])
+            return obj
         lo=[min(q[j] for q in vs) for j in range(3)];scale=[max(.0001,max(q[j] for q in vs)-lo[j]) for j in range(3)]
         for face in me.polygons:
             a=max(range(3),key=lambda i:abs(face.normal[i]))

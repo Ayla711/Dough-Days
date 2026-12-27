@@ -1,3 +1,11 @@
+import {breakfast,decorate} from './breakfast.js'
+import {millwork} from './kitchenFinish.js'
+import {surfaceTools,rawDough,casserole} from './finish.js'
+import {windowFilter,windowExposure,windowTint} from './windowLight.js'
+import {brush} from './brush.js'
+import {prepareEdges,focusFalloff,timberMotion,joinery} from './joinery.js'
+import {areas,structure,crease} from './outlines.js'
+import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bouquetOcclusion} from './occlusion.js'
@@ -5,13 +13,19 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
+ const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
  for(const key of Object.keys(meta.parts)){
   const by=new Map(),group=new T.Group()
   gltf.scene.getObjectByName(key).traverse(o=>{
    if(!o.isMesh)return
-   const mat=o.material,name=mat.name
+   // Blender exports the ground seat as a second primitive. Keep both
+   // regions in the same transparent draw so they sort as one vessel.
+   // A handle is the same ceramic as the vessel, but must retain its
+   // outline where the two overlap. glTFLoader sanitizes spaces in names.
+   const handle=/^(Cast[ _]loop[ _]ear|Teacup[ _]handle)/.test(o.userData.name||o.name)
+   const basin=key==='Sink'&&(o.userData.name||o.name)==='Basin'
+   const mat=o.material,slot=key==='Tea'&&mat.name==='milk'&&o.parent.name.startsWith('Teacup')?'inner':basin?'basin':handle?'loop':mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
    if(!mat.map)g.deleteAttribute('uv')
@@ -20,10 +34,31 @@ export function paint(gltf,meta,scene,renderer){
     g.setAttribute('blockPos',o.geometry.attributes.position)
     o.geometry.computeBoundingBox();mat.userData.half=o.geometry.boundingBox.getSize(V()).multiplyScalar(.5)
    }
-   if(!by.has(mat))by.set(mat,[])
-   by.get(mat).push(g)
+   // A painted transfer should hug the wall, including at a grazing angle.
+   // Project the raised construction mesh onto the two flanks in bread.py.
+   if(key==='Bowl'&&/^(efd49b|dabe82)$/.test(slot)){
+    const verts=g.getAttribute('position')
+    for(let i=0;i<verts.count;i++){
+     const x=verts.getX(i),z=verts.getZ(i)-.102,h=verts.getY(i)-.955
+     const r=.12418+h*(h<0?17/23:8/17)
+     const scale=r/Math.hypot(x,z)
+     verts.setX(i,x*scale);verts.setZ(i,z*scale+.102)
+    }
+   }
+   if(slot==='tex_dough'){
+    const fold=o.geometry.getAttribute('uv1')
+    if(!fold)throw new Error('Missing dough fold coordinates')
+    g.setAttribute('fold',fold)
+   }
+   const joint=prepareEdges(T,g,o)
+   const rail=joint&&['sage','recess','stone'].includes(slot)&&g.attributes.edgeSize.getX(0)>g.attributes.edgeSize.getY(0)
+   const batchId=rail?slot+'-cross':joint?slot+'-joinery':slot
+   if(!by.has(batchId))by.set(batchId,{src:mat,items:[],joint})
+   const batch=by.get(batchId)
+   if(slot===mat.name)batch.src=mat
+   batch.items.push(g)
   })
-  for(const [src,items] of by){
+  for(const [slot,{src,items,joint}] of by){
    const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
    const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
    if(mat.map)mat.map.anisotropy=4
@@ -33,22 +68,60 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Camomile')weight=.49
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
+   breakfast(key,name,slot,defs)
+   if(joint)defs.JOINERY=1
+   if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
+    defs.CUPBOARD=1
+    if(items[0].attributes.edgeSize?.getX(0)>items[0].attributes.edgeSize?.getY(0))defs.CROSS_GRAIN=1
+   }
+   if(name==='smoke')defs.RANGE_GLASS=1
+   if(['Oven','Hob','Sink','Towel','Worktop','Side'].includes(key)){
+    if(['steel','brass','polished','cf9851','oldbrass'].includes(name))defs.HARDWARE=1
+    if(name==='steel')defs.PEWTER=1
+    if(['enamel','ovenFace','milk'].includes(name))defs.RANGE_TOP=1
+    if(name==='trivet'||name==='burner')defs.GRATE=1
+   }
+   if(joint&&key==='Window')defs.WINDOW_WOOD=1
+   if(key==='Bowl'&&/^(efd49b|dabe82)$/.test(name))defs.TRANSFER=1
+   if(name==='bd793b')defs.ENDGRAIN=1
+   if(joint&&key==='Room')defs.GLAZE_TILE=1
    if(key==='Camomile')defs.BLOOMS=1
    if(key==='Butter')defs.BUTTER=1
    if(key==='Linen'||name==='tex_kneading')defs.GROUND=1
+   if(name==='tex_kneading'||name==='tex_maple')defs.COUNTER=1
    if(name==='tex_maple')defs.SIDE=1
    if(key==='Vista')defs.SKY=1
    if(glass)defs.CLEAR_WALL=1
+   if(key==='Sugar'||key==='Salt')defs.PANTRY=1
    if(/^tex_tag/.test(name))defs.TAG=1
    if(key==='Pin')defs.TURNED=1
-   if(/tex_dough|tex_crumb/.test(name))defs.SOFT_CRUMB=1
+   if(name==='tex_dough')defs.RAW=1
+   if(key==='Rise')defs.PROOF=1
+   if(key==='Pot'||key==='PotLid'){
+    defs.CAST=1
+    if(slot==='loop')defs.CAST_EAR=1
+    else if(name==='brass')defs.CAST_BRASS=1
+    else if(name==='iron')defs.CAST_IRON=1
+    else if(name==='milk')defs.CAST_INNER=1
+    else if(key==='PotLid')defs.CAST_LID=1
+   }
+   if(/^tex_crumb/.test(name))defs.SOFT_CRUMB=1
+   if(/^tex_crumb(Loaf|Back|Front)$/.test(name))defs.CUT_BREAD=1
+   if(name==='tex_country')defs.BAKED=1
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
-   mat.customProgramCacheKey=()=>'ink-kitchen-14'
+   const profile=defs.CAST?null:structure(key,slot)
+   mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef RAW
+    attribute vec2 fold;varying vec2 tuck;
+    #endif
+    #ifdef JOINERY
+    attribute vec4 localEdge,edgeSize;varying vec4 corner,extent;
+    #endif
     #ifdef BLOOMS
     attribute float canopy;varying float covered;
     #endif
@@ -57,6 +130,12 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef RAW
+    tuck=vec2(fold.x,1.-fold.y);
+    #endif
+    #ifdef JOINERY
+    corner=localEdge;extent=edgeSize;
+    #endif
     #ifdef BLOOMS
     covered=canopy;
     #endif
@@ -64,7 +143,21 @@ export function paint(gltf,meta,scene,renderer){
     localBlock=blockPos;
     #endif`)
     s.fragmentShader=`layout(location=1) out highp vec4 geom;
+      layout(location=2) out highp vec4 vessel;
+      layout(location=3) out highp vec4 shape;
+      uniform vec4 inkArea;
       varying vec3 pos;
+      uniform float sheetScale;
+      #ifdef JOINERY
+      varying vec4 corner,extent;
+      uniform float focus,pixelSize;
+      ${focusFalloff}
+      #endif
+      ${windowFilter}
+      ${brush}
+      ${surfaceTools}
+      ${timberMotion}
+      ${pen}
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind;
       uniform vec4 area;uniform sampler2D flowerShade;
@@ -79,13 +172,17 @@ export function paint(gltf,meta,scene,renderer){
      vec3 V=inverseTransformDirection(isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition),viewMatrix);
      float ndl=dot(N,ray),facing=max(0.,dot(N,V));
      float k=clamp(reflectedLight.directDiffuse.r/max(.001,diffuseColor.r)*1.13826,0.,1.);
-     float top=smoothstep(-.09,.92,N.y),light=smoothstep(.045,.13,k);
+     ${windowExposure}
+     float top=smoothstep(-.09,.92,N.y),light=smoothstep(.045,.13,ddPlane);
      float soft=.036+min(.06,fwidth(ndl))*.44;
-     float mid=smoothstep(.36-soft,.36+soft,k),high=smoothstep(.78-soft,.78+soft,k);
+     float mid=smoothstep(.36-soft,.36+soft,ddPlane),high=smoothstep(.78-soft,.78+soft,ddPlane);
      vec3 tint=mix(vec3(.545,.416,.365),vec3(.676,.578,.524),top);
+     vec3 ddShade=tint;
      tint=mix(tint,vec3(.893,.728,.579),light);
      tint=mix(tint,vec3(1.13,.953,.736),mid);
      tint=mix(tint,vec3(1.243,1.105,.91),high);
+     tint=mix(ddShade,tint,ddLight);
+     light*=ddLight;
      vec3 col=diffuseColor.rgb*mix(tint,vec3(.55,.48,.43)+vec3(.819,.705,.61)*k,.21);
      col*=1.-.084*(1.-smoothstep(.07,.52,facing))-.035*(1.-top);
      vec3 hv=normalize(V+ray);float spec=dot(hv,N);
@@ -107,26 +204,36 @@ export function paint(gltf,meta,scene,renderer){
        localN.xz=rot*localN.xz;
        // Antialias the single bisector in screen pixels, independent of bevel width.
        vec3 gap=delta.xyz-delta.yzx;
-       vec3 stroke=1.-smoothstep(vec3(.19),vec3(1.23),abs(gap)/px);
+       vec2 motion=penMotion(pos,min(length(dFdx(pos)),length(dFdy(pos))));
+       float flex=motion.x;
+       float sunlight=smoothstep(.04,.61,k);
+       vec3 turn=1.-smoothstep(vec3(.0008),vec3(.007),delta.zxy);
+       vec3 width=clamp(sheetScale,.74,1.75)*max(vec3(.28),.895+.28*flex-.37*sunlight+.56*turn);
+       vec3 stroke=1.-smoothstep(width-.57,width+.57,abs(gap/px-.15*motion.y));
        vec3 nearEdge=step(max(delta,delta.yzx),delta.zxy+px*.54);
        vec3 visible=smoothstep(.058,.21,eye*sign(localBlock));
        stroke*=nearEdge*visible*visible.yzx;
        float seam=max(stroke.x,max(stroke.y,stroke.z));
        formN=mat3(viewMatrix)*localN;
        // Blend in the flat face colour instead of outlining a specular bevel.
-       float sunAmount=clamp(k/max(.16,ndl),0.,1.)*max(0.,dot(localN,ray));
+       float sunAmount=clamp(ddPlane/max(.16,ndl),0.,1.)*max(0.,dot(localN,ray));
        vec3 cream=mix(vec3(.59,.48,.39),vec3(.78,.685,.565),up);
        cream*=1.-.127*flank;
-       col=diffuseColor.rgb*(cream+smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
+       col=diffuseColor.rgb*(cream+ddLight*smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
        col*=.963+.037*max(0.,dot(N,V));
        if(kind>.5){
          col*=1.-.135*(1.-smoothstep(0.,.0023,localBlock.y+halfBlock.y));
        }
-       col=mix(col,vec3(.117,.046,.018),seam*(kind>.5?.69:.45));
+       col=etch(col,vec3(.066,.021,.007),seam*(.925+.157*flex-.23*sunlight));
        edge=1.;
      #endif
      #ifdef BLOOMS
        col*=vec3(1.065,1.047,1.02)-vec3(.46,.52,.54)*(.6*smoothstep(.19,.89,covered)+.4*covered);
+     #endif
+     #ifdef TRANSFER
+       // Avoid drawing the back of the motif through the silhouette.
+       vec2 slope=normalize(pos.xz-vec2(0.,.102));
+       if(dot(slope,V.xz)-.52*V.y<.122)discard;
      #endif
      #ifdef GROUND
        col*=1.-vec3(.82,.92,.98)*texture2D(flowerShade,(pos.xz-area.xy)/area.zw).r*smoothstep(.38,.96,N.y);
@@ -138,6 +245,32 @@ export function paint(gltf,meta,scene,renderer){
        col*=1.+.027*grain+.021*sin(y*17.-x*20.);
        if(abs(x)>.121)edge=.57;
      #endif
+     #ifdef ENDGRAIN
+       // Long cuts in the front end grain taper out of the joints.
+       // Unequal lengths follow the two sides of each cut.
+       float sx=pos.x*1000.;
+       float sy=pos.y*1000.-874.;
+       float fromJoint=min(min(abs(sx-600.),abs(sx+600.)),abs(sx-1280.));
+       float len=sx>600.?54.:88.;
+       float a=trailingNib(fromJoint,sy-6.+.048*fromJoint,len,.83);
+       float b=trailingNib(fromJoint,sy-3.8+.067*fromJoint,len*.37,.59);
+       float c=trailingNib(fromJoint,sy+7.8-.029*fromJoint,len*.72,.71);
+       col=etch(col,vec3(.045,.012,.005),max(a,max(b,c))*.64);
+     #endif
+     #ifdef COUNTER
+       // The two worktops meet at X = 600 mm. Follow the eased edges
+       // independently from their UVs, including in the grazing view.
+       float seam=abs(pos.x-.600);
+       vec2 motion=penMotion(pos,pixelSize);
+       float joint=1.-smoothstep(.0,.022,min(abs(.406-pos.z),abs(pos.z+.394)));
+       float drag=.54+.32*motion.x+.37*joint;
+       float legible=1.-smoothstep(.00066,.0025,fwidth(pos.x));
+       float pair=nib(seam-.00278+.00017*motion.y,.79+.26*motion.x);
+       float join=nib(seam-.00018,.77+.22*motion.x+.67*joint);
+       float mark=max(pair*drag,join*(.81+.13*motion.x+.18*joint));
+       float over=smoothstep(.899,.900,pos.y);
+       col=etch(col,vec3(.058,.016,.006),mark*legible*(.57+.43*over));
+     #endif
      #ifdef SIDE
        if(N.y>.9){
         for(int i=0;i<2;i++){
@@ -148,20 +281,7 @@ export function paint(gltf,meta,scene,renderer){
         }
        }
      #endif
-     #ifdef CRYSTALS
-       float plane=smoothstep(.23,.82,N.y);
-       float grains=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-       float salt=step(foot.z,.06);
-       vec3 base=mix(diffuseColor.rgb, mix(vec3(.764,.416,.153),vec3(.982,.828,.579),salt),.51);
-       vec2 dr=(pos.xz-foot.xy)/foot.z;
-       float shade=(1.-smoothstep(.64,.99,length(dr-vec2(.08,-.53))))*plane;
-       col=base*(mix(vec3(.934,.873,.775),vec3(1.08,1.092,1.19)-salt*.138,plane)+.058*grains);
-       col*=(.962+.038*facing)*(1.-shade*vec3(.073,.093,.107));edge=.16;
-     #endif
-     #ifdef CORK
-       col=diffuseColor.rgb*mix(vec3(.63,.58,.56),vec3(1.16,1.14,1.),smoothstep(.28,.87,N.y));
-       col*=.934+.215*k+.052*facing;edge=.63;
-     #endif
+     ${pantryMaterial}
      #ifdef TOWEL
        float softSky=dot(N,normalize(vec3(.57,1.,-.38)));
        col*=.845+.235*smoothstep(.28,.91,softSky);
@@ -171,90 +291,117 @@ export function paint(gltf,meta,scene,renderer){
      #ifdef SOFT_CRUMB
        col*=1.045;edge=.65;
      #endif
-     #ifdef TAG
-       col=mix(col,diffuseColor.rgb*vec3(1.,.937,.85),.87);edge=.4;
+     #ifdef CUT_BREAD
+       // UV is the physical knife plane, so the toasted edge stays put
+       // when the slice is put down or the camera moves around it.
+       vec2 cutMm=vec2((vMapUv.x-.5)*250.,(1.-vMapUv.y)*125.);
+       float h=cutMm.y;
+       float rim=length(vec2((cutMm.x+.063*h)/106.,(h-6.)/95.));
+       float blush=max(smoothstep(.87,1.025,rim),1.-smoothstep(2.,12.,h));
+       col*=1.-vec3(.106,.205,.31)*blush;
+       col*=.86+.137*smoothstep(.921,.952,pos.y);
+     #endif
+     #ifdef BAKED
+       // Warm bounce from the table gradually falls away into the heel.
+       col*=vec3(1.11,1.079,1.027)*(.8+.20*smoothstep(.921,.935,pos.y));
+       edge=.79;
      #endif
      #ifdef SKY
        col=vec3(1.1,.96,.78);
      #endif
+     ${rawDough}
+     ${casserole}
+     ${millwork}
+     ${decorate}
+     ${windowTint}
+     ${crease(profile)}
+     ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);
-     #ifdef BUTTER
-       geom.z=.17+.31*kind;
+     // Separate per-jar coverage keeps the transparent shoulder and the
+     // overlapping jars independent of the opaque depth behind the glass.
+     shape=inkArea;
+     #ifdef NUT
+       // The fine scatter picks up only a fraction of the pen pressure.
+       if(pos.y<.92)shape=vec4(.0,1.,.0,.0);
+     #endif
+     vessel=vec4(0.,0.,0.,1.);
+     #ifdef PANTRY
+       vessel.rg=vec2(1.-salt,salt);
      #endif
      outgoingLight=col;
      #ifdef CLEAR_WALL
        // Cylindrical, view-relative window reflections. Back glass stays transparent.
-       vec2 rel=(pos.xz-foot.xy)/foot.z;
-       float h=(pos.y-.9)/(foot.z>.06?.165:.1175);
-       vec2 eye=V.xz/max(.001,length(V.xz));
-       float sx=dot(rel,vec2(eye.y,-eye.x)),along=dot(rel,eye);
-       float front=smoothstep(-.06,.28,along),ra=length(rel);
+
        float side=smoothstep(.69,.986,abs(sx));
        float aa=clamp(fwidth(h)*.73,.001,.018);
        float blurX=clamp(fwidth(sx)*.58,.002,.036);
        float body=smoothstep(.028,.071,h)*(1.-smoothstep(.698,.795,h));
-       float arch=1.-smoothstep(.697,.789,h);
+       float arch=1.-smoothstep(.735,.797,h);
        float curve=smoothstep(.638,.803,h);
-       float drift=.005*sin(11.*h+sx*3.)+.002*sin(42.*h);
+       float drift=.005*sin(11.*h+sx*3.)+.002*sin(42.*h)+.002*dry;
        float x=sx+drift;
-       float seam=1.-smoothstep(.001,.004+aa,abs(h-.806));
        float neck=smoothstep(.77,.859,h)*(1.-smoothstep(.893,.925,h));
-
-       float footrim=1.-smoothstep(.001,.005+aa,abs(h-.011));
-       float heel=smoothstep(.028,.055,h)*(1.-smoothstep(.052,.107,h));
-       float line=1.-smoothstep(.002,.006+aa,abs(h-.864));
-       float lip=1.-smoothstep(.001,.005+aa,abs(h-.922));
-       float ink=max(max(.72*lip,.58*seam),max(.56*line,footrim))*front;
-       ink=max(ink,.87*(1.-smoothstep(.01,.12,facing)));
-       // Thin warm outline at the shoulder and outer wall, including the unfilled part.
-       ink=max(ink,body*(1.-smoothstep(.001,.008+blurX,abs(abs(sx)-ra+.006)))*.89);
+       float heel=smoothstep(.026,.045,h)*(1.-smoothstep(.049,.079,h));
        float shade=smoothstep(.65,.81,h)*(1.-smoothstep(.81,.854,h));
-       float border=(1.-smoothstep(.001,.005+blurX,abs(abs(sx)-ra+.004)))*smoothstep(.012,.052,h);
-       ink=max(ink,border);
-       ink=max(ink,smoothstep(.82,.995,abs(sx))*.21);
-       // Keep the inner wall lighter than the outer silhouette.
-       ink*=mix(.45,1.,smoothstep(.51,.68,along));
-       ink=max(ink,.82*border*(1.-.43*shade));
-       ink=max(ink,.87*footrim*front);
+       float ink=0.;
+       float bottom=h-.056+.22*(radius-.998)+.0009*dry;
+       float footLine=nib(bottom,width*1.13);
+       float rim=max(.63*footLine,.37*nib(bottom,width*2.16));
+       ink=rim*front*small*(.72+.28*atScale);
+       ink=max(ink,.64*nib(h-.013+.142*(radius-.957),width*1.18)*front*small);
+       ink=max(ink,.35*smoothstep(.924,.999,abs(sx)));
+       ink=max(ink,.135*heel);
        float white;
-       float edgeL=abs(x+.952-.143*curve);
-       float edgeR=abs(x-.907+.123*curve);
-       float beamL=(1.-smoothstep(.012,.019+blurX,edgeL))*smoothstep(.40,.597,h)*arch;
-       float beamR=(1.-smoothstep(.014,.026+blurX,edgeR))*smoothstep(.31,.54,h)*arch;
+       float edgeL=abs(x+.954-.164*curve);
+       float edgeR=abs(x-.891+.109*curve);
+       float beamL=(1.-smoothstep(.010,.020+blurX,edgeL))*smoothstep(.41,.54,h)*arch;
+       float beamR=(1.-smoothstep(.017,.029+blurX,edgeR))*smoothstep(.353,.491,h)*arch;
        white=max(beamL,beamR);
        float leftFoot=1.-smoothstep(.012,.027+blurX,abs(x+.933));
        float rightFoot=1.-smoothstep(.015,.029+blurX,abs(x-.912));
-       white=max(white,max(.53*leftFoot,rightFoot)*smoothstep(.038,.08,h)*(1.-smoothstep(.234,.294,h)));
+       white=max(white,max(.73*leftFoot,rightFoot)*smoothstep(.038,.073,h)*(1.-smoothstep(.28,.325,h)));
+       white=max(white,.53*(1.-smoothstep(.008,.021,abs(x+.949)))*smoothstep(.152,.204,h)*(1.-smoothstep(.345,.386,h)));
        white=max(white,.82*leftFoot*smoothstep(.083,.104,h)*(1.-smoothstep(.13,.15,h)));
        white=max(white,(1.-smoothstep(.004,.015+blurX,abs(x-.924)))*smoothstep(.304,.314,h)*(1.-smoothstep(.337,.351,h)));
        float shoulder=1.-smoothstep(.77,1.04,length(vec2((x+.758+curve*.038)/.034,(h-.72)/.020)));
        float fleck=1.-smoothstep(.67,1.16,length(vec2((x+.694)/.014,(h-.686)/.011)));
        float spark=1.-smoothstep(.73,1.05,length(vec2((x-.810+curve*.068)/.041,(h-.718)/.024)));
        white=max(white,max(max(shoulder,fleck),spark));
-       float accent=(1.-smoothstep(.003,.008+blurX,abs(x-.817+.021*curve)))*smoothstep(.56,.595,h)*(1.-smoothstep(.649,.688,h));
-       ink=max(ink,accent*front*.9);
+       // Wider facets near both shoulders, interrupted by the turn in the glass.
+       float facetL=smoothstep(-.89,-.86,x)*(1.-smoothstep(-.75,-.72,x));
+       float facetR=smoothstep(.72,.735,x)*(1.-smoothstep(.85,.89,x));
+       float glint=step(.669,h+sx*.037)*(1.-smoothstep(.726,.74,h+sx*.019));
+       white=max(white,(.11*facetL+.15*facetR)*glint);
        float breakL=smoothstep(-.98,-.8,sx)*(1.-smoothstep(-.42,-.28,sx));
        float breakR=smoothstep(.18,.89,sx);
-       float strips=.31+.93*breakL+.75*breakR;
        float zone=step(.06,foot.z);
        white=max(white,(.7+.3*zone)*smoothstep(.941,.96,abs(x))*(1.-smoothstep(.982,.996,abs(x)))*smoothstep(.071,.11,h)*(1.-smoothstep(.217,.266,h)));
-       white=max(white,(.22+.41*breakL+.49*breakR)*(1.-smoothstep(.003,.007+aa,abs(h-.891))));
-       white=max(white,strips*(1.-smoothstep(.003,.008+aa,abs(h-.841))));
-       white=max(white,(.07+breakL+breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.025))));
-       float wash=.045+.14*side+.30*heel+.21*neck+.095*max(0.,N.y)+.16*shade;
-       wash+=.19*smoothstep(.4,.57,h)*(1.-smoothstep(.705,.80,h));
+       ${mouth}
+       white=max(white,(.059+1.28*breakL+.67*breakR)*(1.-smoothstep(.003,.009+aa,abs(h-.037))));
+       float wash=.046+.22*side+.41*heel+.19*neck+.11*max(0.,N.y)+.17*shade;
+       wash+=.08*facetL*smoothstep(.014,.085,h)*(1.-smoothstep(.52,.59,h));
+       wash+=.36*smoothstep(.43,.615,h)*(1.-smoothstep(.705,.80,h));
        wash+=.15*curve*(1.-smoothstep(.81,.90,h));
        wash+=.158*(1.-smoothstep(.022,.042+blurX,abs(x+.73+.03*curve)))*body;
+       // Slender dark reflected seams sit next to the broken lights.
+       float tickL=nib(x+.891+.021*h,width*1.01)*smoothstep(.076,.090,h)*(1.-smoothstep(.21,.258,h));
+       float tickR=nib(x-.812+.077*curve,width*1.14)*smoothstep(.57,.592,h)*(1.-smoothstep(.64,.693,h));
+       ink=max(ink,max(.86*tickR,.63*tickL)*front*small);
        // Permit a faint second wall behind the stopper, never an opaque white stripe.
        white*=front*min(1.,length(V.xz)*1.45);
-       outgoingLight=mix(mix(vec3(.872,.564,.272)*(1.-.42*shade-.39*neck-.32*heel),vec3(.058,.021,.008),min(1.,1.15*ink)),vec3(1.06,.96,.68),min(1.,white));
+       float pool=smoothstep(.785,.814,h)*(1.-smoothstep(.817,.846,h));
+       vec3 tintGlass=vec3(.824,.482,.231)*(1.-.39*shade-.14*neck-.074*heel-.19*pool);
+       ${rimColour}
+       outgoingLight=mix(mix(tintGlass,umber,min(1.,1.38*ink)),vec3(1.06,.96,.68),min(1.,white));
        diffuseColor.a=clamp(wash*(.32+.68*front)+.9*ink+.96*white,0.,.985);
+       ${groundSeat}
        geom=vec4(0.);
      #endif
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
-   mesh.castShadow=key!=='Vista'&&!glass&&!name.startsWith('tex_tag_')
+   if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
+   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=key;group.add(mesh)
   }
   scene.add(group);groups[key]=group;bounds[key]=new T.Box3().setFromObject(group)
@@ -266,9 +413,11 @@ export function paint(gltf,meta,scene,renderer){
  sun.castShadow=true
  const shadow=sun.shadow;shadow.mapSize.set(2048,2048);shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
  function relight(p,r){
+  u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)
   Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:11})
+  u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,relight,sunRay}
+ return {groups,bounds,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
 }

@@ -1,18 +1,37 @@
+import {coffeeSteam} from './steam.js'
+import {brush} from './brush.js'
+import {focusFalloff} from './joinery.js'
+import {penFit,objectStroke} from './outlines.js'
 import * as T from 'three'
-export function makeInk(renderer){
- const rt=new T.WebGLRenderTarget(1,1,{count:2,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
- const u={paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel:{value:.001},focus:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
+export function makeInk(renderer,focus,pixel){
+ const rt=new T.WebGLRenderTarget(1,1,{count:4,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ // Two independent coverages survive alpha blending and 4x MSAA. The
+ // opaque depth texture alone cannot locate the shoulder of an empty jar.
+ const steam=coffeeSteam(renderer,rt.depthTexture)
+ const vessels=rt.textures[2]
+ vessels.format=T.RGFormat
+ vessels.minFilter=vessels.magFilter=T.LinearFilter
+ const shapes=rt.textures[3]
+ shapes.minFilter=shapes.magFilter=T.LinearFilter
+ const u={shapes:{value:shapes},vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel,focus,persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
  const vertexShader='varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const fragmentShader=`
- varying vec2 p;uniform sampler2D paper,form,zbuf;uniform vec2 d;uniform float focus,persp,pixel;
+ varying vec2 p;uniform sampler2D paper,form,zbuf,vessels;uniform vec2 d;uniform float focus,persp,pixel;
  uniform vec3 ray;uniform mat4 inv;
  float dep(vec2 v){float s=texture2D(zbuf,v).r;return mix(.01+39.99*s,.4/(40.-39.99*s),persp);}
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+33.33);return fract((p.x+p.y)*p.z);}
- float peak(vec4 v){return max(max(v.x,v.y),max(v.z,v.w));}
+ vec2 ids(vec2 q){return texture2D(vessels,q).rg;}
+ vec2 boundary(vec2 q){
+   vec2 a=ids(p+q), b=ids(p-q);
+   return a-b;
+ }
+ ${focusFalloff}
+ ${brush}
+ ${penFit}
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);
-  float unit=pixel*mix(1.,z/focus,persp),blur=persp*smoothstep(.13,.61,z-focus);
+  float unit=pixel*mix(1.,z/focus,persp),blur=persp*defocus(z-focus);
   vec4 c=texture2D(form,p);
   vec2 x=vec2(d.x,0.),y=vec2(0.,d.y);
   vec3 world=(inv*vec4((p-.5)/d*unit,-z,1.)).xyz;
@@ -33,16 +52,6 @@ export function makeInk(renderer){
     float turn=max(crease.x,crease.y);
     float power=clamp(.17+.52*c.w+.29*away+.19*gesture-.13*c.z,.16,.96);
     float line=max(edge*power,turn*(.14+.41*c.w+.09*gesture));
-    // Butter and the dish have a single material-space stroke. Keep only their
-    // external silhouettes here, skipping the two lips of the rounded geometry.
-    if(c.w>.988){
-      // The blue component carries a stable per-solid ID for this group.
-      // A steep depth gradient inside the same solid is not a contour.
-      vec2 other=1.-smoothstep(vec2(.56),vec2(.987),vec2(l.w,r.w));
-      vec2 piece=smoothstep(vec2(.045),vec2(.208),abs(vec2(l.z,r.z)-c.z));
-      vec2 boundary=max(other,piece*step(vec2(.96),vec2(l.w,r.w)));
-      line=power*.89*max(boundary.x,boundary.y);
-    }
     ink=max(ink,line*(j>=2?.56:1.));
   }
   for(int i=0;i<9;i++){
@@ -62,8 +71,46 @@ export function makeInk(renderer){
    }
    col=sum/count;
   }
+  // Do not superimpose the older depth contour on the fitted silhouette.
+  float scale=clamp(1./(800.*d.y),.74,1.75);
+  vec4 areaMask=texture2D(shapes,p);
   ink*=1.-.94*blur;
+  // Chamfered architectural edges have a projected stroke in the colour pass.
+  if(abs(c.w-1./255.)<.001)ink*=.12;
+  ink*=1.-.91*clamp(areaMask.r+areaMask.g,0.,1.);
   col=mix(col,min(vec3(.044,.022,.018),col*.21),ink*(1.23-.23*ink));
+  // Each vessel is its own multisampled coverage field. Estimate the subpixel
+  // position of its contour from integrated area, not just the contrast of
+  // two neighbouring texels. Otherwise slanting edges pulse between 1 and 2 px.
+  ${objectStroke}
+  vec2 cov=ids(p);
+  vec2 H=boundary(3.*x),V=boundary(3.*y);
+  vec2 amp=H*H+V*V;
+  float filled=max(cov.x,cov.y);
+  if(max(amp.x,amp.y)>.001||filled>.001){
+   float outline=0.;
+   float dark=.5;
+   if(max(amp.x,amp.y)>.001){
+    // Trace the more complete transition at a crossing. In the shared
+    // section both channels can be strong, so prefer the front jar.
+    vec2 channel=amp.y>=.94*amp.x?vec2(0.,1.):vec2(1.,0.);
+    vec2 inward=vec2(dot(H,channel),dot(V,channel));
+    vec2 normal;
+    float sd=traceEdge(vessels,vec4(channel,0.,0.),inward,normal);
+    dark=clamp(.54+.49*dot(normal,normalize(ray.xy)),0.,1.);
+    // Keep the taper tied to the sun. Depth behind clear glass can jump by
+    // metres at the counter edge, so it must not drive width or brush noise.
+    float halfStroke=scale*(.692+.362*dark);
+    outline=1.-smoothstep(halfStroke-.77,halfStroke+.77,abs(sd));
+   }
+   vec3 base=src.rgb/max(.09,src.a);
+   float regular=1.-smoothstep(.00028,.00076,unit);
+   col=mix(col,base*(1.-.058*occ),max(outline,filled)*.92);
+   float pressure=.778+.166*dark;
+   vec3 tone=mix(sqrt(max(col,vec3(0.))),vec3(.241,.124,.077),
+                 outline*pressure*(.78+.22*regular)*(1.-blur));
+   col=tone*tone;
+  }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   col+=grain*min(vec3(.017),col*.072);
   gl_FragColor=vec4(col,src.a);
@@ -76,12 +123,13 @@ export function makeInk(renderer){
  const flat=new T.OrthographicCamera(-1,1,1,-1,0,2)
  return (scene,cam,aim,ray)=>{
   const {x:w,y:h}=renderer.getDrawingBufferSize(new T.Vector2())
-  rt.setSize(w,h);renderer.setRenderTarget(rt);renderer.render(scene,cam)
   const f=cam.position.distanceTo(aim)
   u.d.value.set(1/w,1/h);u.focus.value=f;u.persp.value=cam.isPerspectiveCamera?1:0
   u.ray.value.copy(ray).transformDirection(cam.matrixWorldInverse)
   u.inv.value.copy(cam.matrixWorld)
   u.pixel.value=(cam.isPerspectiveCamera?2*f*Math.tan(cam.fov*Math.PI/360):cam.top-cam.bottom)/h/cam.zoom
+  rt.setSize(w,h);renderer.setRenderTarget(rt);renderer.render(scene,cam)
   renderer.setRenderTarget(null);renderer.render(screen,flat)
+  steam(cam,u.pixel.value)
  }
 }

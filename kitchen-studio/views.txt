@@ -2,6 +2,7 @@ B
 Camomile
 Butter
 Salt
+Rim
 A
 B-slice
 table-serve
@@ -28,3 +29,8 @@ BreadKnife
 KnifeServe-serve
 RestRise
 Bowl
+Towel
+Sink
+Worktop
+Hob
+Oven
