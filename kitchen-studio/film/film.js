@@ -5,7 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { paint } from '../draw.js'
 import { makeInk } from '../ink.js'
-import { shots, fps, tail, total, length, begins, frames, pose, lit } from './shots.js'
+import { film, shots, fps, tail, total, length, begins, frames, pose, lit } from './shots.js'
 
 const $ = q => document.querySelector(q)
 const world = ([x, y, z]) => new T.Vector3(x, z, -y)
@@ -26,8 +26,7 @@ async function start() {
   const scene = new T.Scene()
   const { groups, relight, sunRay, focus, pixelSize } = paint(gltf, meta, scene, renderer)
   const ink = makeInk(renderer, focus, pixelSize)
-  // The viewer's two cameras: its orthographic one and view B's lens.
-  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
+  // The viewer's perspective camera, with view B's lens.
   const lens = new T.PerspectiveCamera(29.8, ratio, 0.01, 40)
   lens.fov = 2 * Math.atan(Math.tan(14.9 * Math.PI / 180) * Math.max(1, 1.28 / ratio)) * 180 / Math.PI
   lens.updateProjectionMatrix()
@@ -46,24 +45,15 @@ async function start() {
     draw()
   }
 
-  let shot = shots[0], time = 0, lighted = null, playing = false, clock = 0, whole = false
+  let shot = shots[0], time = 0, lighted = false, playing = false, clock = 0, whole = false
   function draw() {
-    const stand = shot.standIn || shot.stage
-    for (const [key, part] of Object.entries(meta.parts)) {
-      groups[key].visible = (part.stage === 'fixed' || part.stage === stand) && !(key === 'PotLid' && shot.lidOff)
-    }
-    if (lighted !== shot) {
-      const { aim, reach } = lit(shot)
-      relight(world(aim), reach)
-      lighted = shot
+    for (const [key, part] of Object.entries(meta.parts)) groups[key].visible = part.stage === 'fixed' || part.stage === shot.stage
+    if (!lighted) {
+      relight(world(lit.aim), lit.reach)
+      lighted = true
     }
     const at = pose(shot, time)
-    const cam = at.persp ? lens : flat
-    if (!at.persp) {
-      const half = at.width / 2
-      Object.assign(flat, { left: -half, right: half, top: half / ratio, bottom: -half / ratio })
-      flat.updateProjectionMatrix()
-    }
+    const cam = lens
     const aim = world(at.target)
     cam.position.copy(world(at.eye))
     cam.up.set(0, 1, 0)
@@ -75,11 +65,9 @@ async function start() {
     $('#chip').hidden = !shot.chip
     $('#caption').textContent = shot.caption
     $('#caption').className = shot === shots[0] ? 'title' : ''
-    $('#standin').hidden = !shot.standIn
-    $('#standin').textContent = shot.standIn ? 'Stand-in: the “' + shot.stage + '” stage is not modelled yet' : ''
     $('#scrub').value = time / length(shot)
     $('#clock').textContent = shot.id + ' ' + shot.name + ' · ' + time.toFixed(2) + ' / ' + length(shot).toFixed(1) + ' s · frame ' +
-      Math.min(frames(shot), Math.floor(time * fps) + 1) + ' of ' + frames(shot) + ' · ' + (at.persp ? 'perspective' : 'orthographic, ' + at.width.toFixed(2) + ' m wide')
+      Math.min(frames(shot), Math.floor(time * fps) + 1) + ' of ' + frames(shot)
     for (const b of document.querySelectorAll('#shots button')) b.setAttribute('aria-pressed', b.dataset.id === shot.id)
   }
 
@@ -134,8 +122,7 @@ async function start() {
     const b = document.createElement('button')
     b.dataset.id = s.id
     b.textContent = s.id.slice(1) + ' ' + s.name
-    b.title = s.at.toFixed(1) + ' to ' + (s.at + s.screen).toFixed(1) + ' s' + (s.standIn ? ' · stand-in stage' : '')
-    if (s.standIn) b.className = 'standin'
+    b.title = s.at.toFixed(1) + ' to ' + (s.at + s.screen).toFixed(1) + ' s'
     b.onclick = () => { playing = false; show(s.id, 0) }
     $('#shots').append(b)
   }
@@ -144,10 +131,10 @@ async function start() {
   $('#scrub').oninput = e => { playing = false; show(shot.id, e.target.value * length(shot)) }
   $('#text').onchange = e => { stage.classList.toggle('bare', !e.target.checked) }
   if (query.has('bare')) { stage.classList.add('bare'); $('#text').checked = false }
-  // ?fill makes the picture fill the window and ?clean also hides the stand-in note, for frames.
-  if (query.has('clean')) stage.classList.add('clean')
+  // ?fill makes the picture fill the window, for frames.
   if (query.has('fill')) document.body.classList.add('fill')
-  $('#sum').textContent = shots.length + ' shots, ' + total + ' s'
+  const later = film.filter(s => s.planned).map(s => s.name.toLowerCase())
+  $('#sum').textContent = shots.length + ' shots, ' + total + ' s' + (later.length ? ' · to come once modelled: ' + later.join(', ') : '')
   $('#status').hidden = true
   new ResizeObserver(resize).observe(stage)
   const hash = new URLSearchParams(location.hash.slice(1))

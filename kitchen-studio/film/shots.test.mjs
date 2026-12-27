@@ -1,12 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shots, total, length, begins, frames, pose, stand, lead } from './shots.js'
+import { film, shots, total, length, begins, frames, pose, stand, lead, line } from './shots.js'
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, a + ' is not ' + b)
+const far = p => Math.hypot(p.eye[0] - p.target[0], p.eye[1] - p.target[1], p.eye[2] - p.target[2])
+// The two angles a camera stands at, read back from where it is.
+const angles = p => {
+  const [x, y, z] = [0, 1, 2].map(i => p.eye[i] - p.target[i])
+  return [Math.atan2(x, -y) * 180 / Math.PI, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI]
+}
 
-test('fourteen shots fill 46.5 seconds with no gap', () => {
-  assert.equal(shots.length, 14)
-  assert.equal(total, 46.5)
+test('the film plays the shots whose stages exist, with no gap', () => {
+  assert.deepEqual(shots.map(s => s.id), ['s01', 's02', 's06', 's09', 's10', 's11', 's12'])
+  assert.deepEqual(film.filter(s => s.planned).map(s => s.stage), ['stretch', 'fill', 'roll', 'proof', 'score'])
+  assert.equal(total, 18.5)
   let at = 0
   for (const s of shots) {
     near(s.at, at)
@@ -16,31 +23,55 @@ test('fourteen shots fill 46.5 seconds with no gap', () => {
 
 test('every shot after the first starts a lead-in early and runs a tail over', () => {
   assert.equal(begins(shots[0]), 0)
-  near(length(shots[0]), 4.1)
+  near(length(shots[0]), 5.6)
   for (const s of shots.slice(1)) {
     near(begins(s), s.at - lead)
     near(length(s), s.screen + 1.2)
   }
-  assert.equal(shots.reduce((n, s) => n + frames(s), 0), 1881)
+  assert.equal(shots.reduce((n, s) => n + frames(s), 0), 789)
 })
 
-test('a camera starts and ends where the shot says', () => {
-  const b = shots.find(s => s.id === 's04')
-  const a = pose(b, 0), z = pose(b, length(b))
-  // View B: the scene's own camera position.
-  near(a.eye[0], 0.5334, 2e-4); near(a.eye[1], -0.8638, 2e-4); near(a.eye[2], 1.3801, 2e-4)
-  near(Math.hypot(z.eye[0] - z.target[0], z.eye[1] - z.target[1], z.eye[2] - z.target[2]), 0.80)
+test('every camera after the opening stands on one line of sight', () => {
+  for (const s of shots.slice(1)) {
+    for (const t of [0, length(s) / 2, length(s)]) {
+      const [az, el] = angles(pose(s, t))
+      near(az, line.az, 1e-9)
+      near(el, line.el, 1e-9)
+    }
+  }
+  const [az, el] = angles(pose(shots[0], length(shots[0])))
+  near(az, line.az, 1e-9)
+  near(el, line.el, 1e-9)
 })
 
-test('the film ends at rest on the game view: front on, 31 degrees down', () => {
+test('two shots under a dissolve stand at the same distance, and the camera only moves in during the bake', () => {
+  for (let i = 1; i < shots.length; i++) {
+    const a = shots[i - 1], b = shots[i]
+    for (const t of [0, lead / 2, lead]) near(far(pose(a, begins(b) - begins(a) + t)), far(pose(b, t)), 1e-9)
+  }
+  const beats = shots.filter(s => s.beat)
+  let last = Infinity
+  for (const s of beats) {
+    for (let t = lead; t <= lead + s.screen; t += 0.25) {
+      const d = far(pose(s, t))
+      assert.ok(d <= last + 1e-12)
+      last = d
+    }
+  }
+})
+
+test('the bake step looks at the pot and the others at the stage', () => {
+  for (const s of shots.filter(s => s.beat)) {
+    assert.deepEqual(pose(s, 1).target, s.id === 's09' ? [-1.824, 0.147, 1.0] : line.target)
+  }
+})
+
+test('the film ends at rest at view B\'s distance', () => {
   const s = shots[shots.length - 1]
   const z = pose(s, length(s)), y = pose(s, length(s) - 1)
   assert.deepEqual(z, y)
-  assert.equal(z.persp, false)
-  near(z.eye[0], 0)
-  const down = Math.atan2(z.eye[2] - z.target[2], z.target[1] - z.eye[1]) * 180 / Math.PI
-  near(down, 31, 1e-6)
-  near(z.width, 0.83)
+  near(far(z), 1.018)
+  assert.deepEqual(z.target, line.target)
 })
 
 test('stand puts azimuth 0 straight in front and positive to the right', () => {

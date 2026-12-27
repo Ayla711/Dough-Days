@@ -1,10 +1,10 @@
 // Photographs the film's cameras from studio/film.html. Run from kitchen-studio/ after
 // `node film/build.cjs`:
 //   node film/render.cjs stills            first and last frame of every shot
-//   node film/render.cjs frames s04 s08    every frame of the shots named (all 14 when none is)
+//   node film/render.cjs frames s02 s06    every frame of the shots named (all of them when none is)
 // W is the width in pixels (1920), FPS the frames a second (30), OUT the folder (studio/film/).
-// TEXT=1 keeps the web player's chip and caption and the stand-in note in the picture; without
-// it the frames are clean, as a render for the player must be.
+// TEXT=1 keeps the web player's chip and caption in the picture; without it the frames are clean,
+// as a render for the player must be.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path')
 ;(async () => {
   const studio = path.join(__dirname, '..', 'studio')
@@ -27,7 +27,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     })
     const base = 'http://127.0.0.1:31415/'
     await p.route(base + '**', r => r.fulfill({ path: path.join(studio, new URL(r.request().url()).pathname.slice(1)) }))
-    await p.goto(base + 'film.html?fill' + (process.env.TEXT ? '' : '&bare&clean'))
+    await p.goto(base + 'film.html?fill' + (process.env.TEXT ? '' : '&bare'))
     await p.waitForFunction(() => window.film, null, { timeout: 180000 })
     const shots = await p.evaluate(() => film.shots.map(s => ({ id: s.id, length: film.length(s) })))
     const snap = async (id, t, file) => {
