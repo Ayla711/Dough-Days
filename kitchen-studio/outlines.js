@@ -6,6 +6,12 @@ export function areas(key, name) {
  switch(key){
   case 'Board': case 'RestKnead': case 'RestRise': case 'RestServe':
    return name==='63311e' ? [0,1,1,0] : base
+  case 'Worktop': case 'Side':
+   return name==='brass'||name==='cf9851-joinery'?body:[0,0,0,0]
+  case 'Sink':
+   if(name==='basin')return base
+   if(name==='brass'||name==='8c532a'||name==='steel')return body
+   return name==='milk'?seam:[0,0,0,0]
   case 'Plate': case 'Bowl': return base
   case 'Pot':return name==='loop'?[0,1,1,0]:base
   case 'Knead': case 'Rise': return body
@@ -95,6 +101,15 @@ export const objectStroke = `
 // the centre of a rounded transition, with the far side fading into the
 // silhouette. This avoids drawing the two edges of every bevel.
 const accents = {
+ basin: `
+   // Inner roll, outer apron and floor of the ceramic basin (kitchen.py).
+   vec2 uv=mm.xy+vec2(939.,47.);
+   vec2 c=abs(uv)-vec2(252.,242.);
+   float inner=length(max(c,0.))+min(max(c.x,c.y),0.)-43.;
+   line=.88*nib(inner,width)*smoothstep(-4.,6.,mm.z);
+   line=max(line,.77*nib(mm.z-2.7,width)*nearSide*step(12.,inner));
+   line=max(line,.46*nib(mm.z+125.,width*.82)*nearSide);
+ `,
  board: `
    // Signed distance to the rounded plank in props.py. The grip joins the
    // left side, so lift the pen across that junction.
@@ -177,6 +192,7 @@ const accents = {
 }
 export function structure(key,name){
  switch(name){
+  case 'basin':return 'basin'
   case 'tex_walnut':return 'board'
   case 'cf8042':return 'roller'
   case '743823':case 'b36b35':return 'grip'

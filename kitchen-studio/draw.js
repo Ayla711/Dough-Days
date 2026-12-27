@@ -19,7 +19,8 @@ export function paint(gltf,meta,scene,renderer){
    // A handle is the same ceramic as the vessel, but must retain its
    // outline where the two overlap. glTFLoader sanitizes spaces in names.
    const handle=/^(Cast[ _]loop[ _]ear|Teacup[ _]handle)/.test(o.userData.name||o.name)
-   const mat=o.material,slot=handle?'loop':mat.name==='frostedRim'?'glass':mat.name
+   const basin=key==='Sink'&&(o.userData.name||o.name)==='Basin'
+   const mat=o.material,slot=basin?'basin':handle?'loop':mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
    if(!mat.map)g.deleteAttribute('uv')
@@ -46,6 +47,7 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    if(joint)defs.JOINERY=1
+   if(joint&&key==='Room')defs.GLAZE_TILE=1
    if(key==='Camomile')defs.BLOOMS=1
    if(key==='Butter')defs.BUTTER=1
    if(key==='Linen'||name==='tex_kneading')defs.GROUND=1
