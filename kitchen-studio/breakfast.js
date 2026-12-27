@@ -118,7 +118,7 @@ export const decorate = `
   vec3 p=vec3(pos.x,-pos.z-.102,pos.y-.910)*1000.;
   float dust=bloom(.49*p)-.5;
   #ifdef NUT
-   edge=.26;col*=1.11;
+   edge=.29;col*=(.71+.49*smoothstep(.18,.54,facing));
   #endif
   #ifdef CREAM
    float x=.9934*p.x-.11475*p.y,y=.11475*p.x+.9934*p.y;
@@ -137,8 +137,23 @@ export const decorate = `
     col*=1.+.18*dust+.23*sin(.47*p.x+.12*p.z);
     col+=vec3(.048,.029,.071)*smoothstep(.35,.75,1.-facing);
    #endif
+   #if !defined(PEEL) && !defined(SEEDS)
+    col*=vec3(.97,.76,.64)*(.98+.1*dust);
+    glaze*=.36;
+   #endif
    #ifdef SEEDS
-    col*=vec3(.95,.72,.67)*(.93+.28*dust);
+    vec2 pulp=(vMapUv-.5)/.475;
+    float a=atan(pulp.y,pulp.x);
+    float r=length(pulp)+.018*sin(7.*a)+.04*dust;
+    float strands=sin(a*47.+1.6*sin(11.*a)+1.45*sin(10.*r+4.*a));
+    float core=length(vec2(pulp.x+.054*sin(16.*pulp.y),.41*pulp.y));
+    float split=1.-smoothstep(.029,.109,core+.046*dust);
+    float veil=smoothstep(.39,.81,r+.065*strands+.036*cos(19.*a));
+    col*=vec3(.91,.62,.65)*(.91+.25*dust);
+    col=mix(col,vec3(.995,.398,.194),.65*veil);
+    col+=vec3(.31,.123,.062)*smoothstep(.61,.97,strands)*smoothstep(.14,.59,r);
+    col=mix(col,vec3(.123,.005,.018),.78*split);
+    col+=vec3(.36,.15,.044)*smoothstep(.26,.42,dust);
     glaze*=.17;
     glaze+=.31*smoothstep(.29,.43,dust);
    #endif

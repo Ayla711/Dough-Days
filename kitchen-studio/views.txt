@@ -29,3 +29,8 @@ BreadKnife
 KnifeServe-serve
 RestRise
 Bowl
+Towel
+Sink
+Worktop
+Hob
+Oven

@@ -11,7 +11,11 @@ async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  const canvas=renderer.domElement;display.prepend(canvas)
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=151').then(r=>r.json()),new GLTFLoader().loadAsync('stages.glb?v=151')])
+ const loader=new GLTFLoader()
+ const embedded=$('#stages')
+ const data=embedded?Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0)).buffer:null
+ const full=data?URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})):'stages.glb'
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=152').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=152')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const detail={Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[13,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
@@ -101,7 +105,8 @@ async function start(){
   relight(aim,close?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   for(const q of $$('[data-view]'))q.setAttribute('aria-pressed',!part&&q.dataset.view===view)
   for(const q of $$('[data-step]'))q.setAttribute('aria-pressed',q.dataset.step===step)
-  $('#glb').href=step==='serve'?'Dough-Days-Serve.glb':step==='rise'?'Dough-Days.glb':'stages.glb'
+  $('#glb').href=step==='serve'?'Dough-Days-Serve.glb':step==='rise'?'Dough-Days.glb':full
+  $('#glb').download=['slice','knead'].includes(step)?'stages.glb':''
   $('#glb').textContent=['slice','knead'].includes(step)?'全部阶段 GLB ↓':'GLB ↓'
   describe(id||stageKey[step]);resize()
   if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view))

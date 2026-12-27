@@ -313,6 +313,10 @@ export function paint(gltf,meta,scene,renderer){
      // Separate per-jar coverage keeps the transparent shoulder and the
      // overlapping jars independent of the opaque depth behind the glass.
      shape=inkArea;
+     #ifdef NUT
+       // The fine scatter picks up only a fraction of the pen pressure.
+       if(pos.y<.92)shape=vec4(.0,1.,.0,.0);
+     #endif
      vessel=vec4(0.,0.,0.,1.);
      #ifdef PANTRY
        vessel.rg=vec2(1.-salt,salt);
