@@ -97,11 +97,11 @@ def dough(o,profile,risen):
     coords.data.foreach_set('uv',[k for loop in obj.data.loops for k in marks[loop.vertex_index]])
     obj.data.uv_layers.active_index=0
     obj.data.uv_layers[0].active_render=True
-    assert min(p[2] for p in vs)>=-.001
+    assert abs(min(p[2] for p in vs)-(bowl_floor if risen else 0))<.001
     print('Dough',obj.name,len(vs),'vertices, crown',round(max(p[2] for p in vs),2),'mm')
 
 group('Rise','发酵面团',C,'rise',desc='碗沿托住面团。表皮绷紧，上方有细小气泡和不均匀的薄粉。')
-dough(C,[(49,18),(65,22),(89,36),(108,57),(117.7,79),(119.7,89),(116,99),
+dough(C,[(49,bowl_floor),(65,22),(89,36),(108,57),(117.7,79),(119.7,89),(116,99),
          (101,118),(79,136),(57,147),(33,153),(12,155.6),(.5,156)],True)
 group('Knead','揉面',C,'knead',desc='面团摊在台面上，翻折的边缘带着薄粉，褶缝顺着受力方向收紧。')
 dough(C,[(68,0),(96,.15),(112,3.4),(121,10),(125,20),(125,26),(121,37),

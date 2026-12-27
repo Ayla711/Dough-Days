@@ -51,6 +51,9 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
     assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
+    assert geometry['Soft dough.001'][-2]==geometry['Butcher block'][-1]
+    assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
+    assert geometry['Brass knob'][-2]==geometry['Domed lid'][-1]
 files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
          'Dough-Days-Serve.glb','stages.glb','scene.json','parts.csv']
 entries = {name:studio/name for name in files}
