@@ -1,0 +1,99 @@
+"""Create a self-contained, checksum-verifiable studio archive."""
+import csv, hashlib, json, struct, zipfile
+from pathlib import Path
+from save import embedded_model
+
+src = Path(__file__).resolve().parent
+studio = src / 'studio'
+output = studio / 'Dough-Days-kit.zip'
+temp = src / 'Dough-Days-kit.zip.partial'
+sha = lambda data: hashlib.sha256(data).hexdigest()
+shots = (src / 'views.txt').read_text().split()
+assert len(shots) == len(set(shots)) == 36
+fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pin', 'Pot'}
+for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
+                           ('Dough-Days.glb', {'Bowl','Rise'}),
+                           ('Dough-Days-Serve.glb', {'Remainder','Tartine'})]:
+    data = (studio / filename).read_bytes()
+    magic, ver, length, size, kind = struct.unpack_from('<4sIII4s',data)
+    assert (magic, ver, length, kind) == (b'glTF', 2, len(data), b'JSON')
+    scene = json.loads(data[20:20+size])
+    names = {node.get('name') for node in scene['nodes']}
+    assert (fixed | required) <= names, filename
+    assert len(scene['cameras']) == 5
+    assert 'Drying towel' not in names and 'Case' not in names
+    for key,count in [('S hook',6),('Hanging linen',2),('Grate finger',16),('Burner cover',4),('Pull',10)]:
+        assert sum(n.split('.')[0]==key for n in names)==count, key
+    assert {'Coffee','Teacup','Soup ladle','Whisk wire','Paddle'}<=names
+    assert all('uri' not in image for image in scene['images'])
+    pot = next(m for m in scene['meshes'] if m.get('name') == 'Dutch oven')
+    assert {scene['materials'][p['material']]['name'] for p in pot['primitives']} == {'enamel','iron','milk'}
+    raw = [m for m in scene['meshes'] if m.get('name','').startswith('Soft dough')]
+    assert len(raw) == {'stages.glb':2,'Dough-Days.glb':1,'Dough-Days-Serve.glb':0}[filename]
+    # Keep the fold field in the exported model, independently of the flour UV.
+    for skin in raw:
+        attr = skin['primitives'][0]['attributes']
+        assert {'TEXCOORD_0','TEXCOORD_1'} <= set(attr)
+        assert scene['accessors'][attr['TEXCOORD_1']]['count'] == scene['accessors'][attr['POSITION']]['count']
+    for jar in ('Glass Sugar', 'Glass Salt'):
+        mesh = next(m for m in scene['meshes'] if m.get('name') == jar)
+        roughness = {}
+        for prim in mesh['primitives']:
+            mat = scene['materials'][prim['material']]
+            roughness[mat['name']] = mat['pbrMetallicRoughness'].get('roughnessFactor', 1)
+        assert .30 < roughness['frostedRim'] < .34 and roughness['glass'] < .05, (filename, jar)
+    if 'Remainder' in required:
+        # The displayed heel uses the same cut as the slicing stage. A
+        # single repeated crumb texture on all three faces is a regression.
+        def surfaces(name):
+            m = next(m for m in scene['meshes'] if m.get('name') == name)
+            return {scene['materials'][p['material']]['name'] for p in m['primitives']}
+        assert surfaces('Bread slice.001') == {'tex_country','tex_crumbFront','tex_crumbBack'}
+        assert 'Petal dish' in names and 'Pistachio swirls' in names
+        for i in range(4):
+            assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
+        assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
+        if 'Bread' in required:
+            assert surfaces('Half loaf') == surfaces('Half loaf.001')
+            assert surfaces('Bread slice') == {'tex_country', 'tex_crumbFront', 'tex_crumbBack'}
+    print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
+with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
+    geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
+    assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
+    assert geometry['Soft dough.001'][-2]==geometry['Butcher block'][-1]
+    assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
+    assert geometry['Served slice'][-2]=='91.0'
+    assert geometry['Butter block'][8]=='4.0'
+    assert geometry['Grate finger'][-1]==geometry['Dutch oven'][-2]
+    assert geometry['Brass knob'][-2]==geometry['Domed lid'][-1]
+files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
+         'Dough-Days-Serve.glb','scene.json','parts.csv']
+glb=(studio/'stages.glb').read_bytes()
+assert embedded_model((studio/'Kitchen.html').read_bytes())==glb
+(studio/'stages.glb.sha256').write_text(sha(glb)+'  stages.glb\n')
+entries = {name:studio/name for name in files+['stages.glb.sha256']}
+entries['guide.md']=src/'README.md'
+entries['licenses/Three.txt']=src/'node_modules/three/LICENSE'
+entries['licenses/Newsreader.txt']=src/'node_modules/@fontsource-variable/newsreader/LICENSE'
+for shot in shots:
+    name='views/'+shot+'.jpg'
+    img=studio/name
+    assert img.stat().st_size>16384 and img.stat().st_mtime >= (studio/'stages.glb').stat().st_mtime, name
+    entries[name]=img
+for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md','AGENTS.md','reference/*.jpg'):
+    for f in src.glob(pattern):
+        entries['source/'+f.relative_to(src).as_posix()]=f
+digest=[]
+with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+    for name,path in sorted(entries.items()):
+        data=path.read_bytes()
+        z.writestr(name,data)
+        digest.append(sha(data)+'  '+name+'\n')
+    z.writestr('SHA256SUMS',''.join(digest))
+with zipfile.ZipFile(temp,'r') as z:
+    assert z.testzip() is None
+    for row in digest:
+        expected,name=row.rstrip().split('  ',1)
+        assert sha(z.read(name))==expected,name
+temp.replace(output)
+print(output.name,output.stat().st_size,sha(output.read_bytes()))
