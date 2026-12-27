@@ -9,7 +9,9 @@ const stageKey={rise:'Bowl',serve:'Tartine',slice:'Bread',knead:'Knead'}
 const display=$('#display'),select=$('#objects')
 async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true})
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ const classic=new URLSearchParams(location.search).get('shadows')==='classic'
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=classic?T.PCFShadowMap:T.BasicShadowMap
  const canvas=renderer.domElement;display.prepend(canvas)
  const loader=new GLTFLoader()
  const embedded=$('#stages')

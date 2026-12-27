@@ -5,7 +5,7 @@ const html=get('index.html').replace('/*styles*/',()=>css)
 function bundle(src){return esbuild.buildSync({stdin:{contents:src,resolveDir:process.cwd()},bundle:true,format:'iife',minify:true,write:false,target:'es2022'}).outputFiles[0].text}
 const js=get('studio.js')
 fs.writeFileSync(root+'app.js',bundle(js))
-fs.writeFileSync(root+'index.html',html.replace('<script>/*code*/</script>','<script src="app.js?v=152"></script>'))
+fs.writeFileSync(root+'index.html',html.replace('<script>/*code*/</script>','<script src="app.js?v=152-window"></script>'))
 // Store the GLB exactly once in the offline kit. Keep the payload outside
 // esbuild so it stays byte-for-byte recoverable without a JS interpreter.
 const data='<script type="application/octet-stream" id="stages">'+b64(root+'stages.glb')+'</script>'

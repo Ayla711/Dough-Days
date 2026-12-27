@@ -41,13 +41,16 @@ export const rawDough = `
    // a narrow half tone and one broad, matte surface facing the window.
    float noise=.1*(cloud-.5)+.037*dust+.033*specks;
    float wrap=smoothstep(-.56,.48,ndl+.8*noise);
-   float beam=smoothstep(.06,.17,k+noise*.48);
+   float beam=smoothstep(.06,.17,ddPlane+noise*.48);
    float flank=smoothstep(-.45,.79,N.y);
-   float facingSun=smoothstep(.49,.655,k+noise*.82);
+   float facingSun=smoothstep(.49,.655,ddPlane+noise*.82);
    vec3 milk=mix(vec3(.457,.254,.14),vec3(.723,.554,.389),flank);
    milk+=vec3(.083,.065,.032)*wrap;
+   vec3 ddSoftShade=milk;
    milk=mix(milk,vec3(.962,.843,.65),beam*.905);
    milk=mix(milk,vec3(1.048,.997,.839),facingSun*.95);
+   milk=mix(ddSoftShade,milk,ddLight);
+   beam*=ddLight;
    // Warm reflected maple at the foot. The bowl shields the proof line.
    #ifdef PROOF
      float foot=1.-smoothstep(86.,110.,q.y);

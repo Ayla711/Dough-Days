@@ -4,6 +4,15 @@
 
 **版本说明**　这是按会话里保留的画面、尺寸与造型信息重建的版本。部分几何、木纹、材质与勾线重新制作过。第 13 版的原始工程未找回。15.2 保留白珐琅铸铁锅、两种生面团、玻璃罐和窗光，重做了墙面挂件、柜体、炉灶、摆盘与咖啡。
 
+## 窗光源码检查点
+
+本次调整只涉及渲染。当前 ZIP、静态图集仍是 15.2。源码在原窗光方向上按投影距离控制影缘，台面接触处清晰，远处散开。向窗一侧偏杏橙，背光处带少量灰蓝。
+
+用下文的恢复命令解包后，在 `kitchen-studio` 目录运行 `npm ci`、`node bundle.cjs` 和 `npm start` 即可查看新版，无需重建模型。同一机位可以用下面两个地址比较。
+
+- `/kitchen-3d/#stage=knead&view=B` 使用新版窗光。
+- `/kitchen-3d/?shadows=classic#stage=knead&view=B` 使用 15.2 的固定柔边和配色。
+
 ## 直接使用
 
 1. 下载 [Dough-Days-kit.zip](https://github.com/Ayla711/Dough-Days/raw/refs/heads/backup/kitchen-studio-v14/kitchen-studio/Dough-Days-kit.zip)，解压到一个新目录。保留目录结构。

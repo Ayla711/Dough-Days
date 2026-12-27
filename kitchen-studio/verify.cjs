@@ -28,6 +28,17 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  }
  await p.goto(local('Kitchen.html')+'#stage=rise&view=B')
  await frame('B')
+ // Compare the two lighting paths on exactly the same body of geometry.
+ // Sample the middle of the bowl shot, away from UI and animated steam.
+ const swatch=()=>p.locator('canvas').evaluate(canvas=>{
+   const probe=document.createElement('canvas')
+   probe.width=96;probe.height=64
+   const ctx=probe.getContext('2d')
+   ctx.drawImage(canvas,.18*canvas.width,.30*canvas.height,.64*canvas.width,
+                 .54*canvas.height,0,0,96,64)
+   return Array.from(ctx.getImageData(0,0,96,64).data)
+ })
+ const daylight=await swatch()
  const angle=await p.innerText('#angle')
  let box=await p.locator('canvas').boundingBox()
  await p.mouse.move(box.x+box.width*.5,box.y+box.height*.55)
@@ -53,6 +64,18 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.setViewportSize({width:390,height:844})
  const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await fit()
+ await p.setViewportSize({width:1172,height:823})
+ await p.goto(local('Kitchen.html')+'?shadows=classic#stage=rise&view=B')
+ await frame('B')
+ const classic=await swatch()
+ for(const image of [classic,daylight]){
+   assert(image.filter((v,i)=>i%4===3&&v>200).length>96*64*.75,'Empty kitchen render')
+ }
+ const delta=daylight.map((v,i)=>Math.abs(v-classic[i])).filter((_,i)=>i%4!==3)
+ const mean=delta.reduce((a,b)=>a+b,0)/delta.length
+ assert(mean>.25&&mean<32,'Window light comparison out of range: '+mean)
+ console.log('Window and classic sun rendered, mean channel difference',mean.toFixed(2))
+ await p.setViewportSize({width:390,height:844})
  gallery=true
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())

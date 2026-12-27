@@ -1,6 +1,7 @@
 import {breakfast,decorate} from './breakfast.js'
 import {millwork} from './kitchenFinish.js'
 import {surfaceTools,rawDough,casserole} from './finish.js'
+import {windowFilter,windowExposure,windowTint} from './windowLight.js'
 import {brush} from './brush.js'
 import {prepareEdges,focusFalloff,timberMotion,joinery} from './joinery.js'
 import {areas,structure,crease} from './outlines.js'
@@ -12,7 +13,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
+ const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
  for(const key of Object.keys(meta.parts)){
   const by=new Map(),group=new T.Group()
@@ -111,7 +112,7 @@ export function paint(gltf,meta,scene,renderer){
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
    const profile=defs.CAST?null:structure(key,slot)
-   mat.customProgramCacheKey=()=>'ink-kitchen-152-'+(profile||'plain')
+   mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
@@ -152,6 +153,7 @@ export function paint(gltf,meta,scene,renderer){
       uniform float focus,pixelSize;
       ${focusFalloff}
       #endif
+      ${windowFilter}
       ${brush}
       ${surfaceTools}
       ${timberMotion}
@@ -170,13 +172,17 @@ export function paint(gltf,meta,scene,renderer){
      vec3 V=inverseTransformDirection(isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition),viewMatrix);
      float ndl=dot(N,ray),facing=max(0.,dot(N,V));
      float k=clamp(reflectedLight.directDiffuse.r/max(.001,diffuseColor.r)*1.13826,0.,1.);
-     float top=smoothstep(-.09,.92,N.y),light=smoothstep(.045,.13,k);
+     ${windowExposure}
+     float top=smoothstep(-.09,.92,N.y),light=smoothstep(.045,.13,ddPlane);
      float soft=.036+min(.06,fwidth(ndl))*.44;
-     float mid=smoothstep(.36-soft,.36+soft,k),high=smoothstep(.78-soft,.78+soft,k);
+     float mid=smoothstep(.36-soft,.36+soft,ddPlane),high=smoothstep(.78-soft,.78+soft,ddPlane);
      vec3 tint=mix(vec3(.545,.416,.365),vec3(.676,.578,.524),top);
+     vec3 ddShade=tint;
      tint=mix(tint,vec3(.893,.728,.579),light);
      tint=mix(tint,vec3(1.13,.953,.736),mid);
      tint=mix(tint,vec3(1.243,1.105,.91),high);
+     tint=mix(ddShade,tint,ddLight);
+     light*=ddLight;
      vec3 col=diffuseColor.rgb*mix(tint,vec3(.55,.48,.43)+vec3(.819,.705,.61)*k,.21);
      col*=1.-.084*(1.-smoothstep(.07,.52,facing))-.035*(1.-top);
      vec3 hv=normalize(V+ray);float spec=dot(hv,N);
@@ -210,10 +216,10 @@ export function paint(gltf,meta,scene,renderer){
        float seam=max(stroke.x,max(stroke.y,stroke.z));
        formN=mat3(viewMatrix)*localN;
        // Blend in the flat face colour instead of outlining a specular bevel.
-       float sunAmount=clamp(k/max(.16,ndl),0.,1.)*max(0.,dot(localN,ray));
+       float sunAmount=clamp(ddPlane/max(.16,ndl),0.,1.)*max(0.,dot(localN,ray));
        vec3 cream=mix(vec3(.59,.48,.39),vec3(.78,.685,.565),up);
        cream*=1.-.127*flank;
-       col=diffuseColor.rgb*(cream+smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
+       col=diffuseColor.rgb*(cream+ddLight*smoothstep(.06,.49,sunAmount)*vec3(.47,.44,.31));
        col*=.963+.037*max(0.,dot(N,V));
        if(kind>.5){
          col*=1.-.135*(1.-smoothstep(0.,.0023,localBlock.y+halfBlock.y));
@@ -307,6 +313,7 @@ export function paint(gltf,meta,scene,renderer){
      ${casserole}
      ${millwork}
      ${decorate}
+     ${windowTint}
      ${crease(profile)}
      ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);
@@ -409,6 +416,7 @@ export function paint(gltf,meta,scene,renderer){
   u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)
   Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:11})
+  u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
  return {groups,bounds,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
