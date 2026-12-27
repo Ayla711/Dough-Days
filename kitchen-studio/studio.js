@@ -17,7 +17,7 @@ async function start(){
  const embedded=$('#stages')
  const data=embedded?Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0)).buffer:null
  const full=data?URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})):'stages.glb'
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=152').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=152')])
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=153').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=153')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const detail={Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[13,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
