@@ -79,3 +79,5 @@ Tests are plain `.mjs` files using `node:test` that import the `.ts` sources dir
 ## Other folders
 
 `backup-older-version/` is a self-contained snapshot of an earlier version of the game, kept for comparison. It has its own package.json and is not built, tested or deployed. Don't edit it or import from it unless asked.
+
+`kitchen-studio/` is the standalone 3D kitchen that Codex keeps: its models are built by Python scripts, and it has its own web preview, package.json and `AGENTS.md`. It is not built, tested or deployed with the game, and the game imports nothing from it. The opening film's shots are to be rendered from it (`docs/codex-handoff-onboarding.md`). Don't edit its models, materials or scripts unless asked.
