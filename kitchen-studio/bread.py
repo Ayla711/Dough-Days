@@ -13,19 +13,7 @@ for i in range(11):
         for k in (-1,1):
             s=-11+j*5;t=56+s*.085
             sheet('Grain ear',[[knot(s+5*v+k*w*sin(v*pi)*1.3,t+k*5*v)for w in (-1,1)]for v in [j/8 for j in range(9)]],'efd49b',.19)
-def dough(o,profile):
-    rows=[]
-    for r,z in profile:
-        row=[]
-        for j in range(112):
-            a=j*pi/56;q=r*(1+.008*sin(5*a+z*.011)+.006*cos(7*a))
-            row.append((q*cos(a),q*sin(a)*.998,z+min(1,r/48)*(.72*sin(3*a)+.63*cos(a*4))))
-        rows.append(row)
-    skin('Soft dough',rows,'tex_dough',o)
-group('Rise','发酵面团',C,'rise')
-dough(C,[(55,18),(78,36),(109,71),(119,86),(120,91),(116,99),(103,116),(84,132),(63,144),(33,152),(9,155),(1,155.1)])
-group('Knead','揉面',C,'knead')
-dough(C,[(78,.8),(104,1),(119,9),(126,22),(123,38),(108,54),(87,64),(67,70),(33,72),(1,73)])
+include('dough.py')
 include('loaf.py')
 group('Plate','餐盘',C,'serve')
 lathe('Plate',C,[(65,0),(77,0),(81,2),(87,5),(110,8),(137,19),(145,25),(145,28),(142,30),(135,29),(114,21),(96,14),(84,12),(22,12)],'milk',100)

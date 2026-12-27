@@ -103,7 +103,9 @@ for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['cru
    }
  }
  if(name==='dough'){
-  fleck(90,['#86522397','#fffbeeaa'],.8,3);fleck(130,['#fff9d028','#e7872313'],2,22)
+  // Keep the established seed sequence for the other food and jar maps.
+  // The raw dough gets its own surface after the shared palette pass.
+  for(let j=0;j<220*5;j++)r()
  }
  if(name==='crumb'||name==='crust'){
   fleck(1900,['#81370a5a','#a2542f50','#ffebd254'],.5,4);fleck(146,['#702f1488','#a9493483'],2,8)
@@ -168,3 +170,39 @@ for(let j=0;j<2400;j++){
 }
 save('towel',15)
 require('./oven.cjs')
+
+// Rolled flour, little air pockets and translucent pulled fibres. This
+// UV disk follows the skin down the sides instead of changing projection.
+state=62419
+begin(1024,1024,'#f7dcaf')
+for(let i=0;i<870;i++){
+ const x=r()*W,y=r()*H,size=U(5,57)
+ dot(x,y,size,size*U(.27,.87),i%3?'#b8661d08':'#fffef717')
+}
+for(let i=0;i<224;i++){
+ const x=r()*W,y=r()*H,a=.38*sin(x*.019)+.67*cos(y*.014),s=U(13,53)
+ c.save();c.translate(x,y);c.rotate(a)
+ for(let j=0;j<4;j++){
+  const dx=U(-8,8),dy=U(-10,10)
+  stroke(dx,dx+s*U(.48,1.8),(_,t)=>dy+4*t*t,s*U(.018,.060),U(.04,.17),j==1?'#ba732f':'#fffdf1')
+ }
+ c.restore()
+}
+for(let i=0;i<58;i++){
+ const x=r()*W,y=r()*H
+ c.save();c.translate(x,y);c.rotate(U(-1.2,1.2))
+ const spread=U(13,59)
+ for(let j=0;j<280;j++){
+  const u=(r()+r()+r()-1.5)*spread,v=(r()+r()-1)*spread*.43+u*u*.004
+  const size=U(.38,1.25)*(j%15?1:2.5)
+  dot(u,v,size,size*U(.42,1),j%8?'#fffef397':'#e9b9756d')
+ }
+ c.restore()
+}
+fleck(12500,['#ad591434','#fffdf573','#a3531226'],.22,1.13)
+for(let j=0;j<830;j++){
+ const x=r()*W,y=r()*H,s=U(.55,1.55)*(j%13?1:1.6)
+ dot(x-.34*s,y+.64*s,s*1.21,s*.84,'#fffcea9a')
+ dot(x,y,s,s*.77,j%3?'#9d4a1565':'#b16121a3')
+}
+save('dough',10)
