@@ -1,3 +1,4 @@
+import {brush} from './brush.js'
 import {focusFalloff} from './joinery.js'
 import {penFit,objectStroke} from './outlines.js'
 import * as T from 'three'
@@ -23,7 +24,8 @@ export function makeInk(renderer,focus,pixel){
    return a-b;
  }
  ${focusFalloff}
- ${penFit}
+ ${brush}
+      ${penFit}
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);

@@ -1,3 +1,4 @@
+import {brush} from './brush.js'
 import {prepareEdges,focusFalloff,joinery} from './joinery.js'
 import {areas,structure,crease} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
@@ -65,7 +66,7 @@ export function paint(gltf,meta,scene,renderer){
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
    const profile=structure(key,slot)
-   mat.customProgramCacheKey=()=>'ink-kitchen-148-'+(profile||'plain')
+   mat.customProgramCacheKey=()=>'ink-kitchen-150-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
@@ -100,6 +101,7 @@ export function paint(gltf,meta,scene,renderer){
       uniform float focus,pixelSize;
       ${focusFalloff}
       #endif
+      ${brush}
       ${pen}
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind;
@@ -143,9 +145,12 @@ export function paint(gltf,meta,scene,renderer){
        localN.xz=rot*localN.xz;
        // Antialias the single bisector in screen pixels, independent of bevel width.
        vec3 gap=delta.xyz-delta.yzx;
-       float flex=.68*sin(dot(pos,vec3(83.,55.,62.)))+.32*sin(dot(pos,vec3(208.,-11.,-147.)));
-       float width=clamp(sheetScale,.74,1.75)*(.806+.106*flex);
-       vec3 stroke=1.-smoothstep(vec3(width-.57),vec3(width+.57),abs(gap)/px);
+       vec2 motion=penMotion(pos,min(length(dFdx(pos)),length(dFdy(pos))));
+       float flex=motion.x;
+       float sunlight=smoothstep(.04,.61,k);
+       vec3 turn=1.-smoothstep(vec3(.0008),vec3(.007),delta.zxy);
+       vec3 width=clamp(sheetScale,.74,1.75)*max(vec3(.28),.895+.28*flex-.37*sunlight+.56*turn);
+       vec3 stroke=1.-smoothstep(width-.57,width+.57,abs(gap/px-.15*motion.y));
        vec3 nearEdge=step(max(delta,delta.yzx),delta.zxy+px*.54);
        vec3 visible=smoothstep(.058,.21,eye*sign(localBlock));
        stroke*=nearEdge*visible*visible.yzx;
@@ -160,7 +165,7 @@ export function paint(gltf,meta,scene,renderer){
        if(kind>.5){
          col*=1.-.135*(1.-smoothstep(0.,.0023,localBlock.y+halfBlock.y));
        }
-       col=etch(col,vec3(.066,.021,.007),seam*(.82+.075*flex-.104*light));
+       col=etch(col,vec3(.066,.021,.007),seam*(.925+.157*flex-.23*sunlight));
        edge=1.;
      #endif
      #ifdef BLOOMS
@@ -180,13 +185,15 @@ export function paint(gltf,meta,scene,renderer){
        // The two worktops meet at X = 600 mm. Follow the eased edges
        // independently from their UVs, including in the grazing view.
        float seam=abs(pos.x-.600);
-       float drag=.66+.14*sin(pos.z*73.)+.11*sin(pos.z*241.+pos.y*107.);
+       vec2 motion=penMotion(pos,pixelSize);
+       float joint=1.-smoothstep(.0,.022,min(abs(.406-pos.z),abs(pos.z+.394)));
+       float drag=.54+.32*motion.x+.37*joint;
        float legible=1.-smoothstep(.00066,.0025,fwidth(pos.x));
-       float pair=nib(seam-.00282+.00019*drag,.85);
-       float join=nib(seam-.00018,.65);
-       float mark=max(pair*drag,join*.85);
+       float pair=nib(seam-.00278+.00017*motion.y,.79+.26*motion.x);
+       float join=nib(seam-.00018,.77+.22*motion.x+.67*joint);
+       float mark=max(pair*drag,join*(.81+.13*motion.x+.18*joint));
        float over=smoothstep(.899,.900,pos.y);
-       col=etch(col,vec3(.074,.022,.009),mark*legible*(.47+.53*over));
+       col=etch(col,vec3(.058,.016,.006),mark*legible*(.57+.43*over));
      #endif
      #ifdef SIDE
        if(N.y>.9){
@@ -229,9 +236,6 @@ export function paint(gltf,meta,scene,renderer){
      ${crease(profile)}
      ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);
-     #ifdef BUTTER
-       geom.z=.17+.31*kind;
-     #endif
      // Separate per-jar coverage keeps the transparent shoulder and the
      // overlapping jars independent of the opaque depth behind the glass.
      shape=inkArea;

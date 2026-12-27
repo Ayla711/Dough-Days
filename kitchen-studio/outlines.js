@@ -80,18 +80,49 @@ export const objectStroke = `
    float zz=dep(point);
    float mm=pixel*mix(1.,zz/focus,persp);
    vec3 strokePoint=(inv*vec4((point-.5)/d*mm,-zz,1.)).xyz;
-   float wrist=.62*sin(dot(strokePoint,vec3(68.,51.,54.)))+
-               .26*sin(dot(strokePoint,vec3(183.,-83.,117.)))+
-               .12*cos(dot(strokePoint,vec3(-273.,369.,-436.)));
-   float shade=clamp(.54+.49*dot(normal,normalize(ray.xy)),0.,1.);
+   vec2 path=p-normal*d*sd;
+   vec2 across=normal*d;
+   vec2 tangent=vec2(-normal.y,normal.x)*d;
+   // Look both ways along this contour. A straight segment keeps the
+   // same two materials on its flanks. A turn crosses its own coverage,
+   // a T joint changes the supporting material on just one side.
+   float reach=min(1.46,scale);
+   vec2 run=tangent*reach*6.5, flank=across*reach*1.95;
+   vec4 il=texture2D(shapes,path+flank-run),ir=texture2D(shapes,path+flank+run);
+   vec4 ol=texture2D(shapes,path-flank-run),orr=texture2D(shapes,path-flank+run);
+   float bend=max(2.-dot(il+ir,channel),dot(ol+orr,channel));
+   vec4 crossChange=max(abs(il-ir),abs(ol-orr))*(1.-channel);
+   float junction=max(max(crossChange.r,crossChange.g),max(crossChange.b,crossChange.a));
+   // Pull the extra weight into a point, rather than drawing a round
+   // dot of constant radius on every corner.
+   vec2 shortRun=.52*run;
+   vec4 left=texture2D(shapes,path+flank*.55-shortRun)-texture2D(shapes,path-flank*.55-shortRun);
+   vec4 right=texture2D(shapes,path+flank*.55+shortRun)-texture2D(shapes,path-flank*.55+shortRun);
+   float stop=.42*smoothstep(.18,1.57,bend)+.58*(1.-smoothstep(.24,1.64,dot(left+right,channel)));
+   stop=max(stop,junction*(.31+.69*clamp(length(left-right),0.,1.)));
+   // Read the real shadow mask just inside the shape as well as the sun
+   // direction in this camera. A table shadow is not itself a contour.
+   vec2 inside=path+2.6*reach*across;
+   float sun=.5*texture2D(form,inside).z+.25*(texture2D(form,inside-shortRun).z+texture2D(form,inside+shortRun).z);
+   float away=clamp(.5+.52*dot(normal,normalize(ray.xy)),0.,1.);
+   float shade=.63*away+.37*(1.-smoothstep(.04,.52,sun));
+   float depthGap=abs(dep(path-2.5*reach*across)-zz);
+   float contact=(1.-smoothstep(.002+3.*mm,.018+6.*mm,depthGap))*smoothstep(.23,.91,away);
    float close=1.-smoothstep(.00065,.0028,mm);
-   float size=dot(channel,vec4(1.,1.,.86,.78));
-   float breadth=scale*size*(.736+.453*shade+.134*wrist)*(.72+.28*close);
-   float band=1.-smoothstep(breadth-.765,breadth+.765,abs(sd));
-   float pressure=clamp(.804+.141*shade+.052*wrist-.035*channel.b-.081*channel.a,0.,.98);
+   vec2 motion=penMotion(strokePoint,mm);
+   float lift=liftNib(motion.x,1.-shade)*(1.-stop);
+   float size=dot(channel,vec4(1.,1.,.81,.7))*(.72+.28*close);
+   float pressure=clamp(.60+.35*shade+.16*motion.x-.33*lift+.27*stop+.09*contact, .21,.99);
+   float halfWidth=clamp(.48+.79*shade+.34*motion.x-.31*lift+.13*contact,.29,1.53);
+   float accent=stop*(.62+.19*motion.x);
+   float breadth=scale*size*(halfWidth+accent);
+   // Bias the point of the nib toward the solid. Never thicken both
+   // sides equally into the negative space around a handle.
+   float tip=sd-scale*size*(.16*motion.y+.57*accent);
+   float band=1.-smoothstep(breadth-.735,breadth+.735,abs(tip));
    float sharp=1.-persp*defocus(zz-focus);
    float amount=band*pressure*sharp*(.68+.32*close)*smoothstep(.025,.52,peak);
-   vec3 inkColour=mix(vec3(.305,.158,.092),vec3(.221,.109,.068),shade);
+   vec3 inkColour=mix(vec3(.362,.183,.107),vec3(.174,.083,.051),min(1.,shade+.52*stop));
    vec3 tone=mix(sqrt(max(col,vec3(0.))),inkColour,amount);
    col=tone*tone;
  }
@@ -120,7 +151,10 @@ const accents = {
    vec2 corner=abs(q)-vec2(179.,115.);
    float border=length(max(corner,0.))+min(max(corner.x,corner.y),0.)-27.;
    float gap=q.x<0.?smoothstep(45.,61.,abs(q.y)):1.;
-   line=.85*nib(border+22.-mm.z,width)*gap*nearSide;
+   float turn=smoothstep(-13.,8.,min(corner.x,corner.y));
+   float grip=q.x<0.?1.-smoothstep(3.,21.,abs(abs(q.y)-59.)):0.;
+   float hook=max(turn,grip);
+   line=(.82+.23*hook)*nib(border+22.-mm.z,width*(1.+.65*hook))*gap*nearSide;
  `,
  roller: `
    vec3 axis=vec3(cos(.846),0.,sin(.846));
@@ -213,11 +247,14 @@ export function crease(profile){
    vec3 mm=vec3(pos.x,-pos.z,pos.y-.9)*1000.;
    float px=min(length(dFdx(pos)),length(dFdy(pos)));
    float focusInk=1.-smoothstep(.0011,.00275,px);
-   float drift=.65*sin(dot(mm,vec3(.075,.043,.126)))+.35*cos(dot(mm,vec3(.162,-.208,.096)));
-   float width=clamp(sheetScale,.74,1.75)*(.715-.165*light+.138*drift);
+   vec2 motion=penMotion(pos,px);
+   float drift=motion.x;
+   float sun=smoothstep(.015,.57,k);
+   float lift=liftNib(drift,sun);
+   float width=clamp(sheetScale,.74,1.75)*max(.22,.82-.36*sun+.32*drift-.25*lift);
    float nearSide=smoothstep(.028,.31,dot(V.xz,N.xz));
    float line=0.;
    ${accents[profile]}
-   col=etch(col,vec3(.048,.012,.0045),line*(.916-.128*light+.126*drift)*focusInk);
+   col=etch(col,vec3(.048,.012,.0045),line*(.948-.265*sun+.195*drift-.31*lift)*focusInk);
  }`
 }

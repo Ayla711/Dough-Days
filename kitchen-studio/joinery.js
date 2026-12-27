@@ -61,7 +61,6 @@ export const joinery=`
   // footprint at this depth so those changes can never leave a false seam.
   float footprint=pixelSize*1000.*(isOrthographic?1.:vViewPosition.z/focus);
   float slope=max(.0001,footprint);
-  vec3 px=abs(path)/slope;
   vec3 limit=max(delta,delta.yzx);
   vec3 live=step(limit,delta.zxy+1.25*slope)*smoothstep(vec3(.03),vec3(.22),max(a,b));
   live*=1.-smoothstep(vec3(radius+2.*slope),vec3(radius+5.*slope),limit);
@@ -77,28 +76,46 @@ export const joinery=`
   #endif
   float detail=1.-smoothstep(1.18,4.1,footprint);
   float clear=1.-(isOrthographic?0.:defocus(vViewPosition.z-focus));
-  float drag=.54*sin(dot(pos,vec3(43.,69.,56.)))+.3*sin(dot(pos,vec3(137.,-58.,105.)))+
-             .16*cos(dot(pos,vec3(-273.,257.,304.)));
-  vec3 shadow=clamp(.63-.33*(illumination+illumination.yzx),.0,1.);
-  vec3 w=clamp(sheetScale,.74,1.75)*level*(.686+.489*shadow+.157*drag)*(.71+.29*detail);
-  // The silhouette has coverage on the inside only.
-  w*=1.+.39*(1.-smoothstep(vec3(-.16),vec3(.07),seen));
+  // For each pair of faces, the third axis is the length of the stroke.
+  // Press at a structural stop and ease out along the timber, shorter
+  // on the return stroke. Do not paint three rims across a rounded end.
+  vec2 motion=penMotion(pos,pixelSize);
+  float drag=motion.x;
+  vec3 run=delta.zxy;
+  vec3 reach=min(extent.zxy*.82,vec3(radius+12.)+5.*side.zxy);
+  vec3 pinch=1.-smoothstep(vec3(0.),max(vec3(.1),reach),max(vec3(0.),run-.64*radius));
   #ifdef COUNTER
-    // A little more weight on the shadowed underside of the overhang.
-    w.y*=1.+.25*step(.0,side.z)*step(side.y,-.5);
+    // The back of the worktop lies under the row of tiles. Keep this
+    // contact clear even where the rolled edge is hidden by the wall.
+    float joint=1.-smoothstep(.0,.024,abs(pos.x-.600));
+    pinch.y=max(pinch.y,joint);
   #endif
-  vec3 pen=(1.-smoothstep(w-.64,w+.64,px))*live;
-  pen*=clamp(.77+.185*shadow+.087*drag-.06*light,.0,.98);
+  // Use the pair of surface normals for the broad pressure, and actual
+  // incident light to lift the pen within a shaft of window light.
+  vec3 shade=clamp(.54-.32*(illumination+illumination.yzx),.03,1.);
+  float sun=smoothstep(.025,.48,k);
+  shade=.77*shade+.23*(1.-sun);
+  vec3 lift=(1.-smoothstep(vec3(.14),vec3(.66),shade))*
+            (1.-smoothstep(-.72,-.02,drag))*(1.-pinch);
+  vec3 halfWidth=max(vec3(.29),.39+.92*shade+.37*drag-.28*lift);
+  vec3 w=clamp(sheetScale,.74,1.75)*level*(halfWidth+(.69+.21*drag)*pinch)*(.71+.29*detail);
+  // The silhouette has coverage on the inside only.
+  w*=1.+.45*(1.-smoothstep(vec3(-.16),vec3(.07),seen));
+  #ifdef COUNTER
+    w.y*=1.+.18*step(.0,side.z)*step(side.y,-.5);
+  #endif
+  vec3 strokeDist=abs(path/slope-.18*motion.y);
+  vec3 pen=(1.-smoothstep(w-.64,w+.64,strokeDist))*live;
+  pen*=clamp(.58+.38*shade+.18*drag-.38*lift+.31*pinch,.15,.99);
   float mark=max(pen.x,max(pen.y,pen.z));
   #ifdef COUNTER
-    // At the back the tiles sit over the rounded profile. Let a single
-    // contact mark show where the wood enters the backsplash.
-    float back=1.-smoothstep(.10,1.92,abs(pos.z+.3916)*1000.*max(.16,V.y)/slope);
-    mark=max(mark,back*(.83+.14*drag)*smoothstep(.892,.899,pos.y));
+    float backDist=abs(pos.z+.3916)*1000.*max(.16,V.y)/slope;
+    float back=1.-smoothstep(.34+.31*drag,2.18+.76*drag+.7*joint,backDist);
+    mark=max(mark,back*(.84+.19*drag+.15*joint)*smoothstep(.892,.899,pos.y));
   #endif
   // Ease the pressure on small profiles, especially distant tile joints.
   float opacity=(.59+.41*detail)*(.15+.85*clear)*min(1.,level+.14);
-  vec3 pigment=min(col*vec3(.27,.225,.21),vec3(.053,.015,.006));
+  vec3 pigment=min(col*vec3(.235,.19,.16),vec3(.042,.012,.004));
   col=etch(col,pigment,mark*opacity);
   edge=1./255.;
  }
