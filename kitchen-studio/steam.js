@@ -24,13 +24,13 @@ export function coffeeSteam(renderer,depth){
    varying vec3 path;
    void main(){
     float s=position.x,t=position.y,j=position.z;
-    float phase=time*.94-4.9*t+2.2*j;
+    float phase=time*.78-4.9*t+2.2*j;
     float h=mix(.13,.094,j)*t;
     // Two unequal S curves. The shoulder of each plume turns away
     // from the other, narrowing as it folds and widening as it opens.
-    float curve=sin(t*7.25-1.63+j*2.02+.34*sin(phase));
+    float curve=sin(t*8.65-1.03+j*1.26+.34*sin(phase));
     float drift=t*(.010+.003*cos(phase));
-    vec3 p=origin+vec3(-.006+.023*j+drift+.014*curve+.003*sin(phase),
+    vec3 p=origin+vec3(-.009+.023*j+drift+(.013-.005*j)*curve+.004*sin(phase),
                       h,.004*cos(phase+2.*t)-.009*j-.006*t);
     vec4 v=viewMatrix*vec4(p,1.);
     float w=(.003+.006*t)*(.84+.31*sin(9.4*t+phase*.52))*(1.-.34*j);

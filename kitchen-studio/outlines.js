@@ -28,6 +28,7 @@ export function areas(key, name) {
    if(name==='figSkin')return detail
    if(name==='tex_honeyfig'||name==='pith')return [1,0,0,1]
    if(name.startsWith('tex_crumb'))return seam
+   if(['nut','kernel','crumbGold','shell'].includes(name))return body
    return [0,0,0,0]
   case 'Spreader': case 'KnifeSlice': case 'KnifeKnead': case 'BreadKnife': case 'KnifeServe':
    if(name==='brass')return detail

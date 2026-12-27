@@ -12,6 +12,7 @@ export function breakfast(key,name,slot,defs){
  if(key==='Tartine'){
   defs.PLATED=1
   if(name==='paste')defs.CREAM=1
+  if(['nut','kernel','crumbGold','shell'].includes(name))defs.NUT=1
   if(name==='figSkin'||name==='pith'||name==='tex_honeyfig')defs.FRUIT=1
   if(name==='tex_honeyfig')defs.SEEDS=1
   if(name==='figSkin')defs.PEEL=1
@@ -62,7 +63,9 @@ export const decorate = `
     vec3 glaze=mix(teal,vec3(.011,.077,.081),.5+.5*crest)*(.66+.5*light);
     col=mix(col,glaze,clamp(pigment*max(transfer,lip),0.,.97));
     col=mix(col,ironGold,.82*max(berry*stroke,stripe(b-149.3,.51,pixelMm)*smoothstep(20.,22.,h)));
-    col*=1.-.14*stripe(r-120.,2.,2.)-.24*(1.-smoothstep(106.,124.,r))*(1.-smoothstep(8.,32.,abs(q.y+48.)));
+    vec2 under=mat2(.9934,.11475,-.11475,.9934)*q;
+    float contact=max(-48.-under.y,(length((under-vec2(-5.,-42.))*vec2(.89,1.))-99.));
+    col*=1.-.14*stripe(r-120.,2.,2.)-.42*(1.-smoothstep(-.35,6.,contact));
     col+=vec3(1.,.89,.65)*(.5*glimmer+.19*gleam)*smoothstep(118.,146.,r);
     col=etch(col,vec3(.08,.035,.02),nib(h-18.,.81)*smoothstep(149.,151.,b)*.76);
   #endif
@@ -102,8 +105,9 @@ export const decorate = `
     col+=vec3(.4,.185,.064)*smoothstep(.21,.41,noise)*smoothstep(31.,39.,r);
     vec2 w=q+vec2(8.,-21.)+V.xz*8.;
     w.x+=.32*w.y+.48*sin(w.y*.72);
+    w.y+=.014*w.x*w.x+.25*sin(.75*w.x);
     float paneShape=max(abs(w.x)/16.,abs(w.y)/8.);
-    float reflection=(1.-smoothstep(.88,1.01,paneShape))*smoothstep(.68,1.56,abs(w.x-3.));
+    float reflection=(1.-smoothstep(.80,1.09,paneShape))*smoothstep(.68,1.56,abs(w.x-3.))*smoothstep(-8.,7.,w.y+5.);
     col+=vec3(.468,.353,.213)*reflection+.74*stripe(r-41.9,.51,pixelMm)*smoothstep(.4,.71,sin(a*3.));
     col+=vec3(.9,.71,.38)*(1.-smoothstep(1.,2.,length((w-vec2(18.,5.))*vec2(.65,1.))));
   #endif
@@ -113,6 +117,9 @@ export const decorate = `
  {
   vec3 p=vec3(pos.x,-pos.z-.102,pos.y-.910)*1000.;
   float dust=bloom(.49*p)-.5;
+  #ifdef NUT
+   edge=.26;col*=1.11;
+  #endif
   #ifdef CREAM
    float x=.9934*p.x-.11475*p.y,y=.11475*p.x+.9934*p.y;
    float swipe=y-6.*sin(x*.031)-.026*x;
@@ -131,10 +138,11 @@ export const decorate = `
     col+=vec3(.048,.029,.071)*smoothstep(.35,.75,1.-facing);
    #endif
    #ifdef SEEDS
-    col*=1.16+.23*dust;
-    glaze+=.44*smoothstep(.29,.43,dust);
+    col*=vec3(.95,.72,.67)*(.93+.28*dust);
+    glaze*=.17;
+    glaze+=.31*smoothstep(.29,.43,dust);
    #endif
-   col+=vec3(.86,.59,.3)*glaze;
+   col+=vec3(.78,.53,.3)*glaze;
   #endif
  }
 #endif

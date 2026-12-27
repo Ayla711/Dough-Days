@@ -10,33 +10,33 @@ for x in (-1055,-215):egg('Terminal',(x,342,1440),(11,11,11),'oldbrass')
 
 def hook(x):
     # Curl over the bar then turn forward in a second, lower arc.
-    pts=[(x,342+11*cos(t),1440+11*sin(t))for t in [-1.1+i*4.24/16 for i in range(17)]]
+    pts=[(x,342+9.43*cos(t),1440+9.43*sin(t))for t in [-1.1+i*4.24/16 for i in range(17)]]
     pts+=[(x,331,1412)]
     pts+=[(x,318+13*cos(t),1404-13*sin(t)) for t in [i*3.54/18 for i in range(19)]]
     tube('S hook',pts,2.5,'polished',n=9)
     egg('Hook stop',pts[-1],(3.4,3.4,3.4),'polished')
-for x in [-979,-856,-743,-617,-501,-353]:hook(x)
+for x in [-979,-843,-733,-617,-501,-353]:hook(x)
 
 def linen(x,length,width,phase,ma):
     # The folded hem fans out from a tiny tab. UVs run down the cloth.
-    tube('Woven loop',[(x+9*cos(a),318,1383+11*sin(a))for a in [i*pi/18 for i in range(19)]],2.4,'cream')
+    tube('Woven loop',[(x+6*cos(a),318,1382.5+13.15*sin(a))for a in [i*pi/18 for i in range(19)]],2.4,'cream')
     def cloth(t,a):
         fold=3.12*pi*a+phase+.61*sin(t*4+a*2)
         drop=t*(length+11*sin(a*4+phase)+16*abs(a)+7*cos(fold)+a*(26 if phase<1 else -14))
-        return (x+a*width*(.09+.91*(1-(1-t)**(2.15 if phase<1 else 1.42)))+7*sin(t*4+phase)+8*sin(fold)*t+9*a*t*cos(phase*4.),
-                318-15*t+(3+17*t**.45)*cos(fold)+4*sin(t*6+a)+5*a,
-                1383-drop+3*sin(6*t+fold))
+        return (x+a*width*(.094+.91*(1-(1-t)**(2.15 if phase<1 else 1.42)))+t*(7*sin(t*4+phase)+8*sin(fold)+9*a*cos(phase*4.)),
+                318-15*t+(1+17*t**.45)*cos(fold)+t*(4*sin(t*6+a)+5*a),
+                1383-drop+3*t*sin(6*t+fold))
     rows=[[cloth(i/24,j/17-1)for j in range(35)] for i in range(25)]
     sheet('Hanging linen',rows,ma,1.25,[(j/34,1-i/24)for i in range(25)for j in range(35)])
     for a in [-1,1]:tube('Selvedge',[cloth(i/24,a)for i in range(25)],.87,'cream',n=5)
     tube('Turned hem',rows[-1],1.28,'cream',n=5)
-linen(-856,292,71,.37,'tex_towel')
+linen(-843,292,71,.37,'tex_towel')
 linen(-353,229,79,1.77,'tex_linen')
 
 def hanger(x,tilt):
-    ring('Eyelet',(x,318,1384),8,2,'oldbrass',front,n=24)
-    return lambda z,dx=0,dy=0: V((x+tilt*z+dx,318-.043*z+dy,1377-z))
-lad=hanger(-743,.058)
+    ring('Eyelet',(x,318,1387.3),8,2,'oldbrass',front,n=24)
+    return lambda z,dx=0,dy=0: V((x+tilt*z+dx,318-.043*z+dy,1379-z))
+lad=hanger(-733,.058)
 tube('Ladle handle',[lad(d,0,q) for d,q in [(0,0),(5,0),(115,1),(193,-7),(206,-10),(208,-9)]],[3,7,6,5,6,7],'steel',n=12)
 tube('Ladle grip',[lad(d)for d in [2,6,103,108]],[6,9,9,7.5],'tex_beech',n=14)
 lathe('Soup ladle',lad(246,0,-25),[(4,-26),(17,-23),(29,-16),(38,-7),(42,0),(41,2),(39,1),(35,-7),(26,-15),(16,-20),(4,-22)],'steel',42,(1.22,0,-.14))

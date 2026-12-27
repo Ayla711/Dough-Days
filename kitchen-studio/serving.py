@@ -24,7 +24,7 @@ rv=rng.uniform
 
 def spread(x,y):
     wave=y-6*sin(x*.031)-.026*x
-    return (24+.54*sin(x*.133+y*.12)+.27*cos(y*.72+x*.052)+
+    return (24.85+.54*sin(x*.133+y*.12)+.27*cos(y*.72+x*.052)+
             .92*sin(wave*.39)+.42*sin(.13*wave+.045*x)+.36*cos(.085*x-.055*y))
 def dollop(a,r,rise):
     def curve(v,k):return math.copysign(abs(v)**k,v)
@@ -35,21 +35,29 @@ def dollop(a,r,rise):
     x*=wav*r;y=-4+(y+4)*wav*r
     return plated(x,y,(1-rise)*18.8+rise*(spread(x,y)+.55*sin(a*4)*r))
 spread_profile=[(.986,0),(1,.33),(.998,.69),(.984,.91)]+[(i/40,1)for i in range(39,0,-1)]
-skin('Pistachio swirls',[[dollop(i*pi/72,r,h)for i in range(144)]for r,h in spread_profile],'paste')
+swirl=skin('Pistachio swirls',[[dollop(i*pi/72,r,h)for i in range(144)]for r,h in spread_profile],'paste')
+
+# Find the contact height on the final irregular mesh, in the local
+# coordinates of the plated slice. Garnish must follow even small swipes.
+paste_bvh=BVHTree.FromPolygons([v.co*1000 for v in swirl.data.vertices],
+                              [tuple(f.vertices) for f in swirl.data.polygons])
+def surface(x,y):
+    p=paste_bvh.ray_cast(plated(x,y,70),V((0,0,-1)),60)[0]
+    return None if p is None else p.z-910
 
 def fresh_fig(index,x,y,turn,w,d,depth,tilt):
     # Each longitudinal cut has a blunt base, a narrow neck and its own
     # slope. The lower, curved skin settles into the soft spread.
-    base=spread(x,y)-1.4
+    base=max(22.97,surface(x,y)-1.76)
     def local(u,v,z):
         return plated(x+u*cos(turn)-v*sin(turn),y+u*sin(turn)+v*cos(turn),base+z)
     def cut(a,r):
         sx,sy=cos(a),sin(a)
         lobe=1+.021*sin(a*5+index)+.015*sin(a*8+2*index)
-        return (w*sx*(1-.32*sy-.15*sy*sy)*r*lobe+2.5*max(0,sy)**3*r,
-                d*r*sy*(1+.15*sy+.023*sin(a*4+index)))
+        return (w*sx*(1-(.27+.065*cos(index*4))*sy-.08*sy*sy)*r*lobe+2.5*max(0,sy)**3*r,
+                d*r*sy*(1+(.118+.073*sin(index*3.7))*sy+.023*sin(a*4+index)))
     n=64;pts=[];faces=[];uv=[];slots=[]
-    rings=[(.21,-.2),(.48,.045),(.78,.3),(.93,.62),(.988,.86),(1,.97),
+    rings=[(.21,0),(.48,.102),(.78,.34),(.93,.62),(.988,.86),(1,.97),
            (.97,1.),(.88,1.016),(.79,1.018),(.72,1.01),(.59,1.02),(.47,1.028),(.32,1.014),(.19,.997),(.066,.983)]
     for j,(r,h) in enumerate(rings):
         for i in range(n):
@@ -81,23 +89,25 @@ def leaf(x,y,heading,L,w,ma,lift):
         r=L*t
         d=w*a*(sin(t*pi)**.76)*(1+.065*sin(22*t*pi))+1.4*sin(t*pi)
         return plated(x+r*cos(heading)-d*sin(heading),y+r*sin(heading)+d*cos(heading),
-                      24.7+lift*t+(4.6-2.8*abs(a))*sin(t*pi)+a*1.4*sin(t*2*pi))
+                      surface(x,y)-.32+lift*t+(4.6-2.8*abs(a))*sin(t*pi)+a*1.4*sin(t*2*pi))
     sheet('Spearmint',[[blade(i/34,j/3)for j in range(-3,4)]for i in range(35)],ma,.32)
     tube('Midrib',[blade(t/18,0)+V((0,0,.24))for t in range(18)],.26,'rib',n=5)
     for k in [-1,1]:
         for i in range(4):
             tube('Lateral vein',[blade(.18+.155*i+.19*t/5,k*t/6)+V((0,0,.19))for t in range(6)],.115,'rib',n=4)
-for a,L,w,ma,h in [(1.42,31,8,'fresh',9),(.27,23,6.3,'tip',4),(2.61,18,6,'tip',6)]:
+for a,L,w,ma,h in [(1.42,29,8,'fresh',9),(.27,23,6.3,'tip',4),(2.61,18,6,'tip',6)]:
     leaf(22,16,a,L,w,ma,h)
 
 def morsel(loc,d,a,ma):
     pts=[(cos(i*2*pi/6)*rv(.53,1.1),sin(i*2*pi/6)*rv(.64,1.12))for i in range(6)]
-    rows=[[(x*d*s,y*d*s*.68,d*(z+.11*y))for x,y in pts]for z,s in [(0,.76),(.48,1.0),(.9,.53)]]
+    rows=[[(x*d*s,y*d*s*.68,d*(z+.11*y*z))for x,y in pts]for z,s in [(0,.76),(.48,1.0),(.9,.53)]]
     skin('Crushed nut',rows,ma,loc,(0,0,a),smooth=False)
-for cx,cy,n in [(-77,8,7),(-25,-25,6),(48,14,5),(78,-27,5),(-76,-59,4),(57,-66,6),(78,-55,3)]:
+for cx,cy,n in [(-77,8,7),(-25,-25,6),(48,14,5),(68,-27,6),(-76,-59,4),(57,-66,6),(78,-55,3)]:
     for i in range(n):
         x=cx+rv(-11,11);y=cy+rv(-7,7)
         if cy>-40 and any(math.hypot(x-fx,y-fy)<w+2 for fx,fy,_,w,*_ in figs):continue
         d=rv(.86,3.7)
-        z=spread(x,y)-.32 if cy>-40 else 0
+        z=surface(x,y) if cy>-40 else 0
+        if z is None:continue
+        if cy>-40:z-=min(.35,d*.16)
         morsel(plated(x,y,z),d,rv(0,pi),rng.choice(['nut','kernel','nut','shell'] if cy>-40 else ['crumbGold','kernel','nut']))
