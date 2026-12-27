@@ -1,3 +1,4 @@
+import {millwork} from './kitchenFinish.js'
 import {surfaceTools,rawDough,casserole} from './finish.js'
 import {brush} from './brush.js'
 import {prepareEdges,focusFalloff,timberMotion,joinery} from './joinery.js'
@@ -48,7 +49,8 @@ export function paint(gltf,meta,scene,renderer){
     g.setAttribute('fold',fold)
    }
    const joint=prepareEdges(T,g,o)
-   const batchId=joint?slot+'-joinery':slot
+   const rail=joint&&['sage','recess','stone'].includes(slot)&&g.attributes.edgeSize.getX(0)>g.attributes.edgeSize.getY(0)
+   const batchId=rail?slot+'-cross':joint?slot+'-joinery':slot
    if(!by.has(batchId))by.set(batchId,{src:mat,items:[],joint})
    const batch=by.get(batchId)
    if(slot===mat.name)batch.src=mat
@@ -65,6 +67,17 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    if(joint)defs.JOINERY=1
+   if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
+    defs.CUPBOARD=1
+    if(items[0].attributes.edgeSize?.getX(0)>items[0].attributes.edgeSize?.getY(0))defs.CROSS_GRAIN=1
+   }
+   if(name==='smoke')defs.RANGE_GLASS=1
+   if(['Oven','Hob','Sink','Towel','Worktop','Side'].includes(key)){
+    if(['steel','brass','polished','cf9851','oldbrass'].includes(name))defs.HARDWARE=1
+    if(name==='steel')defs.PEWTER=1
+    if(['enamel','ovenFace','milk'].includes(name))defs.RANGE_TOP=1
+    if(name==='trivet'||name==='burner')defs.GRATE=1
+   }
    if(joint&&key==='Window')defs.WINDOW_WOOD=1
    if(key==='Bowl'&&/^(efd49b|dabe82)$/.test(name))defs.TRANSFER=1
    if(name==='bd793b')defs.ENDGRAIN=1
@@ -96,7 +109,7 @@ export function paint(gltf,meta,scene,renderer){
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
    const profile=defs.CAST?null:structure(key,slot)
-   mat.customProgramCacheKey=()=>'ink-kitchen-151-'+(profile||'plain')
+   mat.customProgramCacheKey=()=>'ink-kitchen-152-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
@@ -290,6 +303,7 @@ export function paint(gltf,meta,scene,renderer){
      #endif
      ${rawDough}
      ${casserole}
+     ${millwork}
      ${crease(profile)}
      ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);

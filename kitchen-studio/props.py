@@ -1,8 +1,8 @@
 group('Butter','黄油碟',(1029,197,900),desc='黄油块、切片和瓷碟仅在可见面相交的位置勾一条线。')
 f=at((1029,197,900),-.21)
-box('Porcelain dish',f(0,0,8),(202,133,16),'dish',3.4,-.21)
-box('Butter block',f(18,8,42),(113,77,52),'block',2.25,-.21)
-box('Pat',f(-60,-1,25),(28,74,18),'pat',1.12,-.07)
+box('Porcelain dish',f(0,0,6.5),(169,109,13),'dish',3.4,-.21)
+box('Butter block',f(15,5,33),(90,60,40),'block',2.25,-.21)
+box('Pat',f(-49,-4,20),(21,58,14),'pat',1.12,-.07)
 # One continuous surface of revolution. Only the top seat is ground.
 # The tangent through each Bézier join is shared with the next span.
 def glass_wall(key,base,R,H):

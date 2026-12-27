@@ -6,8 +6,9 @@ const profiles = {
  'Inset panel':[3,.77], Pull:[3,1.05], 'Window seat':[6,1],
  'Sill bead':[6,.89], Frame:[3,.88], Mullion:[4,.98], Sash:[5,.95],
  Return:[3,.75], Glaze:[3,.55], 'Oak shelf':[4,.99], Brace:[5,.85],
- Case:[6,.87], Stove:[14,.96], 'Iron range':[14,.87],
- 'Oven door':[14,.97], 'Oven glass':[10,.92], Rail:[11,.95]
+ Plinth:[3,.75], Stile:[2.5,.84], 'Rail end':[2.5,.84], 'Door field':[3,.67],
+ 'Apron support':[4,.95], 'Side stile':[1.8,.78], 'Side rail':[1.8,.78], Stove:[14,.96], 'Iron range':[14,.87],
+ 'Oven door':[14,.97], 'Oven glass':[7,.92], 'Oven surround':[7,.93], 'Control panel':[12,.89], Rail:[11,.95]
 }
 
 export function prepareEdges(T,geo,node){
