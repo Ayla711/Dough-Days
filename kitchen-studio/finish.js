@@ -41,20 +41,20 @@ export const rawDough = `
    // a narrow half tone and one broad, matte surface facing the window.
    float noise=.1*(cloud-.5)+.037*dust+.033*specks;
    float wrap=smoothstep(-.56,.48,ndl+.8*noise);
-   float beam=smoothstep(.02,.27,k+noise*.5);
+   float beam=smoothstep(.06,.17,k+noise*.48);
    float flank=smoothstep(-.45,.79,N.y);
-   float facingSun=smoothstep(.44,.71,k+noise);
-   vec3 milk=mix(vec3(.458,.299,.212),vec3(.74,.624,.506),flank);
+   float facingSun=smoothstep(.49,.655,k+noise*.82);
+   vec3 milk=mix(vec3(.457,.254,.14),vec3(.723,.554,.389),flank);
    milk+=vec3(.083,.065,.032)*wrap;
-   milk=mix(milk,vec3(.93,.813,.677),beam*.87);
-   milk=mix(milk,vec3(1.039,.997,.891),facingSun*.9);
+   milk=mix(milk,vec3(.962,.843,.65),beam*.905);
+   milk=mix(milk,vec3(1.048,.997,.839),facingSun*.95);
    // Warm reflected maple at the foot. The bowl shields the proof line.
    #ifdef PROOF
      float foot=1.-smoothstep(86.,110.,q.y);
-     float flour=.47;
+     float flour=.32;
    #else
      float foot=1.-smoothstep(1.,20.,q.y);
-     float flour=.72;
+     float flour=.54;
    #endif
    milk*=1.-vec3(.175,.253,.294)*foot;
    vec3 flourTint=vec3(1.,.966,.87);
@@ -68,6 +68,26 @@ export const rawDough = `
    float sheen=smoothstep(.94,1.,spec)*smoothstep(.41,.69,cloud+noise+.22*dust);
    col+=vec3(.065,.078,.082)*sheen*beam;
    col+=vec3(.045,.061,.076)*smoothstep(.74,.93,cloud+.22*dust+.32*specks);
+   #ifdef PROOF
+     // A few translucent gas blisters catch light on their window side.
+     // In the developed skin UVs the features follow the bowl shoulder.
+     vec2 grid=vMapUv*32.;
+     vec3 cell=vec3(floor(grid),5.);
+     vec2 offset=vec2(saltGrain(cell+13.),saltGrain(cell+17.))-.5;
+     vec2 spot=fract(grid)-.5-.48*offset;
+     float radius=.049+.119*saltGrain(cell+31.);
+     vec2 rel=spot/vec2(radius*1.15,radius);
+     float clear=smoothstep(.866,.948,saltGrain(cell))*(1.-smoothstep(.68,1.72,stepMM));
+     float arch=stripe(length(rel)-.81,.19,.20);
+     float gleam=dot(rel,normalize(ray.xz));
+     float shell=1.-smoothstep(.5,1.11,length(rel));
+     col*=1.-clear*(.088*shell+.19*arch*smoothstep(.12,.77,-gleam));
+     col+=clear*vec3(.103,.118,.137)*arch*smoothstep(.18,.76,gleam);
+   #else
+     // A broken warm pen mark at the bottom of the deepest fold only.
+     float tucked=smoothstep(.80,.99,pinch+.068*dust+.052*stretch);
+     col*=1.-vec3(.105,.154,.195)*tucked;
+   #endif
    edge=.46;
  }
 #endif
@@ -108,13 +128,16 @@ export const casserole = `
      vec3 metal=mix(vec3(.174,.06,.013),vec3(.69,.306,.048),upLight);
      metal+=vec3(.175,.116,.042)*smoothstep(-.15,.34,sideLight);
      metal*=1.-.63*stripe(horizon+.27,.24,.06);
-     metal=mix(metal,vec3(.96,.566,.131),.65*smoothstep(.11,.23,horizon));
+     metal=mix(metal,vec3(.835,.438,.115),.65*smoothstep(.11,.23,horizon));
      float flash=stripe(lateral-.53+.052*N.y,.109,.026)+.57*stripe(lateral+.75,.045,.018);
-     float topSpot=stripe(dot(p.xz,vec2(.82,-.573))+.5,4.8,.92)*smoothstep(.88,.97,N.y);
+     flash*=1.-smoothstep(.49,.90,N.y);
+     float topSpot=stripe(dot(p.xz,vec2(.82,-.573))-8.,3.8,.92)*smoothstep(.88,.97,N.y);
+     topSpot*=1.-smoothstep(14.,21.,r);
      metal=mix(metal,vec3(1.,.82,.39),min(.85,flash*.69+topSpot*.54));
      metal*=.53+.47*smoothstep(149.,163.,h);
      col=metal*(1.+.089*grain+.07*wash);
-     glint=max(smoothstep(.81,.9,shine),stripe(h-175.8,.51,.29)*(.43+.49*lightBand));
+     glint=max(smoothstep(.81,.9,shine),stripe(h-175.8,.41,.29)*(.16+.70*smoothstep(.05,.75,sideLight)));
+     col=etch(col,vec3(.172,.067,.014),nib(r-18.9,.68+.23*drag)*smoothstep(175.,176.,h)*.6);
      col=etch(col,vec3(.09,.021,.007),nib(h-151.2,.83)*.9);
    #elif defined(CAST_IRON)
      // Exposed fine cast iron. Its granular edge stays dark under the lid.
@@ -143,14 +166,18 @@ export const casserole = `
      col=mix(vec3(.655,.525,.416),vec3(.89,.776,.636),broad);
      col=mix(col,glazeTone,.46+.46*rolled);
      col*=1.-(.062+.089*(1.-face))*band-.135*stripe(h-111.7,1.4,1.05);
-     float capShade=1.-smoothstep(19.5,28.,length(p.xz+14.*sky.xz));
+     float capShade=1.-smoothstep(19.,24.,length(p.xz+20.*sky.xz));
      col*=1.-vec3(.21,.27,.34)*capShade;
      col*=1.-.32*(1.-smoothstep(18.,24.,r));
      glint=max(arc,.84*well*smoothstep(.62,.85,away+drag*.24));
      glint=max(glint,.87*smoothstep(.865,.943,shine));
      float lip=stripe(h-117.9,.82,.49)*smoothstep(-.12,.38,away-.09*drag);
      glint=max(glint,lip*.88);
-     col=etch(col,vec3(.071,.036,.019),nib(bead+3.47,.67-.27*face+.23*drag)*(.72-.34*face));
+     // Differentiate a continuous radius for each moulding. Taking the
+     // gradient of the nearest ridge produces false ink at the midpoints.
+     float width=clamp(sheetScale,.74,1.75)*(.81-.30*face+.22*drag);
+     float ring=max(nib(r-94.53,width),max(nib(r-110.53,width),nib(r-126.53,width)));
+     col=etch(col,vec3(.071,.036,.019),ring*(.79-.33*face)*smoothstep(119.,122.,h));
      col=etch(col,vec3(.05,.022,.009),nib(r-21.7,.84)*.89);
    #elif defined(CAST_EAR)
      float root=1.-smoothstep(135.,149.,r);
@@ -165,8 +192,8 @@ export const casserole = `
      float under=1.-smoothstep(5.,29.,h);
      float skirt=1.-smoothstep(3.,19.,h);
      float neck=smoothstep(86.,100.,h)*coveredPot;
-     float glazeLobe=smoothstep(-.34,.12,exposed+.052*wash);
-     col=mix(vec3(.497,.402,.375),vec3(.785,.701,.563),cool);
+     float glazeLobe=smoothstep(-.195,-.125,exposed+.038*wash+.027*drag);
+     col=mix(vec3(.402,.338,.327),vec3(.743,.667,.53),cool);
      col+=vec3(.066,.063,.052)*glazeLobe;
      col=mix(col,glazeTone,.31);
      col*=1.-.162*under-.32*skirt-.145*neck;
@@ -174,13 +201,13 @@ export const casserole = `
      float lean=(h-62.)/55.;
      float x=lateral+.031*lean+.066*under+ripple;
      float tall=smoothstep(22.,42.,h)*(1.-smoothstep(86.,95.,h));
-     float pane=stripe(x-.837,.079,.012)*tall;
-     float strip=stripe(x-.737,.016,.006)*tall;
+     float pane=stripe(x-.727,.062,.007)*tall;
+     float strip=stripe(x-.629,.011,.006)*tall;
      float edgeLight=stripe(x+.959,.014,.009)*stripe(h-60.,31.,5.);
      float bounce=.056*stripe(lateral+.78,.134,.033)*smoothstep(8.,57.,h);
-     col+=vec3(.95,.92,.79)*(bounce+.124*pane+.14*strip);
-     glint=max(.70*edgeLight,.81*stripe(x-.888,.013,.005)*stripe(h-72.,18.,2.));
-     glint=max(glint,stripe(x-.874,.016,.007)*stripe(h-46.,3.,1.));
+     col+=vec3(.95,.92,.79)*(bounce+.169*pane+.19*strip);
+     glint=max(.70*edgeLight,.81*stripe(x-.768,.014,.005)*stripe(h-72.,18.,2.));
+     glint=max(glint,stripe(x-.754,.012,.007)*stripe(h-46.,3.,1.));
      glint=max(glint,.64*stripe(h-100.9,.54,.51)*smoothstep(.15,.59,exposed+.19*drag));
      col=etch(col,vec3(.063,.026,.011),nib(h-95.6,.73+.19*drag)*(.70-.25*cool));
    #endif
