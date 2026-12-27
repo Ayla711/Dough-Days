@@ -1,3 +1,4 @@
+import {surfaceTools,rawDough,casserole} from './finish.js'
 import {brush} from './brush.js'
 import {prepareEdges,focusFalloff,timberMotion,joinery} from './joinery.js'
 import {areas,structure,crease} from './outlines.js'
@@ -9,7 +10,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
+ const u={coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
  for(const key of Object.keys(meta.parts)){
   const by=new Map(),group=new T.Group()
@@ -40,6 +41,11 @@ export function paint(gltf,meta,scene,renderer){
      const scale=r/Math.hypot(x,z)
      verts.setX(i,x*scale);verts.setZ(i,z*scale+.102)
     }
+   }
+   if(slot==='tex_dough'){
+    const fold=o.geometry.getAttribute('uv1')
+    if(!fold)throw new Error('Missing dough fold coordinates')
+    g.setAttribute('fold',fold)
    }
    const joint=prepareEdges(T,g,o)
    const batchId=joint?slot+'-joinery':slot
@@ -73,17 +79,30 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Sugar'||key==='Salt')defs.PANTRY=1
    if(/^tex_tag/.test(name))defs.TAG=1
    if(key==='Pin')defs.TURNED=1
-   if(/tex_dough|tex_crumb/.test(name))defs.SOFT_CRUMB=1
+   if(name==='tex_dough')defs.RAW=1
+   if(key==='Rise')defs.PROOF=1
+   if(key==='Pot'||key==='PotLid'){
+    defs.CAST=1
+    if(slot==='loop')defs.CAST_EAR=1
+    else if(name==='brass')defs.CAST_BRASS=1
+    else if(name==='iron')defs.CAST_IRON=1
+    else if(name==='milk')defs.CAST_INNER=1
+    else if(key==='PotLid')defs.CAST_LID=1
+   }
+   if(/^tex_crumb/.test(name))defs.SOFT_CRUMB=1
    if(/^tex_crumb(Loaf|Back|Front)$/.test(name))defs.CUT_BREAD=1
    if(name==='tex_country')defs.BAKED=1
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
    if(name==='tex_towel')defs.TOWEL=1
-   const profile=structure(key,slot)
-   mat.customProgramCacheKey=()=>'ink-kitchen-150-'+(profile||'plain')
+   const profile=defs.CAST?null:structure(key,slot)
+   mat.customProgramCacheKey=()=>'ink-kitchen-151-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef RAW
+    attribute vec2 fold;varying vec2 tuck;
+    #endif
     #ifdef JOINERY
     attribute vec4 localEdge,edgeSize;varying vec4 corner,extent;
     #endif
@@ -95,6 +114,9 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef RAW
+    tuck=vec2(fold.x,1.-fold.y);
+    #endif
     #ifdef JOINERY
     corner=localEdge;extent=edgeSize;
     #endif
@@ -116,6 +138,7 @@ export function paint(gltf,meta,scene,renderer){
       ${focusFalloff}
       #endif
       ${brush}
+      ${surfaceTools}
       ${timberMotion}
       ${pen}
       uniform vec3 ray,halfBlock,foot;
@@ -265,6 +288,8 @@ export function paint(gltf,meta,scene,renderer){
      #ifdef SKY
        col=vec3(1.1,.96,.78);
      #endif
+     ${rawDough}
+     ${casserole}
      ${crease(profile)}
      ${joinery}
      geom=vec4(formN.xy*.5+.5,k,edge);
@@ -360,6 +385,7 @@ export function paint(gltf,meta,scene,renderer){
  sun.castShadow=true
  const shadow=sun.shadow;shadow.mapSize.set(2048,2048);shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
  function relight(p,r){
+  u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)
   Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:11})
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true

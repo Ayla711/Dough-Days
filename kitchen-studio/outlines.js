@@ -13,7 +13,7 @@ export function areas(key, name) {
    if(name==='brass'||name==='8c532a'||name==='steel')return body
    return name==='milk'?seam:[0,0,0,0]
   case 'Plate': case 'Bowl': return base
-  case 'Pot':return name==='loop'?[0,1,1,0]:base
+  case 'Pot':return name==='loop'?[0,1,1,0]:name==='iron'?[0,1,0,1]:base
   case 'Knead': case 'Rise': return body
   case 'PotLid': return name==='brass' ? seam : body
   case 'Bread': case 'Remainder':
@@ -219,19 +219,7 @@ const accents = {
    float dry=smoothstep(-.69,.57,drift+.42-.85*light);
    line=.52*nib(row-49.,width*.81)*smoothstep(.1,.66,facing)*dry;
  `,
- lid: `
-   float r=length(mm.xy-vec2(-1824.,147.));
-   float bead=r-(r<104.?96.:r<120.?113.:128.);
-   line=.6*nib(bead-1.94,width)*smoothstep(.12,.63,N.y);
- `,
- knob: `
-   line=.88*nib(pos.y-1.102,width)*nearSide;
- `,
- pot: `
-   float r=length(mm.xy-vec2(-1824.,147.));
-   line=.88*nib(r-142.,width)*smoothstep(114.,125.,mm.z);
-   line=max(line,.6*nib(pos.y-1.044,width)*nearSide*step(r,141.));
- `
+
 }
 export function structure(key,name){
  switch(name){
@@ -240,14 +228,12 @@ export function structure(key,name){
   case 'cf8042':return 'roller'
   case '743823':case 'b36b35':return 'grip'
   case 'clay':return key==='Tea'?'cup':null
-  case 'milk':return ({Tea:'saucer',Plate:'plate',PotLid:'lid'})[key]
+  case 'milk':return ({Tea:'saucer',Plate:'plate'})[key]
   case '948241':return 'crock'
   case 'fff2cc':return key==='Bowl'?'bowlLip':null
   case 'tex_crust':return 'toast'
   case '74314a':return 'fig'
   case 'tex_country':return 'loaf'
-  case 'brass':return key==='PotLid'?'knob':null
-  case 'enamel':return key==='Pot'?'pot':null
  }
 }
 export function crease(profile){
