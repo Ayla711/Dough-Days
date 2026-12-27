@@ -30,6 +30,8 @@ async function start() {
   const lens = new T.PerspectiveCamera(29.8, ratio, 0.01, 40)
   lens.fov = 2 * Math.atan(Math.tan(14.9 * Math.PI / 180) * Math.max(1, 1.28 / ratio)) * 180 / Math.PI
   lens.updateProjectionMatrix()
+  // The game's camera, which has no perspective.
+  const level = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
 
   // ?px=1920 draws at exactly that many pixels across whatever the window's size, for stills.
   const px = +query.get('px') || 0
@@ -53,7 +55,14 @@ async function start() {
       lighted = true
     }
     const at = pose(shot, time)
-    const cam = lens
+    const cam = at.width ? level : lens
+    if (at.width) {
+      level.right = at.width / 2
+      level.left = -level.right
+      level.top = level.right / ratio
+      level.bottom = -level.top
+      level.updateProjectionMatrix()
+    }
     const aim = world(at.target)
     cam.position.copy(world(at.eye))
     cam.up.set(0, 1, 0)
