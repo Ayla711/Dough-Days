@@ -14,7 +14,7 @@ def hook(x):
     pts+=[(x,331,1412)]
     pts+=[(x,318+13*cos(t),1404-13*sin(t)) for t in [i*3.54/18 for i in range(19)]]
     tube('S hook',pts,2.5,'polished',n=9)
-    egg('Hook stop',pts[-1],(3.4,3.4,3.4))
+    egg('Hook stop',pts[-1],(3.4,3.4,3.4),'polished')
 for x in [-979,-856,-743,-617,-501,-353]:hook(x)
 
 def linen(x,length,width,phase,ma):
