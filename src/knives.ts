@@ -25,8 +25,8 @@ import {
 //   public/props/spreading-knife.glb
 //
 // These are the kitchen scene's own knives, exported unchanged: each is what
-// the scene's `knife()` builds (kitchen-studio/props.py on the branch
-// backup/kitchen-studio-v14, at 0ca4178), called at the origin with no turn
+// the scene's `knife()` builds (kitchen-studio/props.py in this repository,
+// as merged into main at afd0649), called at the origin with no turn
 // and exported alone with the scene's export settings. To take a newer
 // model, replace the file; nothing else has to change. Should a file be
 // missing or fail to load, a plain grey block of the same size and pose is
