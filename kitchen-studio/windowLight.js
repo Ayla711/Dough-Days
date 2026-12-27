@@ -101,14 +101,18 @@ export const windowTint = `
  {
    vec3 toWindow=(pos-vec3(.59,1.54,-.36))*vec3(.88,.85,1.05);
    float reach=1.-smoothstep(.44,1.95,length(toWindow));
-   float direct=ddLight*smoothstep(.015,.44,ndl);
+   float frontLight=smoothstep(.015,.44,ndl);
+   float direct=ddLight*frontLight;
    float amber=reach*direct;
    float blue=(1.-direct)*(.32+.38*(1.-reach))
-             +.30*(1.-ddLight)*smoothstep(.015,.68,ddCast.y);
+             +.30*frontLight*(1.-ddLight)*smoothstep(.015,.68,ddCast.y);
    float value=clamp(dot(col,vec3(.213,.715,.072)),0.,1.);
    float pigment=value*(1.-value);
-   col+=amber*(col*vec3(.058,.003,-.082)+pigment*vec3(.041,.014,.0));
-   col+=blue*(col*vec3(-.12,-.031,.097)+pigment*vec3(.007,.033,.183));
+   vec3 driftTone=amber*(col*vec3(.058,.003,-.082)+pigment*vec3(.041,.014,.0))
+                 +blue*(col*vec3(-.12,-.031,.097)+pigment*vec3(.007,.033,.183));
+   // Keep the white of the glaze and roll off a saturated channel before clipping.
+   driftTone*=1.-smoothstep(.67,1.,value);
+   col+=min(driftTone,max(vec3(0.),1.-col));
  }
  #endif
 `
