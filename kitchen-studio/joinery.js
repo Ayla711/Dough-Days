@@ -53,7 +53,9 @@ export const joinery=`
   vec3 mid=(delta-radius*.292893)*b-(delta.yzx-radius*.292893)*a;
   vec3 outer=(delta-radius)*abs(b)+(delta.yzx-radius)*abs(a)+radius*norm;
   vec3 seen=min(a,b);
-  vec3 path=mix(outer,mid,step(vec3(.0),seen))/norm;
+  // As the eye passes a grazing angle the two paths coincide gradually.
+  vec3 tangent=mix(vec3(-1.),vec3(1.),step(a,b))*outer;
+  vec3 path=mix(tangent,mid,smoothstep(vec3(0.),vec3(.18),seen))/norm;
   // The path is already a view-plane distance. Its derivative is undefined
   // where the nearest side changes at the middle of a panel. Use the camera
   // footprint at this depth so those changes can never leave a false seam.
@@ -81,6 +83,10 @@ export const joinery=`
   vec3 w=clamp(sheetScale,.74,1.75)*level*(.686+.489*shadow+.157*drag)*(.71+.29*detail);
   // The silhouette has coverage on the inside only.
   w*=1.+.39*(1.-smoothstep(vec3(-.16),vec3(.07),seen));
+  #ifdef COUNTER
+    // A little more weight on the shadowed underside of the overhang.
+    w.y*=1.+.25*step(.0,side.z)*step(side.y,-.5);
+  #endif
   vec3 pen=(1.-smoothstep(w-.64,w+.64,px))*live;
   pen*=clamp(.77+.185*shadow+.087*drag-.06*light,.0,.98);
   float mark=max(pen.x,max(pen.y,pen.z));

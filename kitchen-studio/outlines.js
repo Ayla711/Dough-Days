@@ -108,7 +108,7 @@ const accents = {
    float inner=length(max(c,0.))+min(max(c.x,c.y),0.)-43.;
    line=.88*nib(inner,width)*smoothstep(-4.,6.,mm.z);
    line=max(line,.77*nib(mm.z-2.7,width)*nearSide*step(12.,inner));
-   line=max(line,.46*nib(mm.z+125.,width*.82)*nearSide);
+   line=max(line,.46*nib(mm.z+125.,width*.82)*nearSide*step(inner,-4.));
  `,
  board: `
    // Signed distance to the rounded plank in props.py. The grip joins the
