@@ -1,6 +1,6 @@
 # Codex handoff: opening CG and onboarding renders
 
-2026-12-25, revised 2026-12-26 · for Ayla, written by Claude · checked against kitchen-studio on backup/kitchen-studio-v14 at commit 74c1d5a · cameras played in the scene from branch claude/project-thread-79nn9l
+2026-12-25, revised 2026-12-27 · for Ayla, written by Claude · checked against kitchen-studio on backup/kitchen-studio-v14 at commit afd0649 (version 15.3.0) · cameras played in the scene from branch claude/project-thread-79nn9l
 
 Files beside this document: `storyboard.png`, `camera-paths.png`, `onboarding-flow.png`, `ref-game-knead-view.jpg`, and the camera preview `previs-frames-1.jpg`, `previs-frames-2.jpg`, `previs.mp4`.
 
@@ -12,9 +12,11 @@ It also needs two models that already exist in the scene, the bread knife and th
 
 **What changed in this revision (2026-12-26).** Ayla restored Codex’s work to that branch and asked for the plan to be checked against it. Claude read the whole `kitchen-studio` folder at commit `74c1d5a`, read only, and looked at the 30 rendered views in its kit. The cameras are now given in the scene’s own coordinates and start from its own views. Four of the film’s stages already exist in the scene (knead, rise, slice, serve), so the bare dough is no longer new work. Six stages are still to be modelled, or five if s11 shows the Dutch oven closed, as it stands now. Ayla wants the Dutch oven in the full bake (2026-12-26), so the bake shot is built round the pot. Shot ids, lengths and file names are unchanged.
 
+**Rechecked on 2026-12-27.** Ayla shared the kitchen at commit `afd0649` (version 15.3.0) as the version whose models are fairly settled; some rendering effects will still be tuned. Claude read it again, read only, and played all 14 cameras in it. Nothing the shots stand on has moved: the stages, the five views, the sun, the worktop, the rolling pin, the jars, the side board, both knives and the pot are where they were. What is new is detail and finish, listed at the end of The scene as read. No new stage has been modelled, so the same six are still to do. Three end frames were adjusted to the new models: s12 and s13 leave the caption more room, and s14 is a little wider because the kneaded dough is wider.
+
 **Division of work (Ayla, 2026-12-23).** 3D modelling and rendering belong to Codex only. Claude builds the web page and the onboarding flow and wrote this plan. Since 2026-12-26 Claude also builds the film’s camera moves inside the scene, on a branch of its own. Claude does not edit or rebuild any model, material or texture, and pushes nothing to the kitchen branch.
 
-**How firm the numbers are.** Positions and sizes are copied from the scene’s source at that commit, and Ayla calls them close to final (2026-12-26). Materials and textures are not final, and neither is the detail of the knives; none of that moves a camera. Every camera in the table has been played in the scene itself: the page in `kitchen-studio/film/` on branch `claude/project-thread-79nn9l` loads the kit’s models and draws them with the kitchen’s own shading and ink. The start and end frames it gives are in `previs-frames-1.jpg` and `previs-frames-2.jpg`, and the whole film at low resolution in `previs.mp4`. The “in frame” notes were first worked out on paper and agree with those frames. If a frame of the final film looks different from its note, the note’s intent wins. Report the camera actually used.
+**How firm the numbers are.** Positions and sizes are copied from the scene’s source at `afd0649`. Ayla called them close to final on 2026-12-26 and calls this version’s models fairly settled (2026-12-27). Materials, textures and rendering effects are still being tuned, and the detail of the knives is not final; none of that moves a camera. Every camera in the table has been played in the scene itself: the page in `kitchen-studio/film/` on branch `claude/project-thread-79nn9l` loads the kit’s models and draws them with the kitchen’s own shading and ink. The start and end frames it gives are in `previs-frames-1.jpg` and `previs-frames-2.jpg`, and the whole film at low resolution in `previs.mp4`; all three were made again at this commit. The “in frame” notes agree with those frames. If a frame of the final film looks different from its note, the note’s intent wins. Report the camera actually used.
 
 **Order of work for Codex**
 
@@ -25,9 +27,9 @@ It also needs two models that already exist in the scene, the bread knife and th
 
 ## The scene as read
 
-All of this comes from `kitchen-studio` at commit `74c1d5a` (package version 14.1.0), the tip of the branch at 03:54 UTC on 2026-12-26. The kit and its 30 views were packed two commits earlier, at `7093e7f`. The two commits since reshape the linen towel, the pantry jars and the butter’s lines; they move nothing the shots depend on. This section is here so that the plan and the scene can be compared line by line.
+All of this comes from `kitchen-studio` at commit `afd0649` (package version 15.3.0), the version Ayla shared on 2026-12-27 and the tip of the branch that day. Its kit was packed one commit earlier, at `2183409`; the tip only adds the kit. An earlier revision of this plan was read at `74c1d5a` (version 14.1.0), and what has changed since then is listed at the end of this section. This section is here so that the plan and the scene can be compared line by line.
 
-**Source and outputs.** `build.py` runs in Blender and includes `bouquet.py`, `kitchen.py`, `props.py`, `bread.py` and `export.py`. Modelling is in millimetres, Z up. `pigments.cjs` paints the textures. The build writes `stages.glb` (every stage), `Dough-Days.glb` (rise stage), `Dough-Days-Serve.glb`, `Dough-Days.blend`, `scene.json` and `parts.csv` into `studio/`, which git ignores. The viewer is `index.html` with `studio.js`, `draw.js` (cel shading), `ink.js` (ink lines, depth blur) and `occlusion.js` (bouquet contact shadows); `bundle.cjs` also writes it as the single offline file `Kitchen.html`. `capture.cjs` photographs the 30 views named in `views.txt` at 1200 x 800, `verify.cjs` tests the offline viewer, `pack.py` packs everything into `Dough-Days-kit.zip`, which is committed, and `save.py` makes the branch’s checkpoints and backups. `README.md` and `AGENTS.md` hold the branch’s own rules.
+**Source and outputs.** `build.py` runs in Blender and includes `kitchen.py` (with `range.py`, `casserole.py` and `rail.py`; `cabinetry.py` holds the cabinet fronts), `bouquet.py`, `props.py` (with `coffee.py`), `bread.py` (with `dough.py`, `loaf.py` and `serving.py`) and `export.py`. Modelling is in millimetres, Z up. `pigments.cjs`, `timber.cjs` and `oven.cjs` paint the textures. The build writes `stages.glb` (every stage), `Dough-Days.glb` (rise stage), `Dough-Days-Serve.glb`, `Dough-Days.blend`, `scene.json` and `parts.csv` into `studio/`, which git ignores. The viewer is `index.html` with `studio.js`. Its look is made in the browser by `draw.js` with `finish.js`, `brush.js`, `joinery.js`, `outlines.js`, `pantry.js`, `kitchenFinish.js`, `breakfast.js` and `windowLight.js` (shading, pen lines, window light), `occlusion.js` (bouquet contact shadows), `ink.js` (ink pass, depth blur) and `steam.js` (the coffee’s steam). `bundle.cjs` also writes the viewer as the single offline file `Kitchen.html`, which now carries the four stages’ models inside itself; the kit no longer holds a separate `stages.glb`, and `python3 save.py restore studio` writes one back out and checks it. `capture.cjs` photographs the 36 views named in `views.txt` at 1200 x 800, `verify.cjs` tests the offline viewer, `pack.py` packs everything into `Dough-Days-kit.zip`, which is committed, and `save.py` makes the branch’s checkpoints and backups. `README.md` and `AGENTS.md` hold the branch’s own rules.
 
 **Axes.** `scene.json` and the GLB files are in metres. X runs to the right as seen from the front of the counter, Y runs toward the back wall, Z is up. The viewer and the GLB use Y up, so a scene point (x, y, z) is (x, z, -y) there. The worktop’s surface is at Z = 0.900. Every stage is laid at the stage centre, (0, -0.102, 0.900). All coordinates below are scene metres.
 
@@ -38,23 +40,23 @@ All of this comes from `kitchen-studio` at commit `74c1d5a` (package version 14.
 | Sink, then hob and oven | To the left: sink X -1.28 to -0.60; hob and oven X -2.01 to -1.29; left wall at X -2.13. The room is a cutaway: it has no wall to the right of the side table and no ceiling, and past the floor’s edge at X 1.26 there is only the sky plane and the page’s cream paper |
 | Window | In the back wall behind the right half of the worktop and the side table: X 0.0 to 1.21, Z 1.07 to 2.30. The wall to its left is tiled |
 | Sun | One light, direction (0.455, 0.455, 0.766): from the back right, 50° up, through the window. Shadows fall toward the front left |
-| Bouquet and cloth | Left of the stage centre: flower heads round (-0.38, 0.04), paper and a linen tea towel behind them to Y 0.33 |
+| Bouquet and cloth | Left of the stage centre: flower heads round (-0.38, 0.04), paper and a linen tea towel behind them to Y 0.35 |
 | Rolling pin | On the worktop to the right of the stage centre, on a diagonal from (0.11, 0.21) to (0.38, -0.10), 41 cm long |
-| Tea cup | (0.50, 0.04) |
+| Coffee cup | (0.50, 0.04) |
 | Sugar and salt jars, butter dish | On the side table: (0.70, 0.18), (0.84, 0.13), (1.03, 0.20) |
 | Butter knife (`Spreader`) | On the side table beside the butter, from (1.13, 0.17) to (1.20, 0.00), 18 cm long. Always there |
 | Side board with the bread knife | Walnut board at (0.94, -0.20) on the side table in the knead, rise and serve stages, the bread knife lying on it, 37 cm long |
-| Dutch oven | On the hob at (-1.82, 0.15): white enamel, 28 cm across and 11 cm high without its lid, 25 cm across and 10 cm deep inside. The viewer’s 揭开锅盖 button takes the lid off |
-| Also fixed | Shelf with four jars and a towel over the sink, a rosemary pot on the window sill |
+| Dutch oven | On the hob at (-1.82, 0.15): white enamel, 28 cm across and 11 cm high without its lid, 26 cm across at the rim and 10 cm deep inside, with a bare iron rim and pale enamel within. The viewer’s 揭开锅盖 button takes the lid off |
+| Also fixed | Shelf with jars over the sink. Under it on the tiled wall, a rail with a ladle, a spatula, a whisk and two linen towels on hooks, from X -1.07 to -0.20 and Z 1.05 to 1.46 |
 
 **Stages** (the viewer’s 制作阶段 buttons). Everything above is always shown; a stage adds:
 
 | Stage | What it adds at the stage centre |
 | --- | --- |
-| `knead` | A bare mound of dough on the wood, 25 cm across and 7 cm high |
+| `knead` | A bare mound of folded dough on the wood, 27 by 24 cm and 9 cm high |
 | `rise` | The olive stoneware bowl with the risen dough domed above its rim |
-| `slice` | A walnut board with half the loaf (currants in the crumb, two scored cuts), one slice lying in front of it, and the bread knife on the worktop in front of the board |
-| `serve` | A blue-rimmed plate with a fig and pistachio tartine; the rest of the loaf goes to the side board |
+| `slice` | A walnut board with half the loaf (cranberries and walnuts in the crumb, two scored cuts), one slice lying in front of it, and the bread knife on the worktop in front of the board |
+| `serve` | A scalloped plate, 31 cm across, with a fig and pistachio tartine on a slice of the same loaf; the rest of the loaf goes to the side board |
 
 **Views.** The viewer’s five tabs, from `export.py`, and its close-ups, from `studio.js`. Azimuth and elevation are explained under Shot and camera table.
 
@@ -66,20 +68,30 @@ All of this comes from `kitchen-studio` at commit `74c1d5a` (package version 14.
 | B 斜俯视 | Perspective, from (0.533, -0.864, 1.380) to (0, -0.102, 0.966): azimuth 35°, elevation 24°, 1.018 m away, lens 45.1 mm (29.8° top to bottom) |
 | 光路 `sun` | Orthographic, from (2.848, -2.701, 2.555) to (0.22, 0.12, 1.28), scale 3.72 |
 | 餐盘与木板同框 `table` | Orthographic, target (0.526, -0.113, 0.946), azimuth -14°, elevation 35°, 1.64 m wide |
-| 近看 close-ups | Orthographic, aimed at the object’s middle. Azimuth and elevation: window 4° and 8°, bowl 20° and 23°, bread 13° and 32°, board 18° and 46°, tartine 18° and 46°, pot 20° and 31°, rolling pin 15° and 48°, butter 6° and 52°, spreader -25° and 55° |
+| 近看 close-ups | Orthographic, aimed at the object’s middle. Azimuth and elevation: window 4° and 8°, bowl 20° and 23°, bread 13° and 32°, board 18° and 46°, tartine 13° and 49°, pot 20° and 31°, rolling pin 15° and 48°, butter 6° and 52°, spreader -25° and 55°, towel rail 10° and 6°, sink 5° and 9°, worktop 19° and 6°, side table 21° and 8°, oven 12° and 10°, hob 19° and 40° |
+
+**What changed between `74c1d5a` and `afd0649`.** Compared object by object from the two kits’ `parts.csv` and `scene.json`.
+
+- **The same:** the four stages and their names, the five views, the sun, the stage centre, the worktop and side table, the window, the rolling pin, the sugar and salt jars, the butter knife, the walnut boards and all four bread knives, the bouquet, the shelf, and the Dutch oven’s place and outer size.
+- **Rebuilt in place, same footprint:** the hob and oven (white enamel, burners, grates, an oven door), the sink’s cabinet, the cabinet fronts under the worktop (framed doors, drawers, brass pulls), and the Dutch oven (cast handles, ribs on the lid, a bare iron rim and pale enamel inside when the lid is off).
+- **New on the wall:** a rail with hooks, utensils and two towels under the shelf, in place of the single hanging towel.
+- **Gone:** the rosemary pot on the window sill.
+- **Changed size or shape:** the butter block is smaller, 9 by 6 by 4 cm, on a dish of 19 by 14 cm at the same place. The kneaded dough is a folded mound of 27 by 24 cm and 9 cm high, where it was 25 cm round and 7 cm high. The half loaf is 23 cm across and 11 cm high (it was 12.7 cm high), ends 3 cm nearer the front, and its crumb has cranberries and walnuts. The plate is scalloped and 31 cm across (it was 29 cm). The tartine is now a slice of that loaf, 23 by 14 cm. The tea is coffee, with steam that the viewer animates.
+- **Views:** six new close-ups (towel rail, sink, worktop, side table, hob, oven), and the tartine’s close-up is now 13° and 49°.
+- **Viewer code:** `paint()` in `draw.js` now also returns `focus` and `pixelSize`, which `makeInk()` takes; shadows use a new window-light pass unless the address has `?shadows=classic`. The film page follows both.
 
 ## Verify first
 
 The branch answers most of what the first version of this list asked. What it cannot answer is in the last column.
 
-| # | Check | What the branch shows at `74c1d5a` | Still to record in the report |
+| # | Check | What the branch shows at `afd0649` | Still to record in the report |
 | --- | --- | --- | --- |
-| 1 | Which scene is the latest | `kitchen-studio` on `backup/kitchen-studio-v14`, version 14.1.0. Its README says it was rebuilt from the pictures, sizes and shapes kept in the session: the old project files and the version 13 screenshots were not recovered, and some geometry, wood grain, materials and ink lines were made again. It supersedes the local `Dough-Days.glb` of 2026-12-22 | The commit rendered from |
-| 2 | The failed command | The scripts and logs of the old session are gone. The branch now has `npm run build`, `npm run views`, `npm run verify` (an offline test of the viewer) and `npm run backup`, which reads the pushed kit back and checks it. One commit is named “Archive verified kitchen kit” | The result of `npm run verify` after the new stages are added |
-| 3 | The offline pack | `Dough-Days-kit.zip` (45 MB) is committed with its checksum, and the checksum matches. It holds the offline `Kitchen.html`, the picture gallery `ink.html`, the Blender file, three GLB files, `scene.json`, `parts.csv`, 30 rendered views and the source. It was packed at `7093e7f`, so it does not yet hold the two newest commits | Nothing for the film. Claude did not open `Kitchen.html` |
-| 4 | The v14 visual points | In code: `bouquet.py` asserts that the lowest leaf, petal and paper rest within 1 mm of the wood (the README gives 0.17, 0.47 and 0.36 mm) and that every stem joins its calyx; `draw.js` draws the butter’s lines where its visible faces meet; `occlusion.js` gives the bouquet its contact shadow. The kit’s views of the bouquet and the butter show the state two commits back | Ayla’s eye on the rebuilt look. That is not this plan’s to judge |
+| 1 | Which scene is the latest | `kitchen-studio` on `backup/kitchen-studio-v14`, version 15.3.0, which Ayla names as the version to work from (2026-12-27). Its README says it was rebuilt from the pictures, sizes and shapes kept in the session: the old project files and the version 13 screenshots were not recovered, and some geometry, wood grain, materials and ink lines were made again. It supersedes the local `Dough-Days.glb` of 2026-12-22 | The commit rendered from |
+| 2 | The failed command | The scripts and logs of the old session are gone. The branch has `npm run build`, `npm run views`, `npm run verify` (an offline test of the viewer) and `npm run backup`, which reads the pushed kit back and checks it. The tip is named “Archive verified kitchen kit for 2183409” | The result of `npm run verify` after the new stages are added |
+| 3 | The offline pack | `Dough-Days-kit.zip` (102 MB) is committed with its checksum, and the checksum matches. It holds the offline `Kitchen.html` with the four stages’ models inside it, the picture gallery `ink.html`, the Blender file, two GLB files, `scene.json`, `parts.csv`, 36 rendered views and the source. It was packed at `2183409`, one commit before the tip | Nothing for the film. Claude took the models out of `Kitchen.html` the way `save.py` does, and they match `stages.glb.sha256` |
+| 4 | The v14 visual points | In code: `bouquet.py` asserts that the lowest leaf, petal and paper rest within 1 mm of the wood (the README gives 0.17, 0.47 and 0.36 mm) and that every stem joins its calyx; `draw.js` draws the butter’s lines where its visible faces meet; `occlusion.js` gives the bouquet its contact shadow. The kit’s views show all three as built | Ayla’s eye on the look. That is not this plan’s to judge |
 | 5 | Repository state | The branch differs from `main` only inside `kitchen-studio/`. No symlink into the game, no change to `PLAN.md`. `AGENTS.md` forbids force pushes, merging to `main` and deploying as part of a kitchen backup | Nothing. Keep film work off `main` until the delivery (see Delivery) |
-| 6 | Cameras and layout | Answered above, under The scene as read | Only what has changed since `74c1d5a` |
+| 6 | Cameras and layout | Answered above, under The scene as read | Only what has changed since `afd0649` |
 
 ## Opening film storyboard
 
@@ -95,7 +107,7 @@ The film is the onboarding. It runs 46.5 seconds in three acts: the kitchen, one
 
 4. **s04 Knead, 3.0 s.** View B, pushing in on the bare dough. Web text: “Knead. Press and pull the dough into shape.”
 5. **s05 Stretch, 3.0 s.** From steeply above: the dough rolled into a sheet, the rolling pin lying across it. Web text: “Stretch. Roll it into a sheet.”
-6. **s06 Fill, 3.0 s.** From above and closer: butter spread over the sheet and currants scattered on it, the same currants as in the cut loaf. Web text: “Fill. Spread and sprinkle what you like.”
+6. **s06 Fill, 3.0 s.** From above and closer: butter spread over the sheet and dried cranberries and walnut pieces scattered on it, the same as in the cut loaf. Web text: “Fill. Spread and sprinkle what you like.”
 7. **s07 Fold and roll, 3.0 s.** Low, from the end of the roll: the sheet rolled up most of the way, its spiral toward the camera. Web text: “Fold and roll. Fold it like a letter, then roll it up.”
 8. **s08 Rise, 3.0 s.** The dough domed in the olive bowl, in the viewer’s own close-up of the bowl. Web text: “Rise. Let it rest.”
 9. **s09 Shape and proof, 3.0 s.** The tightened round loaf resting seam up in a floured cane basket. Web text: “Shape and proof. Draw it tight, then rest it in the basket.”
@@ -123,12 +135,12 @@ The sketches show the end framing of each shot, not the look. Dough and bread ar
 | The kitchen | every shot | Yes | Everything listed under The scene as read |
 | `knead` | s01 to s04, s14 | Yes | The bare dough mound |
 | `stretch` | s05 | New | The dough as a sheet of about 36 by 26 cm, under 1 cm thick, rounded corners, long side along X, centred on the stage centre. The rolling pin lies across it on a diagonal, so the fixed `Pin` is hidden in this stage |
-| `fill` | s06 | New | The same sheet with a thin butter-coloured spread to about 2 cm from its edge and currants scattered on it. No jar or spoon is needed |
+| `fill` | s06 | New | The same sheet with a thin butter-coloured spread to about 2 cm from its edge and dried cranberries and walnut pieces scattered on it. No jar or spoon is needed |
 | `roll` | s07 | New | The sheet rolled up along X into a log of about 26 by 8 cm, the last 8 cm still lying flat toward the front, the spiral showing at the +X end |
 | `rise` | s08 | Yes | Bowl and risen dough |
 | `proof` | s09 | New, with a new prop | A round cane basket of about 23 cm across and 8.5 cm high, floured, a round loaf lying seam up inside it |
-| `score` | s10 | New | The raw round loaf on the wood, about 23 cm across and 9 cm high, dusted with flour, with the same curved cuts as the `Scoring` of the baked loaf |
-| `bake` | s11 | New. Until it exists, s11 shows the pot closed | The Dutch oven on the hob with its lid off and the whole baked loaf inside it: the `Half loaf` of `bread.py` made whole, 23 by 23 by 12 cm, sitting on the pot’s floor so that its crown stands about 2 cm above the rim. The lid lies on the hob to the pot’s right, knob up |
+| `score` | s10 | New | The raw round loaf on the wood, about 23 cm across and 9 cm high, dusted with flour, with the same two cuts as the baked loaf. They are no longer a mesh of their own: the old `Scoring` is now part of the loaf’s own surface |
+| `bake` | s11 | New. Until it exists, s11 shows the pot closed | The Dutch oven on the hob with its lid off and the whole baked loaf inside it: the `Half loaf` of `bread.py` made whole, 23 cm across and 11 cm high, sitting on the pot’s floor so that its crown stands about 1 cm above the rim. The lid lies on the hob to the pot’s right, knob up |
 | `slice` | s12 | Yes | Board, half loaf, slice, bread knife |
 | `serve` | s13 | Yes | Plate and tartine; loaf and bread knife on the side board |
 
@@ -145,20 +157,20 @@ Each camera is given the way `studio.js` gives its close-ups: a target, two angl
 
 | Shot | Stage | Screen time, film length | Camera at start | Camera at end | In frame |
 | --- | --- | --- | --- | --- | --- |
-| s01 Window light | `knead` | 0.0 to 3.5 s; 4.1 s, 123 frames | Perspective. Target (0.56, 0.36, 1.74), azimuth 3°, elevation 6°, distance 1.55 | Target (0.30, -0.02, 0.95), azimuth 3°, elevation 24°, distance 2.0 | Start: the window, with a strip of wall and the shelf’s end at the far left, its two inner posts at 30 and 76 across and its right post at the frame’s edge. End: dough at 33 / 54, bouquet at 16 / 46, rolling pin and tea cup in the middle, jars and butter at the upper right, the board with the bread knife at 87 / 61, the window’s sill along the top. The worktop’s front edge lies about 74 down, with plain drawer fronts under it for the caption. Both frames stay inside the room, which has no wall to the right of X 1.30 |
+| s01 Window light | `knead` | 0.0 to 3.5 s; 4.1 s, 123 frames | Perspective. Target (0.56, 0.36, 1.74), azimuth 3°, elevation 6°, distance 1.55 | Target (0.30, -0.02, 0.95), azimuth 3°, elevation 24°, distance 2.0 | Start: the window, with a strip of wall and the shelf’s end at the far left, its two inner posts at 30 and 76 across and its right post at the frame’s edge. End: dough at 33 / 54, bouquet at 16 / 46, rolling pin and coffee cup in the middle, jars and butter at the upper right, the board with the bread knife at 87 / 61, the window’s sill along the top. The worktop’s front edge lies about 74 down, with plain drawer fronts under it for the caption. Both frames stay inside the room, which has no wall to the right of X 1.30 |
 | s02 Along the counter | `knead` | 3.5 to 7.5 s; 5.2 s, 156 frames | Perspective. Camera at (1.20, -0.60, 1.06) looking at (0.90, 0.12, 0.97) | Camera at (0.42, -0.66, 1.08) looking at (-0.02, -0.02, 0.96) | The camera travels 0.8 m to the left, 16 to 18 cm above the wood and a little in front of the counter’s edge. Start: butter dish at 69 / 56, butter knife to its right, sugar and salt to its left, the bread knife along the bottom, the window blurred behind, the room’s right end at 96 across. End: dough at 46 / 59, bouquet behind it at 23 / 43, the rolling pin’s far end at the right |
 | s03 The tools | `knead` | 7.5 to 10.5 s; 4.2 s, 126 frames | Orthographic. The `table` view: target (0.526, -0.113, 0.946), azimuth -14°, elevation 35°, width 1.64 | Target (0.66, -0.07, 0.94), same angles, width 1.36 | All three tools whole from start to end. End: rolling pin from 6 / 41 to 31 / 58, bread knife on its board from 59 / 54 to 86 / 51, butter at 72 / 24 with the butter knife from 80 / 27 to 87 / 38. The dough leaves at the left edge |
 | s04 Knead | `knead` | 10.5 to 13.5 s; 4.2 s, 126 frames | Perspective. View B as it is: target (0, -0.102, 0.966), azimuth 35°, elevation 24°, distance 1.018 | Same, distance 0.80 | The dough in the middle, a third of the width at the end. Bouquet behind it to the left, the rolling pin’s far end to the right |
 | s05 Stretch | `stretch`, new | 13.5 to 16.5 s; 4.2 s, 126 frames | Orthographic. Target (0, -0.102, 0.91), azimuth 0°, elevation 68°, width 0.80 | Azimuth 8°, same elevation, width 0.70 | The sheet about half the width of the frame, the rolling pin across it, floured wood round it |
-| s06 Fill | `fill`, new | 16.5 to 19.5 s; 4.2 s, 126 frames | Orthographic. Target (-0.05, -0.102, 0.91), azimuth 12°, elevation 50°, width 0.56 | Target (0.05, -0.102, 0.91), same angles and width | A drift across the filling: spread, currants, the clean margin at the sheet’s edge |
+| s06 Fill | `fill`, new | 16.5 to 19.5 s; 4.2 s, 126 frames | Orthographic. Target (-0.05, -0.102, 0.91), azimuth 12°, elevation 50°, width 0.56 | Target (0.05, -0.102, 0.91), same angles and width | A drift across the filling: spread, cranberries and walnuts, the clean margin at the sheet’s edge |
 | s07 Fold and roll | `roll`, new | 19.5 to 22.5 s; 4.2 s, 126 frames | Perspective. Target (0, -0.102, 0.94), azimuth 62°, elevation 14°, distance 0.75 | Azimuth 47°, same elevation and distance | The spiral end sharp in front, the roll running away to the left, the bouquet soft behind it. The rolling pin crosses the right edge of the frame |
 | s08 Rise | `rise` | 22.5 to 25.5 s; 4.2 s, 126 frames | Orthographic. The bowl’s close-up, wider: target (0, -0.102, 0.95), azimuth 20°, elevation 23°, width 0.66 | Same, width 0.53 | End: the bowl’s rim from 25 to 75 across, the top of the dough at 18 down, the bowl’s foot at 72 down |
 | s09 Shape and proof | `proof`, new | 25.5 to 28.5 s; 4.2 s, 126 frames | Orthographic. Target (0, -0.102, 0.94), azimuth -18°, elevation 38°, width 0.60 | Azimuth -5°, same elevation, width 0.54 | The basket a little under half the width, loaf seam up, cane rings and flour |
 | s10 Dust and score | `score`, new | 28.5 to 31.5 s; 4.2 s, 126 frames | Orthographic. Target (0, -0.102, 0.95), azimuth 8°, elevation 58°, width 0.58 | Same angles, width 0.50 | The floured top of the loaf with its cuts, flour on the wood round it |
 | s11 Bake | `bake`, new | 31.5 to 35.0 s; 4.7 s, 141 frames | Orthographic. The pot’s close-up, wider: target (-1.824, 0.147, 1.00), azimuth 20°, elevation 31°, width 0.86 | Target (-1.80, 0.13, 1.02), azimuth 12°, elevation 44°, width 0.68 | Start: the pot in the middle, a third of the frame wide, the loaf’s crown above its rim, the lid at the lower right. End: the camera has risen to look into the pot, whose rim runs from 27 to 67 across and 14 to 65 down, with the crust and its opened cuts in the middle and the lid leaving the frame. Without the `bake` stage: the same start in any stage with the lid on, closing to width 0.72 without a change of angle |
-| s12 Slice | `slice` | 35.0 to 38.5 s; 4.7 s, 141 frames | Orthographic. The board’s close-up, moved 4 cm toward the front: target (-0.04, -0.14, 0.91), azimuth 18°, elevation 46°, width 1.05 | The bread’s close-up: target (0, -0.09, 0.98), azimuth 13°, elevation 32°, width 0.50 | Start: the whole board with its grip, loaf, slice, and the bread knife from 33 / 63 to 65 / 83. End: the cut face at 50 / 45, the loaf’s top at 17 down, the slice lying in front at 79 down |
-| s13 Top and serve | `serve` | 38.5 to 42.0 s; 4.7 s, 141 frames | Orthographic. The `table` view: target (0.526, -0.113, 0.946), azimuth -14°, elevation 35°, width 1.64 | The tartine’s close-up: target (0, -0.102, 0.93), azimuth 18°, elevation 46°, width 0.56 | Start: plate at the left (10 to 27 across), the rest of the loaf on the side board at 75 / 45, butter at 75 / 24, butter knife from 82 / 27 to 88 / 36. End: the plate from 25 to 75 across, the tartine in the middle |
-| s14 Your turn | `knead` | 42.0 to 46.5 s; 5.7 s, 171 frames | Orthographic. Target (0, -0.102, 0.94), azimuth 35°, elevation 24°, width 0.62 | Target (0, -0.102, 0.926), azimuth 0°, elevation 31°, width 0.79. At rest for the last 1.0 s (30 frames) | End: the game’s view. The dough spans 34 to 66 across and sits 48 down. The rolling pin comes in from the right edge at mid height and runs to 64 / 17; the bouquet’s flowers touch the left edge. Everything else is wood and flour |
+| s12 Slice | `slice` | 35.0 to 38.5 s; 4.7 s, 141 frames | Orthographic. The board’s close-up, moved 4 cm toward the front: target (-0.04, -0.14, 0.91), azimuth 18°, elevation 46°, width 1.05 | The bread’s close-up, wider and aimed lower so that the caption lies on the board: target (0, -0.104, 0.95), azimuth 13°, elevation 32°, width 0.56 | Start: the whole board with its grip, loaf, slice, and the bread knife from 33 / 63 to 65 / 83. End: the cut face at 50 / 39, the loaf’s top at 17 down, the slice lying in front of it with its near edge at 77 down |
+| s13 Top and serve | `serve` | 38.5 to 42.0 s; 4.7 s, 141 frames | Orthographic. The `table` view: target (0.526, -0.113, 0.946), azimuth -14°, elevation 35°, width 1.64 | The tartine’s close-up, wider: target (0, -0.12, 0.91), azimuth 13°, elevation 49°, width 0.62 | Start: plate at the left (10 to 27 across), the rest of the loaf on the side board at 75 / 45, butter at 75 / 24, butter knife from 82 / 27 to 88 / 36. End: the plate from 27 to 75 across and 12 to 77 down, the tartine in the middle |
+| s14 Your turn | `knead` | 42.0 to 46.5 s; 5.7 s, 171 frames | Orthographic. Target (0, -0.102, 0.94), azimuth 35°, elevation 24°, width 0.62 | Target (0, -0.102, 0.933), azimuth 0°, elevation 31°, width 0.83. At rest for the last 1.0 s (30 frames) | End: the game’s view. The dough spans 34 to 66 across and 35 to 67 down. The rolling pin runs from 96 / 50 to 62 / 16; the bouquet and the linen towel fill the upper left corner. The rest is wood and flour, with the worktop’s front edge along the very bottom |
 
 ![The camera comes in from the front right and ends front on to the dough](camera-paths.png)
 
@@ -184,21 +196,22 @@ Fourteen films and their posters. The names are fixed, because the web player lo
 1. The nine shots whose stages exist: s01, s02, s03, s04, s08, s12, s13 and s14, and s11 with the pot closed. Together they are a complete film of 31.5 seconds: the kitchen, the tools, the dough, the bowl, the oven, both knives and the hand-over.
 2. The new stages, cheapest first: `bake` (the half loaf made whole and set in the open pot; it then replaces the closed pot in s11), `score` (the same loaf raw), `stretch`, `roll`, `fill`, and last `proof`, which needs a new prop.
 
-**The cameras as code.** Ayla has made this scene the base for the film’s camera work and asked Claude to build the moves in it without touching models or materials (2026-12-26). All 14 are in `kitchen-studio/film/` on branch `claude/project-thread-79nn9l`, which is the kitchen branch at `0ca4178` plus that one folder. `shots.js` is the shot table as data. `node film/build.cjs` writes `studio/film.html`, a page that plays any shot in the scene, and `node film/render.cjs frames s04` photographs every frame of a shot at 1920 x 1080 without text. The folder adds cameras only: it changes no model, material, light or existing file. Codex may use it as it is, change it, or render another way; it is there so that nobody has to retype the table. When a new stage exists, delete that shot’s `standIn` in `shots.js`.
+**The cameras as code.** Ayla has made this scene the base for the film’s camera work and asked Claude to build the moves in it without touching models or materials (2026-12-26). All 14 are in `kitchen-studio/film/` on branch `claude/project-thread-79nn9l`, which is the kitchen branch at `afd0649` plus that one folder. `shots.js` is the shot table as data. `node film/build.cjs` writes `studio/film.html`, a page that plays any shot in the scene, and `node film/render.cjs frames s04` photographs every frame of a shot at 1920 x 1080 without text. The folder adds cameras only: it changes no model, material, light or existing file. Codex may use it as it is, change it, or render another way; it is there so that nobody has to retype the table. When a new stage exists, delete that shot’s `standIn` in `shots.js`.
 
 **Rendering from the viewer.** These are notes from reading the code and from running that page, for Codex to weigh; how the frames are made is Codex’s choice. The branch’s own rules (`AGENTS.md`) ask for a checkpoint before a long render and a verified backup before a hand-over, and a film render is both.
 
 - `capture.cjs` photographs a view chosen by the page’s address, at 3:2. A film needs a 1920 x 1080 canvas and a camera set for every frame from the table above. The film page is that entry point.
 - `studio.js` caps the canvas at 2.56 million pixels, so 1920 x 1080 draws at full size.
-- `ink.js` draws its lines one screen pixel either side, so at 1920 pixels across the lines are about two thirds as heavy against the picture as in the kit’s 1200 pixel views. Compare one still at 1920 x 1080 with those views before rendering everything.
+- `ink.js` now sizes its pen from the size of a pixel in the scene, so the weight of the lines depends less on the picture’s resolution than it did at 14.1. Still compare one still at 1920 x 1080 with the kit’s 1200 pixel views before rendering everything.
 - The renderer’s background is transparent and the page’s cream gradient shows through where nothing is drawn. Films need every pixel filled: put the same cream behind the frame.
 - The sun’s shadow is drawn only inside a square round the target (`relight(aim, r)`), and only when `relight` is called. The film page calls it once a shot, round the middle of what the shot looks at, so that shadows do not shift during a move, with `r` large enough to reach the window’s bars in s01 and s02.
 - The ink’s hand wobble is tied to places in the scene, so it should hold still on still things. Check each film for crawling lines all the same.
+- The coffee’s steam (`steam.js`, new at 15.2) is the one thing in the scene that moves by itself. It runs on the page’s own clock and shows in s01, s02, s03 and the start of s13. Frames photographed more slowly than they play would make it race, so `film/render.cjs` sets the page’s clock to the film’s time for each frame. If it should stand still instead, the viewer already freezes it when the system asks for reduced motion.
 
 **Rules for every render**
 
 - Clean frames only: no tabs, labels, buttons, cursor or text. Title and caption are added by the web page.
-- Fixed light, nothing animated in the scene, full 16:9 frame without letterbox, sRGB.
+- Fixed light, nothing animated in the scene except the coffee’s steam, full 16:9 frame without letterbox, sRGB.
 - Same ink lines and shading as the viewer shows.
 
 ```
@@ -271,13 +284,13 @@ Codex delivers picture and model files only; no game code has to change on its s
 
 - How heavy do the ink lines look at 1920 x 1080 beside the kit’s 1200 pixel views?
 - Which of the six new stages are feasible within this round?
-- Has the layout changed since `74c1d5a`? The shot table depends on where the rolling pin, the side board, the butter and the butter knife lie.
+- Has the layout changed since `afd0649`? The shot table depends on where the rolling pin, the side board, the butter and the butter knife lie. None of them moved between `74c1d5a` and `afd0649`.
 
 **For Ayla**
 
 - The film ends in the ink-style 3D kitchen, lit from the back right, and the game begins in the painted kitchen of the month, lit from the back left. The plan matches only the dough across that dissolve. If the change of kitchen reads as a jump, the web side can pass through a short warm-white bloom between the two; that needs no 3D work.
 - The 3D room is a cutaway: it has no wall to the right of the side table and no ceiling, and stands on cream paper. s01 and s02 are framed to stay inside it. s03 and the start of s13 show a strip of that paper past the side table’s end, exactly as the viewer’s plate-and-board view does.
-- The plate in the scene is a fig and pistachio tartine, and the loaf has currants. The game offers other toppings (jam, chocolate, black sesame, cream cheese, strawberry, blueberry, kiwi). The plan keeps the scene’s plate as it is, as a picture of the mood and not of the menu.
+- The plate in the scene is a fig and pistachio tartine, and the loaf has cranberries and walnuts. The game offers other toppings (jam, chocolate, black sesame, cream cheese, strawberry, blueberry, kiwi). The plan keeps the scene’s plate as it is, as a picture of the mood and not of the menu.
 - Ayla wants the Dutch oven used in the full bake (2026-12-26), so s11 is built round the pot: lid off, the loaf inside. The game’s own Dutch oven is switched off at present. Once it is back on, the caption of s11 can become “Bake. Lift the lid and watch it brown.”
 - The rolling pin lies to the right of the dough in the 3D scene and at the lower left in the game. The plan leaves it where the scene has it, so it is in the last frame of the film and gone in the game.
 - The film runs 46.5 seconds, which is long for an opening. Skip is always on screen, and the nine shots that need no new modelling already make a complete film of 31.5 seconds.
