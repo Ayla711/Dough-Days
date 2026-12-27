@@ -21,6 +21,15 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
     assert (fixed | required) <= names, filename
     assert len(scene['cameras']) == 5
     assert all('uri' not in image for image in scene['images'])
+    pot = next(m for m in scene['meshes'] if m.get('name') == 'Dutch oven')
+    assert {scene['materials'][p['material']]['name'] for p in pot['primitives']} == {'enamel','iron','milk'}
+    raw = [m for m in scene['meshes'] if m.get('name','').startswith('Soft dough')]
+    assert len(raw) == {'stages.glb':2,'Dough-Days.glb':1,'Dough-Days-Serve.glb':0}[filename]
+    # Keep the fold field in the exported model, independently of the flour UV.
+    for skin in raw:
+        attr = skin['primitives'][0]['attributes']
+        assert {'TEXCOORD_0','TEXCOORD_1'} <= set(attr)
+        assert scene['accessors'][attr['TEXCOORD_1']]['count'] == scene['accessors'][attr['POSITION']]['count']
     for jar in ('Glass Sugar', 'Glass Salt'):
         mesh = next(m for m in scene['meshes'] if m.get('name') == jar)
         roughness = {}

@@ -15,7 +15,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/14[23456789]-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|150)-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -73,9 +73,9 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.waitForSelector('#old[src$="146-Sugar.jpg"]')
  await p.locator('#old').evaluate(el=>el.decode())
  await fit()
- for(const id of ['Butter','B-knead','B','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
+ for(const id of ['Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot']){
-  const version=id==='Rim'?'146':'149'
+  const version=id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
@@ -84,7 +84,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.click('#compare')
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 and 14.9 comparisons with 15.0, keyboard and mobile OK')
+ console.log('14.6, 14.9 and 15.0 comparisons with 15.1, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])
