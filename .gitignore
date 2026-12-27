@@ -7,6 +7,9 @@ dist-ssr/
 *.local
 .vite/
 
+# The 3D kitchen, unpacked from kitchen-studio's kit by scripts/kitchen.mjs
+public/kitchen/
+
 # Logs
 *.log
 npm-debug.log*

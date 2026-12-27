@@ -1,4 +1,10 @@
-import { bowlX, sourceY } from './bowl.ts'
+import { tableBack, tableFront, tableHalf } from './room.ts'
+
+// The plate's and the board's framing below still goes by the landmarks of
+// the painted kitchens the game used to have (1672 x 941 pictures).
+const bowlScale = 0.68
+const bowlX = (x: number) => x * bowlScale
+const sourceY = (y: number) => 240 + (y - 240) / bowlScale
 
 // All twelve kitchens have the same landmarks. Coordinates are in the
 // original 1672 × 941 photograph, before the browser's cover crop.
@@ -26,33 +32,48 @@ export function clearAt(y: number) {
 }
 
 export const handleEnd = 2.45
-const tilt = 5.15 / Math.hypot(5.15, 8.57)
-const lift = 8.57 / Math.hypot(5.15, 8.57)
 
-// The top of each cylinder in the projection, not just its centre.
-// Solve the interval of possible axle centres for this stroke. Move
-// towards the player only if no horizontal translation fits.
-export function pinSpace(width: number, height: number, pixels: number, origin: number) {
-  const room = worktop(width, height)
-  const s = pixels / room.k
-  const mid = room.y(origin)
-  return (x: number, z: number, ax: number, az: number, base: number, lateral = Infinity) => {
-    const top = mid - s * (base + 0.387) * lift
+// Where the rolling pin may go on the kitchen's worktop, in the game's
+// units about the dough: short of the wall, the sink's side and the front
+// edge, and clear of what the kitchen keeps at the back, the flowers and
+// their cloth on the left, the cup and jars on the right.
+export const pinRoom = {
+  left: -tableHalf + 0.15,
+  right: tableHalf + 7,
+  back: -tableBack + 0.35,
+  front: tableFront - 0.1,
+  // Behind `shelf` only the stretch between the flowers and the cup is
+  // free, and further back, behind `cloth`, the cloth narrows it more.
+  shelf: -0.65,
+  from: -3.35,
+  to: 5.1,
+  cloth: -2.55,
+  hem: -2.5,
+}
+
+/** Finds where the pin's middle may be: `(x, z)` is where it is wanted, lying
+ *  along `(ax, az)`. It is moved sideways first, by `lateral` at most, and
+ *  toward the player only if no place beside fits. */
+export function pinSpace() {
+  return (x: number, z: number, ax: number, az: number, lateral = Infinity) => {
     function interval(z: number) {
-      let lo = x - lateral,
-        hi = x + lateral
+      let lo = Math.max(x - lateral, -1e9),
+        hi = Math.min(x + lateral, 1e9)
       for (let i = -12; i <= 12; i++) {
         const t = (i * handleEnd) / 12
         const radius = Math.abs(t) < 1.86 ? 0.4 : 0.245
-        const y = top + s * ((z + t * az) * tilt - radius)
-        if (y < 266) return { lo: 1, hi: -1 }
-        if (y >= 511) continue
-        const { left, right } = clearAt(y)
-        lo = Math.max(lo, (left - room.x) / s - t * ax + radius * Math.abs(az))
-        hi = Math.min(hi, (right - room.x) / s - t * ax - radius * Math.abs(az))
+        const far = z + t * az - radius
+        if (far < pinRoom.back) return { lo: 1, hi: -1 }
+        const behind = far < pinRoom.shelf
+        const left = far < pinRoom.cloth ? pinRoom.hem : behind ? pinRoom.from : pinRoom.left,
+          right = behind ? pinRoom.to : pinRoom.right
+        lo = Math.max(lo, left - t * ax + radius * Math.abs(az))
+        hi = Math.min(hi, right - t * ax - radius * Math.abs(az))
       }
       return { lo, hi }
     }
+    // The barrel stays on the worktop; a handle may reach past its front edge.
+    z = Math.min(z, pinRoom.front - 1.86 * Math.abs(az) - 0.4 * Math.abs(ax))
     let range = interval(z)
     if (range.lo > range.hi) {
       let a = z,

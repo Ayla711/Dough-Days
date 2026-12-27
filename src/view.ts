@@ -44,7 +44,6 @@ export function mount() {
           <path d="M14 6q-5 3-5 9m12-10q-6 3-6 10m12-7q-5 2-6 7"/>
         </svg><span>Dough Days</span>
       </div>
-      <button id="kitchen" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button>
     </div>
     <div class="work-tools paper">
       <button id="recipeButton" popovertarget="bakes" title="Bake settings">

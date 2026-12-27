@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { plateFrame, boardFrame, boardSlope, boardThickness, worktop, pinSpace, handleEnd } from '../src/worktop.ts'
+import { plateFrame, boardFrame, boardSlope, boardThickness, worktop, pinSpace, pinRoom, handleEnd } from '../src/worktop.ts'
+import { tableBack, tableFront, tableHalf } from '../src/room.ts'
 import { boardGeometry, boardHeightScale } from '../src/board.ts'
 import { boardBounds } from '../src/serving.ts'
 import { arrangement, stylePlate } from '../src/plating.ts'
@@ -25,27 +26,36 @@ function check(x, y) {
   assert.ok(!((x < 320 && y < 284) || (x < 285 && y < 340) || (x < 224 && y < 366)), 'bowl ' + [x, y])
   assert.ok(!((x > 1475 && y < 355) || (x > 1510 && y < 404) || (x > 1560 && y < 414)), 'spices ' + [x, y])
 }
-test('barrel and both handles stay clear at the rear and sides on every crop', () => {
-  for (const [w, h] of screens) {
-    const s = Math.min(w * (w <= 680 ? 0.153 : w <= 830 ? 0.14 : 0.109), h * 0.132)
-    const room = worktop(w, h)
-    const at = pinSpace(w, h, s, 0.608)
-    for (let j = 0; j < 24; j++)
-      for (const base of [0.15, 0.58, 1.6])
-        for (const x of [-2.45, 0, 2.45]) {
-          const ax = Math.cos((j * Math.PI) / 24),
-            az = Math.sin((j * Math.PI) / 24)
-          const p = at(x, -1.65, ax, az, base)
-          for (let i = -40; i <= 40; i++) {
-            const t = (handleEnd * i) / 40,
-              radius = Math.abs(t) > 1.75 ? 0.22 : 0.386
-            for (const side of [-1, 1]) {
-              const X = p.x + t * ax + side * radius * az
-              const y = (p.z + t * az) * 0.515 - (base + 0.386) * 0.857 - radius
-              check(room.x + (X * s) / room.k, room.y(0.608) + (y * s) / room.k)
-            }
-          }
+test('barrel and both handles stay on the worktop and clear of what stands at the back', () => {
+  const at = pinSpace()
+  for (let j = 0; j < 24; j++)
+    for (const [x, z] of [[-9, -8], [-2.45, -1.65], [0, -6.5], [2.45, 1.65], [9, -3], [0, 9], [3, -1.9]]) {
+      const ax = Math.cos((j * Math.PI) / 24),
+        az = Math.sin((j * Math.PI) / 24)
+      const p = at(x, z, ax, az)
+      for (let i = -40; i <= 40; i++) {
+        const t = (handleEnd * i) / 40,
+          radius = Math.abs(t) > 1.75 ? 0.22 : 0.386
+        for (const side of [-1, 1]) {
+          const X = p.x + t * ax + side * radius * az,
+            Z = p.z + t * az - side * radius * ax
+          const where = 'at ' + [X, Z]
+          // Only a handle may reach past the front edge.
+          const front = tableFront + (Math.abs(t) > 1.86 ? 0.7 : 0)
+          assert.ok(X > -tableHalf && Z > -tableBack + 0.3 && Z < front, 'off the worktop ' + where)
+          // The flowers and their cloth, the cup and the jars.
+          assert.ok(!(Z < pinRoom.shelf - 0.05 && (X < pinRoom.from - 0.05 || X > pinRoom.to + 0.05)), 'on the props ' + where)
+          assert.ok(!(Z < pinRoom.cloth - 0.05 && X < pinRoom.hem - 0.05), 'on the cloth ' + where)
         }
+      }
+    }
+})
+
+test('the pin fits where the kitchen keeps it and where the dough is rolled', () => {
+  const at = pinSpace()
+  for (const [x, z, angle] of [[3, -1.9, 0.84], [0, 0, 0], [2.45, 1.65, 1.2], [0, -1.65, 0], [-2.45, 0.5, 2.4]]) {
+    const p = at(x, z, Math.cos(angle), Math.sin(angle), 0)
+    assert.ok(Math.abs(p.x - x) < 1e-9 && Math.abs(p.z - z) < 1e-9)
   }
 })
 

@@ -13,11 +13,14 @@
   <body>
     <div id="studio">
       <canvas id="room" aria-hidden="true"></canvas>
+      <img id="oven" src="./oven.webp" alt="" hidden />
       <div id="glow"></div>
       <canvas
         id="scene"
         aria-label="Kneadable 3D dough. Drag to press, Alt or Option and drag to pull, Shift and drag to smooth."
       ></canvas>
+      <canvas id="held" aria-hidden="true"></canvas>
+      <p id="opening" role="status">Opening the kitchen…</p>
     </div>
     <div id="ui"></div>
     <script type="module" src="./src/main.ts"></script>

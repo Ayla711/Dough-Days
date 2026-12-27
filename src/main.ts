@@ -3,15 +3,10 @@ import { garnishLayer, accents, type Accent } from './garnish.ts'
 import { sharePhoto } from './share'
 import { arrangement, stylePlate, type Layout, type Placement } from './plating.ts'
 import { boardFrame, boardSlope, plateFrame } from './worktop.ts'
-import { bowlScale, bowlX, bowlY } from './bowl.ts'
-import { frameKitchen } from './framing'
 import './style.css'
-import { background } from './calendar.ts'
-import { kitchenPicker } from './kitchen'
-import { windowWeather } from './weather'
+import { kitchen } from './kitchen'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
-import { secondDough } from './second'
 import { sculpt, type Tool } from './sculpt'
 import { cameraInput, type Hand } from './track'
 import { Gesture, turn } from './gesture'
@@ -118,6 +113,16 @@ const renderer = new T.WebGLRenderer({
   preserveDrawingBuffer: true,
 })
 let dirty = true
+// The kitchen is drawn behind the dough, on a canvas of its own.
+const room = kitchen(
+  document.querySelector<HTMLCanvasElement>('#room')!,
+  document.querySelector<HTMLCanvasElement>('#held')!,
+  () => (dirty = true),
+)
+room.ready.then(
+  () => document.getElementById('opening')!.remove(),
+  () => (document.getElementById('opening')!.textContent = 'The kitchen could not be opened. Reload to try again.'),
+)
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.01, 100)
 
@@ -177,8 +182,8 @@ function shadow(w: number, d: number, x: number, z: number, opacity: number, cor
   return plane
 }
 const shadows = [
-  shadow(5.3, 4.6, 0.49, 0.28, 0.4),
-  shadow(4.1, 3.8, 0.12, 0.09, 0.49),
+  shadow(5.3, 4.6, -0.49, 0.28, 0.4),
+  shadow(4.1, 3.8, -0.12, 0.09, 0.49),
   shadow(3.85, 3.61, 0, 0.02, 0.95),
 ]
 // The finished bake is served on a plate; its own soft shadow lies on the
@@ -187,7 +192,7 @@ const dish = plate(scene, () => (dirty = true))
 // The bake's shadows on the plate, each a disc of radius 1 sized to the
 // bake at the Finish step: a thin dark line where it touches, shade under
 // its overhang, and a soft, light shadow falling toward the front and
-// right, away from the window, like the kitchen's own.
+// left, away from the window, like the kitchen's own.
 const touch = shadow(2, 2, 0, 0, 0.45, 0.92)
 const onDish = shadow(2, 2, 0, 0, 0.14, 0.5)
 const cast = shadow(2, 2, 0, 0, 0.3, 0.74)
@@ -233,7 +238,6 @@ function resize() {
 resize()
 window.addEventListener('resize', () => {
   resize()
-  roll?.resize(innerWidth, innerHeight)
 })
 // Bread can bake in a Dutch oven: first under its lid, then, once the lid
 // is lifted, in the open until it browns. `inPot` shades the pot's floor
@@ -276,6 +280,7 @@ const card = closeUp(
     dirty = true
   },
   (picture) => download(picture, '-front'),
+  (from, w, h, into) => room.picture(from, w, h, into),
 )
 // A full turn the card gives the bake when it is served, in radians left.
 let spin = 0
@@ -357,7 +362,6 @@ function liftLid() {
 }
 // Screen pixels per unit of the scene.
 const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
-const breathe = secondDough(scene, camera)
 
 const clay = sculpt(dough, camera)
 // The full bake (stretch, fill, fold, shape and proof a loaf) is what the
@@ -1346,25 +1350,15 @@ function animate(t: number) {
   sheet.frame(dt, moved, !!roll?.holds.size)
   const filled = fill.frame(dt)
   const changed = moved || filled || dirty
-  weather.draw(t)
-  const breathing = breathe(t, stage, changed, displayed)
-  if (!changed && !breathing) return
-  if (!changed) {
-    const k = Math.max(innerWidth / 1672, innerHeight / 941)
-    renderer.setScissor(
-      innerWidth / 2 + (bowlX(76) - 836) * k,
-      innerHeight / 2 + (470.5 - bowlY(318.5)) * k,
-      404 * bowlScale * k,
-      192 * bowlScale * k,
-    )
-    renderer.setScissorTest(true)
+  if (changed) {
+    dirty = false
+    draw()
   }
-  dirty = false
-  draw()
-  renderer.setScissorTest(false)
+  room.draw()
 }
 /** Draws the dough's scene, then any props over it. */
 function draw() {
+  room.view(halved ? boardCamera : camera, innerWidth, innerHeight)
   if (halved) {
     // Keep the proofing bowl registered to the kitchen photograph.
     camera.layers.set(3)
@@ -1425,7 +1419,7 @@ function onHands(h: Map<number, Hand>, time = performance.now()) {
   dirty = true
   const info = h.size ? (g2 ? 'Open hand hovers' : 'Point or pinch') : 'Raise your hand'
   if (el('camInfo').textContent !== info) el('camInfo').textContent = info
-  if (picker.open() || document.querySelector('dialog[open]')) h = new Map()
+  if (document.querySelector('dialog[open]')) h = new Map()
   const actions = recognizers.map((recognizer, id) => {
     const hand = h.get(id)
     cursors[id].visible = false
@@ -1857,31 +1851,18 @@ function cover() {
 }
 mount()
 
-const portraitRoom = matchMedia('(max-width:680px) and (min-height:541px)')
-const picker = kitchenPicker(updateKitchen, pause)
-const weather = windowWeather()
 const fx = effects()
-const room = el('room') as HTMLCanvasElement
-const backdrop = () => background(picker.month(), portraitRoom.matches, stage === 'bake')
-let ready = Promise.resolve()
-let requested = ''
-let displayed = ''
 let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined,
   roll: ReturnType<typeof rolling> | undefined,
   inHand: 'pin' | 'hands' = 'hands'
 button('Roll').disabled = true
 import('./props').then(async ({ props }) => {
-  kit = await props(renderer)
+  kit = await props(renderer, room)
   roll = rolling(dough, clay, camera, kit, () => remember(snapshot()))
-  roll.resize(innerWidth, innerHeight)
   button('Roll').disabled = false
   dirty = true
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
-const trim = new Image()
-trim.src = './props/pantry.webp'
-const corner = trim.decode().then(() => trim).catch(() => undefined)
-const oven = new Image()
-oven.src = './oven.webp'
+const oven = el('oven') as HTMLImageElement
 let started = 0,
   progress = 0,
   camState = 'off',
@@ -2463,7 +2444,6 @@ function go(next: number) {
   stage = steps[at]
   stretchingView = stage === 'stretch'
   resize()
-  roll?.resize(innerWidth, innerHeight)
   started = performance.now()
   progress = 0
   history.length = 0
@@ -2541,7 +2521,7 @@ function go(next: number) {
     shade.core.value = Math.min(0.9, (wide * potFit) / r)
     shade.power.value = 1.3
     inPot.scale.set(r, r, 1)
-    inPot.position.set(0.05 * r, potFloor * potR + 0.004, 0.04 * r)
+    inPot.position.set(-0.05 * r, potFloor * potR + 0.004, 0.04 * r)
     for (const s of shadows) s.visible = false
   }
   else dough.material.uniforms.sunk.value = 0
@@ -2560,9 +2540,9 @@ function go(next: number) {
     const r = plateSize(clay.rest, size, undefined, sit.sink)
     dish.scale.set(r, 1, r)
     underDish.scale.set(r * 1.012, r * 1.012, 1)
-    underDish.position.set(0.008 * r, 0.0012, 0.012 * r)
+    underDish.position.set(-0.008 * r, 0.0012, 0.012 * r)
     dishCast.scale.set(r * 1.025, r * 1.025, 1)
-    dishCast.position.set(0.06 * r, 0.001, 0.051 * r)
+    dishCast.position.set(-0.06 * r, 0.001, 0.051 * r)
     loaf.position.y = well - sit.sink * size
     dough.material.uniforms.under.value = sit.sink
     // Freeze the filling once. Whole again and new cuts reuse these same particles.
@@ -2591,11 +2571,11 @@ function go(next: number) {
     far.core.value = 0.74 + ((0.9 * sit.foot) / sit.wide - 0.74) * capped
     far.power.value = 1 + 1.2 * capped
     touch.scale.set(foot * 1.025, foot * 1.025, 1)
-    touch.position.set(0.008 * foot, well + 0.003, 0.012 * foot)
+    touch.position.set(-0.008 * foot, well + 0.003, 0.012 * foot)
     onDish.scale.set(wide * 1.12, wide * 1.12, 1)
-    onDish.position.set(0.1 * wide, well + 0.002, 0.085 * wide)
+    onDish.position.set(-0.1 * wide, well + 0.002, 0.085 * wide)
     cast.scale.set(wide * 1.02, wide * 1.02, 1)
-    cast.position.set(0.12 * wide, well + 0.001, 0.102 * wide)
+    cast.position.set(-0.12 * wide, well + 0.001, 0.102 * wide)
   }
   if (stage === 'rise') {
     for (let i = 0; i < 24; i++) clay.smooth(0.49)
@@ -2751,14 +2731,17 @@ function snap() {
   // Never a see-through picture: as a JPEG it would come out black.
   ctx.fillStyle = '#c99a63'
   ctx.fillRect(0, 0, w, h)
-  const k = Math.max(w / room.width, h / room.height)
-  const rw = k * room.width, rh = k * room.height
-  const left = (w - rw) * roomPosition()
-  ctx.drawImage(room, left, (h - rh) / 2, rw, rh)
-  if (!weather.layer.hidden) ctx.drawImage(weather.layer, left, (h - rh) / 2, rw, rh)
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
   draw()
+  if (stage === 'bake') {
+    const k = Math.max(w / oven.naturalWidth, h / oven.naturalHeight)
+    const rw = k * oven.naturalWidth, rh = k * oven.naturalHeight
+    ctx.drawImage(oven, (w - rw) / 2, (h - rh) / 2, rw, rh)
+  } else {
+    room.draw()
+    ctx.drawImage(room.canvas, 0, 0, w, h)
+  }
   ctx.drawImage(canvas, 0, 0)
   ctx.drawImage(fx.sheet, 0, 0, w, h)
   cursors.forEach((c, i) => (c.visible = visible[i]))
@@ -2774,9 +2757,9 @@ const jpeg = (c: HTMLCanvasElement) =>
     c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', 0.9),
   )
 async function keep() {
-  // The picture waits for the kitchen painting, or the bake would be kept
-  // on an empty, black background.
-  await ready
+  // The picture waits for the kitchen, or the bake would be kept on an
+  // empty background.
+  await room.ready
   if (stage !== 'photo') return
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
@@ -2810,7 +2793,7 @@ button('shelf').onclick = shelf({
   open: pause,
 })
 button('sharePlate').onclick = button('shareBake').onclick = async () => {
-  await ready
+  await room.ready
   if (stage !== 'photo' || !settled) return
   sharePhoto(snap(), kept?.name || recipeName(recipe))
 }
@@ -2997,39 +2980,19 @@ window.addEventListener('keydown', (e) => {
   if (
     (e.metaKey || e.ctrlKey) &&
     e.key.toLowerCase() === 'z' &&
-    !picker.open() && !document.querySelector('dialog[open]')
+    !document.querySelector('dialog[open]')
   ) {
     e.preventDefault()
     undo()
   }
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
-// Use one crop across all months, including the phone view.
-function roomPosition() {
-  return portraitRoom.matches && stage !== 'bake' ? 0.32 : 0.5
-}
+/** Shows the kitchen as the step has it: the oven's inside while baking. */
 function updateKitchen() {
-  const url = backdrop()
-  room.style.objectPosition = weather.layer.style.objectPosition = roomPosition() * 100 + '% 50%'
-  button('kitchen').disabled = stage === 'bake'
-  if (requested === url) {
-    if (displayed === url) weather.show(url, picker.sky())
-    return
-  }
-  requested = url
-  const photo = url === 'oven' ? oven : new Image()
-  if (photo !== oven) photo.src = './' + url + (url === 'december' ? '.png' : '.webp')
-  ready = Promise.all([photo.decode(), url === 'oven' ? undefined : corner]).then(([, edge]) => {
-    if (url !== requested) return
-    frameKitchen(room, photo, edge, url)
-    displayed = url
-    weather.show(url, picker.sky())
-    dirty = true
-  }).catch(() => {
-    if (url !== requested) return
-    requested = ''
-    toast('Kitchen unavailable. Try selecting the month again.')
-  })
+  const baking = stage === 'bake'
+  oven.hidden = !baking
+  room.canvas.hidden = baking
+  room.set(stage === 'photo' ? 'serve' : 'knead')
   dirty = true
 }
 function compact() {
@@ -3043,4 +3006,3 @@ function compact() {
 }
 compact()
 narrow.addEventListener('change', compact)
-portraitRoom.addEventListener('change', compact)

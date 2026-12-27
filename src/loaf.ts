@@ -1,3 +1,4 @@
+import { slide, sunGL } from './room.ts'
 import { biteGLSL, noBite } from './bites.ts'
 import * as T from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -352,7 +353,7 @@ export function buildLoaf() {
             vec3 c=mix(crust,dark,.56)*bakeMark*mix(vec3(1.),grain,skinned*.73);
             c=mix(c,vec3(.93,.84,.69),.17*smoothstep(.57,.84,n(Y*5.+3.)*.7+fleck*.3));
             float h=(modelMatrix*vec4(Y,1.)).y-${well};
-            vec3 lamp=normalize(vec3(-.88,.93,-.48));
+            vec3 lamp=${sunGL};
             float relief=dot(grain,vec3(.003))+.001*fleck;
             vec3 realNormal=normalize(cross(dFdx((modelMatrix*vec4(Y,1.)).xyz),dFdy((modelMatrix*vec4(Y,1.)).xyz)));
             vec3 bump=normalize(mix(foot,realNormal,.76)-vec3(dFdx(relief),dFdy(relief)*.86,-dFdy(relief)*.5)/
@@ -421,17 +422,17 @@ export function buildLoaf() {
         vec3 u=dFdx(P),v=dFdy(P);
         vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
         normal=normalize(normal-vec3(grad.x,grad.y*.86,-grad.y*.5));
-        vec3 sun=normalize(vec3(-.88,.93,-.48));
+        vec3 sun=${sunGL};
         float key=dot(normal,sun);
         float hemi=normal.y*.5+.5;
-        float side=dot(normal,normalize(vec3(-1.,.42,.38)));
+        float side=dot(normal,normalize(vec3(1.,.42,.38)));
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
         // A flat sheet lies square to the room, so it takes the window's
         // low light across it: every rise and dip in it shows, and it is
         // not as bright as the crown of a ball.
         // Only its broad shape is lit this way; its fine grain would glitter.
         vec3 broad=normalize(normalize(N)-vec3(dFdx(marks)/max(.0001,length(u)),dFdy(marks)/max(.0001,length(v))*.86,-dFdy(marks)/max(.0001,length(v))*.5));
-        lit+=sheet*(.62*clamp(dot(broad,vec3(-.45,0.,-.8)),-.2,.3)-.11*smoothstep(.6,1.,broad.y));
+        lit+=sheet*(.62*clamp(dot(broad,vec3(.45,0.,-.8)),-.2,.3)-.11*smoothstep(.6,1.,broad.y));
         // The exposed curve picks up both the window light and the sheet
         // light. Roll off their sum before it clips to a white stripe.
         float highlight=max(0.,lit-.79);
@@ -536,8 +537,8 @@ export function buildLoaf() {
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
         c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
-        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
-        c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
+        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(.51,1.,.21)))),18.);
+        c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(.51,1.,.21)))),5.);
         // The low edge of a sheet catches light thrown back up by the table.
         c*=mix(mix(mix(vec3(.48,.32,.20),vec3(.66,.5,.36),sheet),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
         // A paste spread on the sheet. It is a photo of the real thing, as
@@ -630,7 +631,7 @@ export function buildLoaf() {
         // for dough lower than the pin's underside.
         if(pinAt.w>0.){
           float below=max(0.,pinAt.z-W.y);
-          vec2 offset=W.xz-pinAt.xy-vec2(.4,.8)*below;
+          vec2 offset=W.xz-pinAt.xy-vec2(${slide.join(',')})*below;
           vec2 q=vec2(dot(offset,pinAxis),dot(offset,vec2(-pinAxis.y,pinAxis.x)))/vec2(9.6,4.8);
           vec2 from=vec2(.5+q.x,.5-q.y),edge=smoothstep(0.,.06,from)*smoothstep(0.,.06,1.-from);
           // Dough is pale: only the deep of the shadow, close to the pin,

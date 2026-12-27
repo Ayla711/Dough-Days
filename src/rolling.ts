@@ -27,11 +27,9 @@ export function rolling(
     spin = 0,
     stirred = false,
     worked = false
-  const dockAngle = 1.06
-  let space: ReturnType<typeof pinSpace> | undefined
-  function resize(w: number, h: number) {
-    space = pinSpace(w, h, w / (camera.right - camera.left), camera.top / (camera.top - camera.bottom))
-  }
+  // Parked, the pin lies where the kitchen keeps it.
+  const dockAngle = kit.home.angle
+  const space = pinSpace()
   // Invert the orthographic table projection at a fixed grip height. A
   // changing barrel height must never add movement to a stationary hand.
   function table(x: number, y: number, height: number) {
@@ -41,13 +39,7 @@ export function rolling(
     }
   }
   function dock() {
-    // Keep the near handle in reach even with a tall phone crop.
-    const span = camera.right - camera.left
-    return table(
-      Math.min(0.07, 0.225 - 1.25 / span),
-      Math.max(0.68, 0.876 - 1.03 / (camera.top - camera.bottom)),
-      pin.radius,
-    )
+    return { x: kit.home.x, z: kit.home.z }
   }
   function hitPin(x: number, y: number) {
     const p = table(x, y, pin.radius),
@@ -96,7 +88,8 @@ export function rolling(
     if (Math.hypot(dx, dz) < (worked ? 0.018 : 0.055)) return
     holds.set(id, p)
     if (picking) {
-      if (p.x < -1.5 || p.z > 1.25) return
+      // Still on its way from where it was lying.
+      if (Math.hypot(p.x - kit.home.x, p.z - kit.home.z) < 1.2) return
       picking = false
       return
     }
@@ -130,7 +123,7 @@ export function rolling(
       }
       const x = r.x + mx,
         z = r.z + mz
-      const to = space?.(x, z, r.ax, r.az, r.level) ?? { x, z }
+      const to = space(x, z, r.ax, r.az)
       spin += ((to.z - r.z) * r.ax - (to.x - r.x) * r.az) / pin.radius
       rollTo(xyz, r, to.x, to.z, lip, turn())
     }
@@ -159,12 +152,13 @@ export function rolling(
     // angles too, including after a resize with the pin still in hand.
     const c = Math.cos(angle),
       s = Math.sin(angle)
-    const pos = travel && space ? space(x, z, c, s, base, ease ** 4 * 4) : { x, z }
+    const pos = travel ? space(x, z, c, s, ease ** 4 * 4) : { x, z }
     if (active && travel === 1 && (pos.x !== r.x || pos.z !== r.z)) {
       r.x = pos.x
       r.z = pos.z
     }
-    kit.lay(pos.x, pos.z, base, spin, angle)
+    if (travel) kit.lay(pos.x, pos.z, base, spin, angle)
+    else kit.rest()
     u.pinShade.value = kit.shade
     u.pinAxis.value.set(Math.cos(angle), Math.sin(angle))
     u.pinAt.value.set(pos.x, pos.z, floor + base, 1.5 * ease)
@@ -201,7 +195,6 @@ export function rolling(
     return was
   }
   return {
-    resize,
     take,
     putAway,
     reseat,

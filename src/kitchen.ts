@@ -1,110 +1,237 @@
-import { icon } from './art'
-import { button, el } from './view'
-import { months, settings, skies, theme, type Sky } from './calendar.ts'
-import './kitchen.css'
+import * as T from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { paint } from '../kitchen-studio/draw.js'
+import { makeInk } from '../kitchen-studio/ink.js'
+import { centre, metre, sun as lit } from './room.ts'
 
-const key = 'dough-days-kitchen'
-const signs = { Sunny: 'Sun', Cloudy: 'Cloud', Rainy: 'CloudRain', Snowy: 'Snowflake' } as const
+// The kitchen the game is played in is the 3D scene kept in kitchen-studio/
+// (its models, materials and inked look are made there and only read here).
+// The scene's own code paints and inks it (`paint`, `makeInk`), on a canvas
+// of its own behind the dough's, from a camera that stands where the game's
+// camera stands, so the game's table is the scene's worktop. The model and
+// its list of parts are unpacked from the kit by scripts/kitchen.mjs.
+//
+// A thing of the scene's that the player picks up (the rolling pin) has to
+// be drawn over the dough. So the kitchen is two pictures: the room as it
+// stands, copied to `canvas` under the dough, and whatever is in hand,
+// alone, on the scene's own canvas (`over`) above the dough.
 
-function sceneName(month: number) {
-  const scene = theme(month)
-  const names: Partial<Record<ReturnType<typeof theme>, string>> = {
-    valentine: 'Valentine’s morning', wisteria: 'Wisteria garden',
-    lake: 'By the lake', peach: 'Peach harvest', december: 'Christmas',
-  }
-  return names[scene] ?? scene[0].toUpperCase() + scene.slice(1)
+/** The kitchen's sets of things for a step of the bake, as the scene names
+ *  them: what lies beside the dough changes between them. */
+export type Setting = 'knead' | 'rise' | 'slice' | 'serve'
+
+// What the scene puts where the game's own dough, bowl, board and plate go.
+const stood = ['Knead', 'Rise', 'Bowl', 'Bread', 'Board', 'KnifeSlice', 'Plate', 'Tartine', 'Remainder']
+
+async function model(url: string) {
+  const got = await fetch(url)
+  if (!got.ok) throw new Error('No kitchen model at ' + url)
+  let data = await got.arrayBuffer()
+  const head = new Uint8Array(data, 0, 2)
+  // Kept gzipped, unless the server has already unpacked it on the way.
+  if (head[0] === 0x1f && head[1] === 0x8b)
+    data = await new Response(
+      new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')),
+    ).arrayBuffer()
+  return new GLTFLoader().parseAsync(data, '')
 }
 
-function sign(sky: Sky, size: number) {
-  return `<i data-sky="${sky}">${icon(signs[sky], size)}</i>`
-}
-
-export function kitchenPicker(change: () => void, pause: (open: boolean) => void) {
-  let raw = null
-  try { raw = localStorage.getItem(key) } catch { /* Storage is optional. */ }
-  const choice = settings(raw)
-  const today = () => new Date().getMonth() + 1
-  let current = today()
-  const month = () => choice.month ?? current
-  const trigger = button('kitchen')
-  const panel = document.createElement('dialog')
-  panel.id = 'kitchenPicker'
-  panel.className = 'paper'
-  panel.setAttribute('aria-labelledby', 'kitchenTitle')
-  panel.innerHTML = `
-    <div class="k-title"><h1 id="kitchenTitle">Kitchen scene</h1>
-      <button id="dismissKitchen" aria-label="Close kitchen settings">${icon('X', 19)}</button>
-    </div>
-    <canvas id="kView" width="740" height="182" aria-hidden="true"></canvas>
-    <div class="k-line"><h2 id="kMonth" aria-live="polite">Month</h2>
-      <button id="followMonth" role="switch" title="Follow your device’s calendar">Auto <i></i></button>
-    </div>
-    <div id="kMonths" role="group" aria-labelledby="kMonth">
-      ${months.map((name, i) => `<button title="${sceneName(i + 1)}" aria-label="${name}">${name.slice(0, 3)}</button>`).join('')}
-    </div>
-    <h2 id="kWeather">Weather</h2>
-    <div id="kSkies" role="group" aria-labelledby="kWeather">
-      ${skies.map(sky => `<button>${sign(sky, 25)}${sky}</button>`).join('')}
-    </div>`
-  el('ui').append(panel)
-  const auto = button('followMonth')
-  const dates = el('kMonths').querySelectorAll('button')
-  const weather = el('kSkies').querySelectorAll('button')
-
-  function show() {
-    const name = months[month() - 1]
-    el('kMonth').textContent = 'Month · ' + sceneName(month())
-    trigger.title = `Change kitchen scene · ${name}, ${choice.sky}`
-    trigger.setAttribute('aria-label', trigger.title)
-    trigger.innerHTML = `${sign(choice.sky, 21)}<span>${name.slice(0, 3)}<b>${name.slice(3)}</b></span>${icon('ChevronDown', 16)}`
-    auto.setAttribute('aria-checked', String(choice.month === null))
-    auto.setAttribute('aria-label', 'Automatic month, currently ' + months[current - 1])
-    dates.forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === month())))
-    weather.forEach((b, i) => b.setAttribute('aria-pressed', String(skies[i] === choice.sky)))
-  }
-  function apply() {
-    show()
-    change()
-    try { localStorage.setItem(key, JSON.stringify(choice)) } catch { /* Keep this session. */ }
-  }
-  dates.forEach((b, i) => b.onclick = () => {
-    choice.month = i + 1
-    apply()
+/** Draws the kitchen on `canvas`, and what is in hand on `over`. Nothing
+ *  shows until `ready`. */
+export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, changed: () => void) {
+  const still = canvas.getContext('2d')!
+  const renderer = new T.WebGLRenderer({
+    canvas: over,
+    alpha: true,
+    antialias: false,
+    preserveDrawingBuffer: true,
   })
-  weather.forEach((b, i) => b.onclick = () => {
-    choice.sky = skies[i]
-    apply()
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.BasicShadowMap
+  const scene = new T.Scene(),
+    flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40),
+    lens = new T.PerspectiveCamera(30, 1, 0.01, 40),
+    aim = new T.Vector3(...centre)
+  let cam: T.Camera = flat,
+    wide = 1,
+    setting: Setting = 'knead',
+    hidden = new Set<string>(),
+    held = new Map<string, T.Matrix4>(),
+    stale = true,
+    lifted = true,
+    relit = false,
+    seen: number[] = [],
+    last: { from: T.OrthographicCamera | T.PerspectiveCamera; w: number; h: number } | undefined,
+    made: { parts: Record<string, { stage: string }>; look: ReturnType<typeof paint>; ink: ReturnType<typeof makeInk> } | undefined
+
+  const ready = Promise.all([
+    fetch('./kitchen/scene.json').then((r) => r.json()),
+    model('./kitchen/stages.glb.gz'),
+  ]).then(([meta, gltf]) => {
+    const look = paint(gltf, meta, scene, renderer)
+    made = { parts: meta.parts, look, ink: makeInk(renderer, look.focus, look.pixelSize) }
+    if (look.sunRay.angleTo(new T.Vector3(...lit)) > 0.02)
+      console.warn("The kitchen's light has moved: update `sun` in src/room.ts to", look.sunRay.toArray())
+    arrange()
+    changed()
+    return made
   })
-  auto.onclick = () => {
-    choice.month = choice.month === null ? current : null
-    apply()
+
+  /** A thing of the scene's by its name there, for the game to handle:
+   *  its shape in the game's units about the game's origin (to work out a
+   *  shadow from, or where it lies), read and never changed. */
+  async function part(key: string) {
+    const { look } = await ready
+    const shape = new T.Group(),
+      toGame = new T.Matrix4().makeScale(1 / metre, 1 / metre, 1 / metre).multiply(
+        new T.Matrix4().makeTranslation(-aim.x, -aim.y, -aim.z),
+      )
+    look.groups[key].traverse((o) => {
+      if (o instanceof T.Mesh) shape.add(new T.Mesh(o.geometry.clone().applyMatrix4(toGame)))
+    })
+    return shape
   }
-  function checkCalendar() {
-    if (current === today()) return
-    current = today()
-    show()
-    if (choice.month === null) change()
+
+  /** Picks a thing of the scene's up: it leaves the room's picture and is
+   *  drawn over the dough, moved by `to` (in the game's units, about the
+   *  game's origin) from where it lies in the scene. Without `to` it is put
+   *  back. */
+  function hold(key: string, to?: T.Matrix4) {
+    if (!to) {
+      if (!held.delete(key)) return
+      arrange()
+      return
+    }
+    const was = held.get(key)
+    if (!was) arrange()
+    // The same move in the scene's metres about the game's origin there.
+    const m = (was ?? new T.Matrix4()).copy(to)
+    m.elements[12] *= metre
+    m.elements[13] *= metre
+    m.elements[14] *= metre
+    m.premultiply(new T.Matrix4().makeTranslation(aim.x, aim.y, aim.z)).multiply(
+      new T.Matrix4().makeTranslation(-aim.x, -aim.y, -aim.z),
+    )
+    held.set(key, m)
+    lifted = true
   }
-  window.setInterval(checkCalendar, 60000)
-  document.addEventListener('visibilitychange', checkCalendar)
-  trigger.onclick = () => {
-    checkCalendar()
-    panel.showModal()
-    change()
-    trigger.setAttribute('aria-expanded', 'true')
-    pause(true)
+
+  const out = (key: string, stage: string) =>
+    (stage === 'fixed' || stage === setting) && !stood.includes(key) && !hidden.has(key)
+  function arrange() {
+    relit = false
+    stale = true
   }
-  button('dismissKitchen').onclick = () => panel.close()
-  panel.onclick = e => {
-    if (e.target !== panel) return
-    const r = panel.getBoundingClientRect()
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-      panel.close()
+
+  /** Which of the scene's sets is out, and which of its things are put away
+   *  (by the scene's own names) because the game is showing its own. */
+  function set(next: Setting, away: string[] = []) {
+    if (next === setting && away.length === hidden.size && away.every((k) => hidden.has(k))) return
+    setting = next
+    hidden = new Set(away)
+    arrange()
   }
-  panel.onclose = () => {
-    trigger.setAttribute('aria-expanded', 'false')
-    pause(false)
+
+  /** Stands the kitchen's camera where `from`, a camera of the game looking
+   *  at the dough's place on the table, stands; `w` by `h` is the window. */
+  function view(from: T.OrthographicCamera | T.PerspectiveCamera, w: number, h: number) {
+    from.updateMatrixWorld()
+    const now = [w, h, devicePixelRatio, ...from.projectionMatrix.elements, ...from.matrixWorld.elements]
+    if (now.every((v, i) => v === seen[i])) return
+    seen = now
+    last = { from, w, h }
+    stand(from, w, h, Math.min(2, devicePixelRatio, Math.sqrt(2560000 / (w * h))))
   }
-  show()
-  return { month, sky: () => choice.sky, open: () => panel.open }
+  function stand(from: T.OrthographicCamera | T.PerspectiveCamera, w: number, h: number, ratio: number) {
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(w, h, false)
+    const back = new T.Vector3(0, 0, 1).applyQuaternion(from.quaternion)
+    if (from instanceof T.OrthographicCamera) {
+      cam = flat
+      flat.left = from.left * metre
+      flat.right = from.right * metre
+      flat.top = from.top * metre
+      flat.bottom = from.bottom * metre
+      // Far enough back that nothing of the room is behind the camera.
+      flat.position.copy(from.position).multiplyScalar(metre).add(aim).addScaledVector(back, 4)
+      flat.updateProjectionMatrix()
+      wide = Math.max(flat.right - flat.left, flat.top - flat.bottom)
+    } else {
+      cam = lens
+      lens.fov = from.fov
+      lens.aspect = from.aspect
+      if (from.view?.enabled) {
+        const v = from.view
+        lens.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height)
+      } else lens.clearViewOffset()
+      lens.position.copy(from.position).multiplyScalar(metre).add(aim)
+      lens.updateProjectionMatrix()
+      wide =
+        2 * lens.position.distanceTo(aim) * Math.tan(T.MathUtils.degToRad(lens.fov / 2)) * Math.max(1, lens.aspect)
+    }
+    cam.quaternion.copy(from.quaternion)
+    cam.updateMatrixWorld()
+    relit = false
+    stale = true
+  }
+
+  /** Draws the kitchen again if anything about it has changed. */
+  function draw() {
+    if (!made) return false
+    const { parts, look, ink } = made,
+      was = stale || lifted
+    if (stale) {
+      stale = false
+      lifted = true
+      for (const [key, part] of Object.entries(parts)) {
+        const group = look.groups[key]
+        group.visible = out(key, part.stage) && !held.has(key)
+        group.matrixAutoUpdate = true
+        group.updateMatrix()
+      }
+      if (!relit) look.relight(aim, Math.max(0.86, wide * 0.95))
+      relit = true
+      ink(scene, cam, aim, look.sunRay)
+      canvas.width = over.width
+      canvas.height = over.height
+      still.drawImage(over, 0, 0)
+    }
+    if (lifted) {
+      lifted = false
+      // What is in hand, by itself; the room's light and shadows stay.
+      for (const [key, part] of Object.entries(parts)) {
+        const group = look.groups[key],
+          to = held.get(key)
+        group.visible = !!to && out(key, part.stage)
+        if (to) {
+          group.matrixAutoUpdate = false
+          group.matrix.copy(to)
+        }
+      }
+      if (held.size) ink(scene, cam, aim, look.sunRay)
+      else renderer.clear()
+    }
+    return was
+  }
+
+  /** The kitchen from another camera of the game's, as a picture `w` by
+   *  `h` on `into` (the close-up cards' view from the front). The game's own
+   *  view is put back before anything is shown. */
+  function picture(from: T.OrthographicCamera | T.PerspectiveCamera, w: number, h: number, into: HTMLCanvasElement) {
+    if (!made) return false
+    from.updateMatrixWorld()
+    stand(from, w, h, 1)
+    draw()
+    into.width = w
+    into.height = h
+    into.getContext('2d')!.drawImage(canvas, 0, 0)
+    seen = []
+    if (last) view(last.from, last.w, last.h)
+    draw()
+    return true
+  }
+
+  /** Where the scene's light comes from, in the game's directions too. */
+  const sun = ready.then(({ look }) => look.sunRay.clone())
+  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, part, hold, sun }
 }

@@ -1,3 +1,4 @@
+import { sunGL } from './room.ts'
 import * as T from 'three'
 
 /** Height the bake rests at: just above the plate's picture. */
@@ -112,7 +113,7 @@ export function stoneware(radius: number) {
         float r=length(p.xz);
         float a=atan(p.z,p.x);
         vec3 normal=normalize(n);
-        vec3 sun=normalize(vec3(-.88,.93,-.48));
+        vec3 sun=${sunGL};
         vec3 eye=normalize(cameraPosition-world);
         float light=dot(normal,sun);
         float grain=hash(floor(p.xz*528.));
@@ -145,7 +146,7 @@ export function stoneware(radius: number) {
       void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 q;
       void main(){
-        float shade=1.-smoothstep(.86,1.135,length(q-vec2(.085,-.052)));
+        float shade=1.-smoothstep(.86,1.135,length(q-vec2(-.085,-.052)));
         float foot=1.-smoothstep(.69,.985,length(q));
         gl_FragColor=vec4(.205,.083,.022,.31*shade+.48*foot);
       }`,

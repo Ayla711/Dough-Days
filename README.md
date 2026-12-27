@@ -50,11 +50,7 @@ Choose **Eat** and tap either end of a slice to start. Each tap takes a small bi
 
 ## Kitchen scene
 
-Select the month and weather button at the top left. Auto follows your device’s calendar. Picking a month turns Auto off. Each month has its own kitchen. February has heart biscuits, May has strawberries under wisteria, July has lakeside blueberries, and August has peaches. January, March, June and September keep the original seasonal scenes. The holiday scenes are fixed to April (Easter), October (Halloween), November (Thanksgiving) and December (Christmas).
-
-The kitchens use the same camera framing across months. Each backdrop is shown at its native proportions with one shared cover crop. A single rolling pin rests at the lower left across seasons.
-
-The weather is independent of the month. Choose Sunny for the original image, Cloudy for diffuse window light, or Rainy or Snowy for precipitation outside. Reduced motion keeps rain and snow still. Choices are stored locally if the browser allows it. The oven still takes over during baking.
+The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and the rolling pin is the kitchen's own, picked up from where it lies. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself. The oven's inside still takes over during baking.
 
 ## Privacy and fallback
 
@@ -78,7 +74,7 @@ Open http://localhost:4173/. For deployment, publish the contents of dist to an 
 
 ## Implementation and validation
 
-- Vite, TypeScript and Three.js render the editable 14,442-vertex surface, shadow layers, rising bowl and cloth. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen and oven use generated background art. The adjustable view turns the bake against the fixed backdrop.
+- Vite, TypeScript and Three.js render the editable 14,442-vertex surface, shadow layers, rising bowl and cloth. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen is the 3D scene in `kitchen-studio/`, drawn by its own code behind the dough; the oven's inside is generated background art.
 - The sculpting code applies smooth local displacement and a compensating rim, bounded pulling, neighbor averaging, a floor constraint and a damped spring. This is an approximation. Extreme repeated folds can compress the mesh. Use Undo or Shift-drag to smooth them out.
 - MediaPipe Hand Landmarker runs on a module worker with one frame in flight. Up to two sets of 21 points use motion-adaptive filtering and debounced poses. Pinching uses separate entry and release thresholds. Both hands follow the surface without requiring a depth camera.
 - The test suite checks pose transitions, rotation across the angle boundary, paired pulling, the pressure rim and floor constraints. Browser testing used Chromium and simulated camera sources. Live hand feel, sustained 60 Hz rendering and 30 Hz tracking, and Safari on Mac hardware still need physical-device verification.

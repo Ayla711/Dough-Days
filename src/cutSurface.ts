@@ -1,3 +1,4 @@
+import { sunGL } from './room.ts'
 import { biteGLSL, noBite } from './bites.ts'
 import * as T from 'three'
 import type { buildLoaf } from './loaf.ts'
@@ -111,7 +112,7 @@ export function cutSurface(
           float alpha=bit.a*smoothstep(.07,.14,rim);
           c=mix(c,bit.rgb*(.83+.26*fleck+.11*grain(p*35.)),alpha);
         }
-        vec3 sun=normalize(vec3(-.88,.93,-.48));
+        vec3 sun=${sunGL};
         vec3 eye=isOrthographic ? vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z) : normalize(cameraPosition-world);
         // The geometric normal follows the raised lip and knife tracks.
         vec3 normal=normalize(cross(dFdx(world),dFdy(world)));

@@ -78,13 +78,13 @@ export function board(scene: T.Scene, ready = () => {}) {
         uv.y+=sign(p.z)*p.y*.91*smoothstep(.82,.98,abs(p.z));
         uv.x+=sign(p.x)*p.y*.68*smoothstep(.82,.98,abs(p.x));
         vec3 base=texture2D(wood,uv).rgb;
-        vec3 key=normalize(vec3(-.72,1.,-.65));
+        vec3 key=normalize(vec3(.72,1.,-.65));
         float direct=max(0.,dot(N,key));
-        vec3 reflection=normalize(vec3(-.32,.6,-1.)+normalize(eye));
+        vec3 reflection=normalize(vec3(.32,.6,-1.)+normalize(eye));
         float shine=pow(max(0.,dot(N,reflection)),17.);
         float top=smoothstep(-.019,0.,p.y);
         float groove=top*(1.-smoothstep(-.008,0.,p.y));
-        float light=.57+.46*direct+.065*N.y-.115*groove-.095*p.x-.048*p.z;
+        float light=.57+.46*direct+.065*N.y-.115*groove+.095*p.x-.048*p.z;
         light*=.66+.34*smoothstep(-thickness,-.022,p.y);
         vec3 tint=vec3(.99,.95,.91)*base*light;
         gl_FragColor=vec4(tint+vec3(1.,.81,.58)*shine*(.078+.07*base.r),1.);
@@ -107,7 +107,7 @@ export function board(scene: T.Scene, ready = () => {}) {
       }
       void main(){
         float contact=1.-smoothstep(-.042,.014,edge(at));
-        float thrown=1.-smoothstep(-.075,.085,edge(at-vec2(.040,-.031)));
+        float thrown=1.-smoothstep(-.075,.085,edge(at-vec2(-.040,-.031)));
         float ambient=1.-smoothstep(-.13,.16,edge(at));
         gl_FragColor=vec4(.18,.064,.018,.45*contact+.30*thrown+.16*ambient);
       }`,
@@ -136,7 +136,7 @@ function crumbs(root: T.Group) {
   const points = geometry.getAttribute('position')
   const colors = []
   for (let i = 0; i < points.count; i++) {
-    const light = .16 + .84 * Math.max(0, points.getY(i) - .3 * points.getX(i))
+    const light = .16 + .84 * Math.max(0, points.getY(i) + .3 * points.getX(i))
     colors.push(light, light, light)
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))

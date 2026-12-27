@@ -136,7 +136,7 @@ test('the contact patch stays centred under the berry while only its shadow move
   }
   assert.ok(lift < 0.0001 && foot.length > 4)
   assert.ok(Math.abs(centre(foot, 0) - 0.05) < 0.002 && Math.abs(centre(foot, 1) + 0.04) < 0.002)
-  assert.ok(centre(cast, 0) > centre(foot, 0) && centre(cast, 1) > centre(foot, 1))
+  assert.ok(centre(cast, 0) < centre(foot, 0) && centre(cast, 1) > centre(foot, 1))
   mesh.geometry.dispose()
   mesh.material.dispose()
 })

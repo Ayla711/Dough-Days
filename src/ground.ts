@@ -1,3 +1,4 @@
+import { sun as sunAt } from './room.ts'
 import * as T from 'three'
 import { floor } from './loaf'
 import { torn } from './sheet'
@@ -5,12 +6,12 @@ import { torn } from './sheet'
 // The shadow of dough of any shape on the table, worked out from the dough
 // itself: a flattened or pulled-out sheet has no round shadow to fake. It is
 // lit like the painted kitchen and like the props (see props.ts): a wide
-// patch of window behind and to the left, and the room overhead, so the
+// patch of window behind and to the right, and the room overhead, so the
 // shadow is darkest where the dough meets the table and gone within a few
 // centimetres.
 
-/** Towards the window: behind the table and a little to the left. */
-const sun = new T.Vector3(-0.4, 1, -0.8).normalize()
+/** Towards the window: behind the table and to the right. */
+const sun = new T.Vector3(...sunAt)
 /** Lit table colour, and how much of it a full contact shadow leaves. */
 const table = [0.894, 0.58, 0.306],
   contact = [0.58, 0.45, 0.24]
