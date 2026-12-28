@@ -25,6 +25,13 @@ async function checkBouquet(){
 }
 ;(async()=>{
  await checkBouquet()
+ const {areas}=await import('./outlines.js')
+ for(const name of ['fresh','tip','rib'])assert.deepEqual(areas('Tartine',name),[1,1,0,0])
+ for(const name of ['paste','tex_country','tex_crumbFront','figSkin','pith','tex_honeyfig']){
+   const [r,g]=areas('Tartine',name)
+   assert.equal(r+g,1,'Invalid toast coverage for '+name)
+ }
+ assert.equal(areas('Plate','milk')[1],1)
  const b=await chromium.launch({executablePath,headless:true,args})
  try{
  const context=await b.newContext({viewport:{width:1172,height:823},offline:true})
@@ -35,7 +42,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-7])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-8])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -149,7 +156,7 @@ async function checkBouquet(){
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=['B-slice','Bread-slice','Tartine-serve','Remainder-serve'].includes(id)?'157':id==='table-serve'?'155':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=id==='Tartine-serve'?'158':['B-slice','Bread-slice','Remainder-serve'].includes(id)?'157':id==='table-serve'?'155':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
@@ -166,7 +173,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.7 comparisons with 15.8, keyboard and mobile OK')
+ console.log('14.6 to 15.8 comparisons with 15.9, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

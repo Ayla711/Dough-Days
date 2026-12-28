@@ -24,6 +24,9 @@ export function areas(key, name) {
    return name==='milk' ? base : name==='inner'||name==='oxblood' ? body : name==='loop' ? [1,0,0,1] : seam
   case 'Pin': return name==='a95d2c' ? seam : body
   case 'Tartine':
+   // The toast (R) and plate (G) are exclusive. Both bits together
+   // identify mint, including the raised veins, without another target.
+   if(['fresh','tip','rib'].includes(name))return [1,1,0,0]
    if(name==='tex_country'||name==='paste')return body
    if(name==='figSkin')return detail
    if(name==='tex_honeyfig'||name==='pith')return [1,0,0,1]
@@ -44,14 +47,19 @@ export function areas(key, name) {
 // shallow slopes stable without softening the colour image or the inner detail.
 export const penFit = `
  uniform sampler2D shapes;
+ // Over bread or plate, R+G is one plus the visible mint coverage.
+ // Summing before the fit keeps one continuous edge over the crust.
+ float mintCoverage(vec4 mask){return max(0.,mask.r+mask.g-1.);}
  float traceEdge(sampler2D field,vec4 channel,vec2 inward,out vec2 normal){
    vec2 axis=abs(inward.x)>=abs(inward.y)?vec2(1.,0.):vec2(0.,1.);
    vec2 side=axis.yx;
+   float floorValue=max(0.,channel.r+channel.g-1.);
    vec3 area=vec3(-4.5);
    for(int j=-4;j<=4;j++){
      vec2 at=p+float(j)*axis*d;
      vec2 t=1.375*side*d;
-     area+=vec3(dot(texture2D(field,at-t),channel),dot(texture2D(field,at),channel),dot(texture2D(field,at+t),channel));
+     vec3 taps=vec3(dot(texture2D(field,at-t),channel),dot(texture2D(field,at),channel),dot(texture2D(field,at+t),channel));
+     area+=max(taps-floorValue,0.);
    }
    float slope=clamp((area.z-area.x)/2.75,-1.,1.);
    normal=normalize(axis*sign(dot(inward,axis))+side*slope);
@@ -66,8 +74,9 @@ export const objectStroke = `
  vec4 dy=texture2D(shapes,p+3.*y)-texture2D(shapes,p-3.*y);
  // Prefer the nearest crossing when, for example, crumb and crust both
  // meet the plate within the width of the sampling window.
- vec4 mx=texture2D(shapes,p+1.35*x)-texture2D(shapes,p-1.35*x);
- vec4 my=texture2D(shapes,p+1.35*y)-texture2D(shapes,p-1.35*y);
+ vec4 east=texture2D(shapes,p+1.35*x),west=texture2D(shapes,p-1.35*x);
+ vec4 north=texture2D(shapes,p+1.35*y),south=texture2D(shapes,p-1.35*y);
+ vec4 mx=east-west,my=north-south;
  vec4 strength=(.3*(dx*dx+dy*dy)+.7*(mx*mx+my*my))*vec4(1.12,1.,.81,.705);
  float peak=max(max(strength.r,strength.g),max(strength.b,strength.a));
  if(peak>.012){
@@ -75,6 +84,13 @@ export const objectStroke = `
                 peak==strength.g?vec4(0,1,0,0):
                 peak==strength.b?vec4(0,0,1,0):vec4(0,0,0,1);
    vec2 inward=vec2(dot(dx+.65*mx,channel),dot(dy+.65*my,channel));
+   vec2 leafEdge=vec2(mintCoverage(east)-mintCoverage(west),mintCoverage(north)-mintCoverage(south));
+   // The fig in front keeps its own contour where it hides a leaf.
+   bool mint=dot(leafEdge,leafEdge)>.025 && mx.a*mx.a+my.a*my.a<.25;
+   if(mint){
+     channel=vec4(1.,1.,0.,0.);
+     inward=leafEdge;
+   }
    vec2 normal;
    float sd=traceEdge(shapes,channel,inward,normal);
    // Anchor pressure and focus on the solid side, never on the distant
@@ -118,6 +134,15 @@ export const objectStroke = `
    float pressure=clamp(.68+.26*shade+.21*motion.x-.24*lift+.28*stop+.08*contact, .37,.99);
    float halfWidth=clamp(.585+.63*shade+.51*motion.x-.22*lift+.15*contact,.38,1.58);
    float accent=stop*(.62+.19*motion.x);
+   if(mint){
+     // Tiny teeth in the blade aren't structural corners. Follow the
+     // window light and brush flex, with no extra stop at the toast seam.
+     size=.8+.2*close;
+     halfWidth=.41+.23*shade+.09*motion.x;
+     pressure=.61+.18*shade+.07*motion.x;
+     stop=0.;
+     accent=0.;
+   }
    float breadth=scale*size*(halfWidth+accent);
    // Bias the point of the nib toward the solid. Never thicken both
    // sides equally into the negative space around a handle.
