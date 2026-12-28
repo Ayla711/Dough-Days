@@ -1,10 +1,13 @@
 """Four slices resting on the cutting board, in mm. X runs along the board."""
-def cutting():
+def cutting(served=False):
     anchor=V((0,-102,922))
     angle=.07
     place=at(anchor,angle)
-    group('Bread','手切蔓越莓核桃欧包',anchor,'slice',
-          '四片欧包依次切向圆尾，切口的斜度、厚薄、气孔与馅料各有不同。')
+    if served:
+        group('Remainder','木板上的余面包',anchor,'serve','取出第一片后，另外三片靠在一起，旁边留着余下的欧包。')
+    else:
+        group('Bread','手切蔓越莓核桃欧包',anchor,'slice',
+              '四片欧包依次切向圆尾，切口的斜度、厚薄、气孔与馅料各有不同。')
     heel=bread_piece(place(-90,7,0),angle+rad(67),False)
     # Build in the board frame. A slice turns about the bottom edge of
     # the rear cut. Let the crown come down until it touches its neighbour.
@@ -21,8 +24,18 @@ def cutting():
     assert all(abs(q.x)<190 and abs(q.y)<127.1 for q in heel_pts)
     slices=[]
     # Knife passes count from the exposed heel towards the smaller end.
-    for index,x,y,yaw in [(0,24,-7,60),(1,78,2,72),(2,111,-21,65),(3,156,-4,79)]:
-        obj=bread_piece(anchor,0,True,index)
+    # Lifting the broad first piece removes support for the next one.
+    # Settle the same linked meshes again, retaining their individual cuts.
+    layout=[(1,46,2,72),(2,91,-21,65),(3,142,-4,79)] if served else [
+        (0,24,-7,60),(1,78,2,72),(2,111,-21,65),(3,156,-4,79)]
+    for index,x,y,yaw in layout:
+        if served:
+            obj=b.data.objects['Hand cut '+str(index+1)].copy()
+            obj.name='Left slice '+str(index+1)
+            obj.parent=root
+            coll.objects.link(obj)
+        else:
+            obj=bread_piece(anchor,0,True,index)
         points=[v.co*1000 for v in obj.data.vertices]
         faces=tris(obj)
         def pose(degrees):
@@ -111,3 +124,4 @@ def cutting():
     for color,(vs,fs) in debris.items():
         if vs:mesh('Scattered crumbs',vs,fs,color)
 cutting()
+cutting(served=True)

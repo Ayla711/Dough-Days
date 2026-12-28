@@ -213,5 +213,3 @@ def bread_piece(origin, yaw, sliced, piece=None):
     return obj
 
 include('cutting.py')
-group('Remainder','剩余的欧包',(932,-185,922),'serve','蔓越莓与核桃欧包，手工割纹。')
-bread_piece((932,-185,922),.14,False)
