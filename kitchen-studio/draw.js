@@ -13,7 +13,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
+ const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
  for(const key of Object.keys(meta.parts)){
   const by=new Map(),group=new T.Group()
@@ -160,7 +160,7 @@ export function paint(gltf,meta,scene,renderer){
       ${pen}
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind;
-      uniform vec4 area;uniform sampler2D flowerShade;
+      uniform float tableHeight;uniform vec4 area;uniform sampler2D flowerShade;
       #ifdef BUTTER
       varying vec3 localBlock;
       #endif
@@ -236,7 +236,17 @@ export function paint(gltf,meta,scene,renderer){
        if(dot(slope,V.xz)-.52*V.y<.122)discard;
      #endif
      #ifdef GROUND
-       col*=1.-vec3(.82,.92,.98)*texture2D(flowerShade,(pos.xz-area.xy)/area.zw).r*smoothstep(.38,.96,N.y);
+       float receiving=smoothstep(.38,.96,N.y);
+       float seat=texture2D(flowerShade,(pos.xz-area.xy)/area.zw).r*receiving;
+       col*=1.-vec3(.82,.92,.98)*seat;
+       #ifdef DD_WINDOW_LIGHT
+         // The same ray intersects a raised fold of linen before the tabletop.
+         vec2 footUV=(pos.xz-ray.xz*(pos.y-tableHeight)/ray.y-area.xy)/area.zw;
+         float petals=texture2D(flowerShade,footUV).g;
+         float skylight=(1.-ddLight)*smoothstep(.105,.26,ddCast.y);
+         float bouquet=receiving*skylight*petals*(1.-.77*seat);
+         col*=1.-vec3(.41,.375,.292)*bouquet;
+       #endif
      #endif
      #ifdef TURNED
        vec3 rel=pos-vec3(.244,.93,-.052);
@@ -407,7 +417,7 @@ export function paint(gltf,meta,scene,renderer){
   scene.add(group);groups[key]=group;bounds[key]=new T.Box3().setFromObject(group)
  }
  const ao=bouquetOcclusion(groups,bounds,sunRay)
- u.area.value=ao.area;u.flowerShade.value=ao.tex
+ u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
  scene.add(sun,sun.target,new T.AmbientLight(0xfff5ee,2))
  sun.castShadow=true

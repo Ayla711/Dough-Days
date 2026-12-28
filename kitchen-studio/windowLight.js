@@ -99,17 +99,24 @@ export const windowExposure = `
 export const windowTint = `
  #if defined(DD_WINDOW_LIGHT) && !defined(PANTRY)
  {
-   vec3 toWindow=(pos-vec3(.59,1.54,-.36))*vec3(.88,.85,1.05);
-   float reach=1.-smoothstep(.44,1.95,length(toWindow));
+   // The gradient follows the window ray on the counter, not the screen.
+   // Near the sill warm interreflection dominates, farther out more of the
+   // diffuse blue skylight is visible. Warm light grazes the penumbra.
+   vec3 toWindow=vec3(.59,1.54,-.36)-pos;
+   float path=dot(toWindow.xz,normalize(ray.xz));
+   float across=smoothstep(.13,1.12,path);
    float frontLight=smoothstep(.015,.44,ndl);
-   float direct=ddLight*frontLight;
-   float amber=reach*direct;
-   float blue=(1.-direct)*(.32+.38*(1.-reach))
-             +.30*frontLight*(1.-ddLight)*smoothstep(.015,.68,ddCast.y);
+   float shadeWeight=(1.-ddLight)*frontLight;
+   float gapSky=smoothstep(.015,.19,ddCast.y);
+   float longCast=smoothstep(.19,.55,ddCast.y);
+   float sky=mix(.12+.72*gapSky,.08+.92*across,longCast);
+   float amber=ddLight*frontLight*(1.-.60*across)
+              +shadeWeight*(1.36*(1.-sky)+1.75*ddLight);
+   float blue=.24*(1.-frontLight)+shadeWeight*sky*(1.-.94*ddLight);
    float value=clamp(dot(col,vec3(.213,.715,.072)),0.,1.);
    float pigment=value*(1.-value);
-   vec3 driftTone=amber*(col*vec3(.058,.003,-.082)+pigment*vec3(.041,.014,.0))
-                 +blue*(col*vec3(-.12,-.031,.097)+pigment*vec3(.007,.033,.183));
+   vec3 driftTone=amber*(col*vec3(.108,.004,-.132)+pigment*vec3(.062,.017,.0))
+                 +blue*(col*vec3(-.355,-.081,.094)+pigment*vec3(.006,.056,.458));
    // Keep the white of the glaze and roll off a saturated channel before clipping.
    driftTone*=1.-smoothstep(.67,1.,value);
    col+=min(driftTone,max(vec3(0.),1.-col));
