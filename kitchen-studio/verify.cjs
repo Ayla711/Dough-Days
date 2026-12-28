@@ -169,6 +169,13 @@ async function checkBouquet(){
  console.log('14.6 to 15.7 comparisons with 15.8, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
+ await p.click('#overview')
+ await p.waitForSelector('#studies:not([hidden])')
+ await fit()
+ assert.equal(await p.locator('#studyGrid a').count(),10)
+ await p.click('#studyGrid a[href="#Fold-fold"]')
+ await p.waitForSelector('#single:not([hidden])')
+ assert.equal(await p.inputValue('#jump'),'Fold-fold')
  assert.deepEqual(errors,[])
  console.log('Offline kit OK, only local files used, 46 images decoded, mobile layout fits.')
  }finally{await b.close()}

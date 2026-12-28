@@ -30,12 +30,29 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 #roll img{display:block;width:101px;border-radius:5px;height:67px}
 #jump{width:auto;max-width:33vw;font-size:13px;background:transparent;border:none;padding-right:4px;border-radius:0}
 @media(max-width:650px){main{padding:18px 12px}#hero{min-height:0}#count{font-size:13px}#name{font-size:15px}#jump{max-width:100%;width:100%;order:4;background:#fffaf3;border:1px solid var(--rule);border-radius:8px}figcaption{gap:8px;flex-wrap:wrap}#roll img{width:84px;height:56px}figcaption button{padding:6px 11px}}
+#overview{font-size:13px;text-decoration:none;padding-block:7px;border-bottom:1px solid #a29478}
+#studies{padding:clamp(4px,3vw,35px) 0}
+#studies h2{font-size:clamp(19px,2vw,25px);letter-spacing:.025em;color:var(--ink);margin:0}
+#studies p{color:#795e49;margin:6px 0 24px;font-size:13px}
+#studyGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px 14px}
+#studyGrid a{display:block;text-decoration:none;font-size:14px;color:var(--ink)}
+#studyGrid img{border-radius:8px;width:100%;display:block;aspect-ratio:3/2;margin-bottom:8px}
+#studyGrid em{font:italic 16px News,serif;color:#966033;margin-right:10px}
+#studyGrid a:is(:hover,:focus-visible) img{outline:2px solid var(--sage);outline-offset:2px}
+#roll[hidden]{display:none}
+@media(max-width:960px){#studyGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 11px}}
+@media(max-width:430px){header h1{font-size:20px}#overview{font-size:12px}header{gap:8px}#studyGrid a{font-size:13px}}
 </style>
 </head>
 <body>
-<header><h1>Dough Days</h1><span>厨房细节 · 15.8</span><a id="model" class="dl">在 3D 中查看 ↗</a></header>
+<header><h1>Dough Days</h1><span>厨房细节 · 15.8</span><a id="overview" href="#dough">面团一览</a><a id="model" class="dl">在 3D 中查看 ↗</a></header>
 <main>
-<figure>
+<div id="studies" hidden>
+<h2>面团的十种状态</h2>
+<p>点开近景看表皮和褶皱。在 3D 俯视下切换状态，可以对照大小。</p>
+<div id="studyGrid"></div>
+</div>
+<figure id="single">
 <figcaption><span id="count"></span><h2 id="name" aria-live="polite"></h2><button id="compare" hidden aria-pressed="false" aria-controls="overlay">对比 15.5</button><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><select id="jump" aria-label="跳转至"></select></figcaption>
 <div id="frame"><a id="full" target="_blank" rel="noopener" aria-label="查看原尺寸图片"><img id="hero" width="1200" height="800" alt=""></a>
 <div id="overlay" hidden>
@@ -103,12 +120,34 @@ shots.forEach((key,i)=>{
  a.href='#'+key;img.alt=a.title=caption(key);img.loading='lazy';img.src=viewURL(key)
  a.append(img);$('roll').append(a);$('jump').add(new Option((i+1)+'  '+caption(key),key))
 })
+const studies=shots.filter(shot=>{
+ const [part,stage]=shot.split('-')
+ return part.toLowerCase()===stage
+})
+studies.forEach((shot,i)=>{
+ const link=document.createElement('a'),img=new Image(),num=document.createElement('em')
+ link.href='#'+shot;img.src=viewURL(shot);img.alt='';img.loading='lazy'
+ num.textContent=String(i+1).padStart(2,'0')
+ link.append(img,num,caption(shot))
+ $('studyGrid').append(link)
+})
 function show(){
+ const overview=location.hash==='#dough'
+ $('studies').hidden=!overview
+ $('single').hidden=$('roll').hidden=overview
+ $('overview').href=overview?'#'+shots[current]:'#dough'
+ $('overview').textContent=overview?'单张查看':'面团一览'
+ if(overview){
+  $('model').href=(location.protocol==='file:'?'Kitchen.html':'./?v=158')+'#stage=fresh&view=A'
+  scrollTo(0,0)
+  return
+ }
  current=Math.max(0,shots.indexOf(location.hash.slice(1)))
  const shot=shots[current], [id,stage='rise']=shot.split('-')
  const path=(location.protocol==='file:'?'Kitchen.html':'./?v=158')+'#stage='+stage+'&'
  $('model').href=path+(['B','A','all','plan','table','sun'].includes(id)?'view=':'part=')+id
  $('name').textContent=$('hero').alt=caption(shot)
+ if(studies.includes(shot))scrollTo(0,0)
  compare(shot)
  $('count').textContent=String(current+1).padStart(2,'0')+' / '+shots.length
  $('full').href=$('hero').src=viewURL(shot);$('jump').value=shot
@@ -120,7 +159,7 @@ function step(d){location.hash=shots[(current+d+shots.length)%shots.length]}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
 $('jump').onchange=e=>location.hash=e.target.value
 addEventListener('hashchange',show)
-addEventListener('keydown',e=>{if(!['SELECT','INPUT'].includes(e.target.tagName)&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}})
+addEventListener('keydown',e=>{ if($('studies').hidden&&!['SELECT','INPUT'].includes(e.target.tagName)&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}})
 show()
 </script>
 </body></html>
