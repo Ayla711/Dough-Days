@@ -22,12 +22,9 @@ export function breakfast(key,name,slot,defs){
 export const decorate = `
 #ifdef CERAMICS
  {
-  vec3 m=vec3(pos.x,-pos.z,pos.y-.9)*1000.;
-  #ifdef DINNER
-  vec2 q=m.xy+vec2(0,102);
-  #else
-  vec2 q=m.xy-vec2(502,35);
-  #endif
+  vec3 localPos=(toObject*vec4(pos,1.)).xyz;
+  vec3 m=vec3(localPos.x,-localPos.z,localPos.y)*1000.;
+  vec2 q=m.xy;
   float a=atan(q.y,q.x),r=length(q),h=m.z;
   float stroke=smoothstep(.04,.92,N.y);
   float pixelMm=clamp(1000.*min(length(dFdx(pos)),length(dFdy(pos))),.08,1.75);
@@ -115,7 +112,8 @@ export const decorate = `
 #endif
 #ifdef PLATED
  {
-  vec3 p=vec3(pos.x,-pos.z-.102,pos.y-.910)*1000.;
+  vec3 localPos=(toObject*vec4(pos,1.)).xyz;
+  vec3 p=vec3(localPos.x,-localPos.z,localPos.y-.010)*1000.;
   float dust=bloom(.49*p)-.5;
   #ifdef NUT
    edge=.29;col*=(.71+.49*smoothstep(.18,.54,facing));

@@ -11,7 +11,7 @@ const ready=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestA
 const shots=process.argv.length>2?process.argv.slice(2):fs.readFileSync('views.txt','utf8').trim().split(/\s+/)
 const out=process.env.OUT||'studio/views/'
 fs.mkdirSync(out,{recursive:true})
-const route=name=>{let [k,s='rise']=name.split('-');return '#stage='+s+'&'+(['all','plan','sun','B','A','table'].includes(k)?'view=':'part=')+k}
+const route=name=>{let [k,s='rise']=name.split('-');return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}
 if(!process.env.URL)await p.route('http://127.0.0.1:31415/Kitchen.html',r=>r.fulfill({path:'studio/Kitchen.html'}))
 await p.goto((process.env.URL||'http://127.0.0.1:31415/Kitchen.html')+route(shots[0]))
 await p.waitForSelector('canvas[data-ready]',{timeout:150000})
