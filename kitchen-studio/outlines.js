@@ -17,6 +17,7 @@ export function areas(key, name) {
   case 'Pot':return name==='loop'?[0,1,1,0]:name==='iron'?[0,1,0,1]:base
   case 'PotLid': return name==='brass' ? seam : body
   case 'Bread': case 'Remainder':
+   if(!name.startsWith('tex_'))return base // crumbs sit on the board
    return name==='tex_country' ? body : seam
   case 'Butter':
    return name==='dish' ? base : name==='block' ? body : seam

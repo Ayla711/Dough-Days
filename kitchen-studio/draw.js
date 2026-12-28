@@ -15,9 +15,14 @@ export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
  const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
- for(const key of Object.keys(meta.parts)){
+ for(const id of Object.keys(meta.parts)){
+  const key=id==='PinServe'?'Pin':id
+  const source=gltf.scene.getObjectByName(id)
+  // Batches store world-space vertices. Recover the object's local space
+  // so the ceramic transfers, knife strokes in the spread and grain turn with it.
+  const toObject=source.matrixWorld.clone().invert()
   const by=new Map(),group=new T.Group()
-  gltf.scene.getObjectByName(key).traverse(o=>{
+  source.traverse(o=>{
    if(!o.isMesh)return
    // Blender exports the ground seat as a second primitive. Keep both
    // regions in the same transparent draw so they sort as one vessel.
@@ -110,7 +115,7 @@ export function paint(gltf,meta,scene,renderer){
     else if(key==='PotLid')defs.CAST_LID=1
    }
    if(/^tex_crumb/.test(name))defs.SOFT_CRUMB=1
-   if(/^tex_crumb(Loaf|Back|Front)$/.test(name))defs.CUT_BREAD=1
+   if(/^tex_crumb(Loaf|Back|Front|Pass[1-4])$/.test(name))defs.CUT_BREAD=1
    if(name==='tex_country')defs.BAKED=1
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
@@ -118,7 +123,7 @@ export function paint(gltf,meta,scene,renderer){
    const profile=defs.CAST?null:structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef RAW
     attribute vec2 fold;varying vec2 tuck;
@@ -150,6 +155,7 @@ export function paint(gltf,meta,scene,renderer){
       layout(location=2) out highp vec4 vessel;
       layout(location=3) out highp vec4 shape;
       uniform vec4 inkArea;
+      uniform mat4 toObject;
       varying vec3 pos;
       uniform float sheetScale;
       #ifdef JOINERY
@@ -253,7 +259,7 @@ export function paint(gltf,meta,scene,renderer){
        #endif
      #endif
      #ifdef TURNED
-       vec3 rel=pos-vec3(.244,.93,-.052);
+       vec3 rel=(toObject*vec4(pos,1.)).xyz;
        float x=dot(rel,vec3(.663,0.,.749)),y=atan(rel.y,dot(rel,vec3(.749,0.,-.663)));
        float grain=sin(y*44.+.98*sin(x*21.)+.4*cos(y*48.+x*13.));
        col*=1.+.027*grain+.021*sin(y*17.-x*20.);
@@ -416,9 +422,9 @@ export function paint(gltf,meta,scene,renderer){
    const mesh=new T.Mesh(geo,mat)
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
-   mesh.receiveShadow=true;mesh.userData.key=key;group.add(mesh)
+   mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
-  scene.add(group);groups[key]=group;bounds[key]=new T.Box3().setFromObject(group)
+  scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
  }
  const ao=bouquetOcclusion(groups,bounds,sunRay)
  u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex

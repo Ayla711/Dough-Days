@@ -1,7 +1,11 @@
 """The knife cut served on a shallow scalloped dish. Coordinates in the toast frame, mm."""
 pal.update(porcelain='ffefce',figSkin='673449',pith='ffddb0',paste='a9b44e',crumbGold='c8803e',
            shell='80492d',nut='bdd15c',kernel='e3dd80',fresh='599045',tip='8aa545',rib='bcc960')
-group('Plate','花口陶盘',C,'serve',desc='奶白釉下的青绿叶纹，口沿随十二道浅花瓣起伏。')
+# Dry stretch of maple between the cutting board and the coffee saucer.
+setting=(427,-209,900)
+turn=rad(17)
+group('Plate','花口陶盘',setting,'serve',desc='奶白釉下的青绿叶纹，口沿随十二道浅花瓣起伏。')
+root.rotation_euler.z=turn
 def plate():
     profile=[(52,2),(74,2),(77,.5),(78,0),(82,0),(85,1),(87,3),(114,4),(121,5),
              (127,7),(139,12),(148,16),(151,18),(151.6,19.6),(151,21),(149.5,22),
@@ -12,12 +16,13 @@ def plate():
         w=cos(12*a+.39)
         radius=r+t*(1.93*w-.24*cos(24*a+.78)+.24*sin(3*a))
         return (radius*cos(a),radius*sin(a),z+t*(.84*w+.21*cos(5*a)))
-    skin('Petal dish',[[petal(r,z,i*pi/144)for i in range(288)]for r,z in profile],'porcelain',C)
+    skin('Petal dish',[[petal(r,z,i*pi/144)for i in range(288)]for r,z in profile],'porcelain',setting)
 plate()
 
-group('Tartine','无花果开心果欧包',C,'serve',desc='取自木板上的蔓越莓核桃欧包，配开心果酱、鲜切无花果、碎果仁和薄荷。')
+group('Tartine','无花果开心果欧包',setting,'serve',desc='取自木板上的蔓越莓核桃欧包，配开心果酱、鲜切无花果、碎果仁和薄荷。')
+root.rotation_euler.z=turn
 angle=-.115
-plated=at((0,-102,910),angle)
+plated=at((*setting[:2],910),angle)
 bread_piece(plated(0,-48,0),angle,True).name='Served slice'
 rng=random.Random(51286)
 rv=rng.uniform

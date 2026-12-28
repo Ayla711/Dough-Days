@@ -55,7 +55,7 @@ for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.134),('
     sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
 include('coffee.py')
 pin=(244,52,930)
-group('Pin','擀面杖',pin)
+group('Pin','擀面杖',pin,'prep')
 roll=(0,pi/2,-.846)
 lathe('Maple roller',pin,[(24,-125),(28,-124),(30,-120),(30,-115),(30,115),(30,120),(28,124),(24,125)],'cf8042',72,roll)
 for k in [-1,1]:
@@ -63,6 +63,14 @@ for k in [-1,1]:
     lathe('Turned handle',pin,[(r,h*k)for r,h in (p if k>0 else p[::-1])],'a95d2c',48,roll)
     for j in [113,118]:
         ring('Turning',at(pin,roll[2])(j*k,0,0),30,.46,'965225',roll)
+# Same wood and turned handles, parked along the sink edge after baking.
+# The raised turning rings bear on the worktop.
+group('PinServe','擀面杖',(-507,-143,930.46),'serve')
+root.rotation_euler.z=rad(-78)-roll[2]
+for original in groups['Pin'].children:
+    copy=original.copy()
+    copy.parent=root
+    coll.objects.link(copy)
 def knife(key,o,a,stage,long=True):
     group(key,'锯齿面包刀' if long else '圆头抹刀',o,stage)
     f=at(o,a)
@@ -96,8 +104,10 @@ def board(key,o,a,stage):
     flat('Board grip',o,path,21.9,'974928',5,a)
     disc('Grip well',f(-310,0,22),12,.3,'63311e')
     ring('Grip lip',f(-310,0,22.1),12,1.2,'803721')
-for key,stage in [('RestKnead','knead'),('RestRise','rise'),('RestServe','serve')]:
+for key,stage in [('RestKnead','knead'),('RestRise','rise')]:
     board(key,(944,-195,900),.053,stage)
-    knife(dict(knead='KnifeKnead',rise='BreadKnife',serve='KnifeServe')[stage],(989,-275 if stage=='serve' else -166,922.2),-.116,stage)
-board('Board',(0,-102,900),.07,'slice')
-knife('KnifeSlice',(51,-317,900),-.14,'slice')
+    knife('KnifeKnead' if stage=='knead' else 'BreadKnife',(989,-166,922.2),-.116,stage)
+# The board and bread knife stay where the last slice was cut.
+for key,blade,stage in [('Board','KnifeSlice','slice'),('RestServe','KnifeServe','serve')]:
+    board(key,(0,-102,900),.07,stage)
+    knife(blade,(51,-317,900),-.14,stage)
