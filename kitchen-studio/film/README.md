@@ -38,19 +38,16 @@ frame, so the steam moves in a render as it would at full speed.
 
 ## What the shots mean
 
-The film keeps to one line of sight and moves one way along it. That line is the game's own view
-of this kitchen: straight in front of the worktop, looking down 31 degrees.
+The film keeps to one line of sight and moves one way along it. That line is the kitchen's own
+view B (35 degrees round to the right, 24 degrees above level), which is also the view the game
+opens on.
 
 1. **The kitchen** (`s01`): from the whole room straight in along that line to the dough.
 2. **The bake** (`s02` to `s11`): the camera stays on that spot and keeps creeping in while the
    worktop changes under it, one beat of 2 s a step. Bake is the one step elsewhere: the same
-   angle and distance, aimed at the Dutch oven on the hob.
-3. **Your turn** (`s12`): the dough again, a breath back out, and rest on the game's own picture.
-
-The last shot is drawn as the game draws: no perspective, 0.816 m of worktop across a 16:9
-picture, the stage centre 57.4% of the way down it (`seat` in `shots.js`, from `src/kitchen.ts` in
-the game). Every shot before it uses the viewer's perspective lens. If the game's view changes,
-change `seat`.
+   angles and distance, aimed at the Dutch oven on the hob.
+3. **Your turn** (`s12`): the dough again, a breath back out, and rest on the game's opening
+   picture.
 
 Each shot's film is its screen time, plus a 0.6 s lead-in for every shot after the first and a
 0.6 s tail. The dissolve to the next shot takes the last 0.6 s of a shot's screen time, over the
@@ -61,6 +58,12 @@ Five steps have no stage yet (`stretch`, `fill`, `roll`, `proof`, `score`). They
 `shots.js` marked `planned` and are left out of the film: nothing stands in for them. When a stage
 exists in `scene.json` under that name, delete the word `planned` from its shot and render the
 beats again; the others keep their ids and the one move simply takes longer.
+
+The film's last frame is the view the game opens on at Knead ("From the side" in the game's
+`src/shot.ts`): view B, 1.018 m from a point 6.6 cm above the stage centre, through a lens 30
+degrees tall. Until that last move the camera aims at the stage centre itself, so that what lies
+on the worktop sits clear of the caption. If the game's view changes, change `seat` and `lens` in
+`shots.js`.
 
 The chip and caption are the web player's text. They are drawn over the picture here so that a
 preview reads like the film; a render for the player carries no text.
