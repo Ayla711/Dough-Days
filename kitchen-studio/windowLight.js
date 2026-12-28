@@ -104,19 +104,29 @@ export const windowTint = `
    // diffuse blue skylight is visible. Warm light grazes the penumbra.
    vec3 toWindow=vec3(.59,1.54,-.36)-pos;
    float path=dot(toWindow.xz,normalize(ray.xz));
-   float across=smoothstep(.13,1.12,path);
+   float across=smoothstep(.105,1.055,path);
    float frontLight=smoothstep(.015,.44,ndl);
    float shadeWeight=(1.-ddLight)*frontLight;
    float gapSky=smoothstep(.015,.19,ddCast.y);
    float longCast=smoothstep(.19,.55,ddCast.y);
    float sky=mix(.12+.72*gapSky,.08+.92*across,longCast);
-   float amber=ddLight*frontLight*(1.-.60*across)
+   float amber=ddLight*frontLight*(.69-.38*across)
               +shadeWeight*(1.36*(1.-sky)+1.75*ddLight);
    float blue=.24*(1.-frontLight)+shadeWeight*sky*(1.-.94*ddLight);
+   // Leave some of the porcelain and flour white: a maple-strength
+   // correction turns these nearly neutral pigments cyan.
+   float warmBase=smoothstep(.095,.455,diffuseColor.r-diffuseColor.b);
+   blue*=mix(.72,1.,warmBase);
    float value=clamp(dot(col,vec3(.213,.715,.072)),0.,1.);
    float pigment=value*(1.-value);
-   vec3 driftTone=amber*(col*vec3(.108,.004,-.132)+pigment*vec3(.062,.017,.0))
+   vec3 driftTone=amber*(col*vec3(.091,.004,-.118)+pigment*vec3(.062,.017,.0))
                  +blue*(col*vec3(-.355,-.081,.094)+pigment*vec3(.006,.056,.458));
+   #if defined(COUNTER)
+     // Dark maple absorbs much more blue than white china. Restore a
+     // trace of periwinkle only in the deep, far side of its long shadows.
+     float coolEnd=blue*smoothstep(.38,.99,across)*longCast*warmBase;
+     driftTone+=coolEnd*(col*vec3(-.17,-.005,.022)+pigment*vec3(0.,.016,.217));
+   #endif
    // Keep the white of the glaze and roll off a saturated channel before clipping.
    driftTone*=1.-smoothstep(.67,1.,value);
    col+=min(driftTone,max(vec3(0.),1.-col));

@@ -75,7 +75,7 @@ export function bouquetOcclusion(groups,bounds,sun){
  raster(2,sx,sz,depth)
  const pixels=new Uint8Array(w*h*2)
  for(let i=0;i<mask.length;i++)pixels[2*i]=Math.round(255*Math.min(.86,mask[i]))
- for(const [onset,near,far,r] of [[0,0,.038,1],[0,.038,.084,3],[.038,.084,.14,5]]){
+ for(const [onset,near,far,r] of [[0,0,.038,1],[0,.038,.084,2],[.038,.084,.14,3]]){
   const band=depth.map(z=>{
    if(z>=1)return 0
    const rise=near===0?1:T.MathUtils.smoothstep(z,onset,near)

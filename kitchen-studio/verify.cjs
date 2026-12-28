@@ -4,7 +4,27 @@ const kit=path.resolve(process.argv[2]||'studio')
 const local=name=>'http://127.0.0.1:31415/'+name
 const args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']
 const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)
+// A raised leaf should shade the table downstream, even when there is a
+// larger blocker between it and the sun. Check against a ray-plane hit.
+async function checkBouquet(){
+ const {bouquetOcclusion}=await import('./occlusion.js')
+ const T=await import('three')
+ const leaf=new T.Mesh(new T.PlaneGeometry(.018,.012).rotateX(-Math.PI/2).translate(0,.96,0))
+ const bounds={Camomile:new T.Box3().setFromObject(leaf),Worktop:{max:{y:.9}}}
+ const sun=new T.Vector3(.45,.766,-.45)
+ const {area,tex,y0}=bouquetOcclusion({Camomile:{children:[leaf]}},bounds,sun)
+ const {data,width,height}=tex.image
+ const shade=(x,z)=>{
+   const col=Math.floor((x-area.x)*width/area.z),row=Math.floor((z-area.y)*height/area.w)
+   return data[2*(row*width+col)+1]
+ }
+ const distance=(.96-y0)/sun.y
+ assert(shade(-distance*sun.x,-distance*sun.z)>215,'Leaf shadow missing at projected position')
+ assert(shade(0,0)<5,'Projected shadow collapsed into the contact shadow')
+ tex.dispose();leaf.geometry.dispose();leaf.material.dispose()
+}
 ;(async()=>{
+ await checkBouquet()
  const b=await chromium.launch({executablePath,headless:true,args})
  try{
  const context=await b.newContext({viewport:{width:1172,height:823},offline:true})
@@ -15,7 +35,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[012])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0123])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -99,10 +119,11 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.waitForSelector('#old[src$="146-Sugar.jpg"]')
  await p.locator('#old').evaluate(el=>el.decode())
  await fit()
+ const bouquetViews=new Set('B-slice Camomile B-knead RestRise table-serve B'.split(' '))
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
@@ -112,7 +133,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.click('#compare')
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.2 comparisons with 15.3, keyboard and mobile OK')
+ console.log('14.6 to 15.3 comparisons with 15.4, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])

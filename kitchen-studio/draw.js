@@ -244,8 +244,8 @@ export function paint(gltf,meta,scene,renderer){
          vec2 footUV=(pos.xz-ray.xz*(pos.y-tableHeight)/ray.y-area.xy)/area.zw;
          float petals=texture2D(flowerShade,footUV).g;
          float skylight=(1.-ddLight)*smoothstep(.105,.26,ddCast.y);
-         float bouquet=receiving*skylight*petals*(1.-.77*seat);
-         col*=1.-vec3(.41,.375,.292)*bouquet;
+         float bouquet=receiving*skylight*smoothstep(.027,.92,petals)*(1.-.67*seat);
+         col*=1.-vec3(.545,.50,.39)*bouquet;
        #endif
      #endif
      #ifdef TURNED
