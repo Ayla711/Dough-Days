@@ -8,7 +8,7 @@ const V=(...v)=>new T.Vector3(...v),world=([x,y,z])=>V(x,z,-y)
 const states=['Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval']
 const stageKey=Object.fromEntries(states.map(k=>[k.toLowerCase(),k]))
 Object.assign(stageKey,{serve:'Tartine',slice:'Bread'})
-const family=key=>['rise','round','oval'].includes(key)?'rise':['slice','serve'].includes(key)?key:'knead'
+const family=key=>['rise','round','oval'].includes(key)?'rise':['slice','serve'].includes(key)?key:'fresh'
 const dough=document.querySelector('#dough')
 const display=$('#display'),select=$('#objects')
 async function start(){
@@ -35,7 +35,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=157').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=157')])
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=158').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=158')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))

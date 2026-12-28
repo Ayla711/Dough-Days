@@ -35,7 +35,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-5])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-7])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -59,6 +59,17 @@ async function checkBouquet(){
    return Array.from(ctx.getImageData(0,0,96,64).data)
  })
  const daylight=await swatch()
+ async function checkDownload(name){
+  assert.equal(await p.getAttribute('#glb','download'),name)
+  const hash=await p.evaluate(async()=>{
+   const data=await (await fetch(document.querySelector('#glb').href)).arrayBuffer()
+   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('')
+  })
+  const expected=await p.evaluate(n=>JSON.parse(document.querySelector('#exports').textContent)[n].sha,name)
+  assert.equal(hash,expected)
+  if(fs.existsSync(path.join(kit,name)))assert.equal(hash,require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(kit,name))).digest('hex'))
+ }
+ await checkDownload('Dough-Days.glb')
  const angle=await p.innerText('#angle')
  let box=await p.locator('canvas').boundingBox()
  await p.mouse.move(box.x+box.width*.5,box.y+box.height*.55)
@@ -72,18 +83,33 @@ async function checkBouquet(){
  for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
  await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
  await p.click('#together');await frame('table','serve')
+ assert(await p.isHidden('#states'))
+ await checkDownload('Dough-Days-Serve.glb')
  await p.selectOption('#objects','Pot');await p.click('#inspect');await frame('all','serve','Pot')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'揭开锅盖')
  await p.click('[data-step=slice]');await frame('B','slice')
  await p.click('[data-view=A]');await frame('A','slice')
- await p.click('[data-step=knead]');await frame('A','knead')
+ await p.click('[data-step=fresh]');await frame('A','fresh')
+ assert(await p.isDisabled('#earlier'))
+ await p.click('#later');await frame('A','knead')
  assert.equal(await p.locator('#glb').getAttribute('download'),'stages.glb')
  const model=await p.evaluate(async()=>Array.from(new Uint8Array(await (await fetch(document.querySelector('#glb').href)).arrayBuffer(),0,4)))
  assert.deepEqual(model,[103,108,84,70])
  await p.setViewportSize({width:390,height:844})
  const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await fit()
+ const shapes=['Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval']
+ assert.deepEqual(await p.locator('#dough option').evaluateAll(list=>list.map(o=>o.value)),shapes.map(k=>k.toLowerCase()))
+ await p.selectOption('#dough','rolling');await frame('A','rolling')
+ await p.click('#inspect');await frame('all','rolling','Rolling')
+ for(const key of shapes.slice(4)){
+  await p.click('#later');await frame('all',key.toLowerCase(),key)
+  assert.equal(await p.inputValue('#objects'),key)
+  await fit()
+ }
+ assert(await p.isDisabled('#later'))
+ await p.click('#earlier');await frame('all','round','Round')
  await p.setViewportSize({width:1172,height:823})
  await p.goto(local('Kitchen.html')+'?shadows=classic#stage=rise&view=B')
  await frame('B')
@@ -100,7 +126,7 @@ async function checkBouquet(){
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),36)
+ assert.equal(await p.locator('#roll a').count(),46)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -123,7 +149,7 @@ async function checkBouquet(){
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=id==='table-serve'?'155':id==='B-slice'?'154':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=['B-slice','Bread-slice','Tartine-serve','Remainder-serve'].includes(id)?'157':id==='table-serve'?'155':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
@@ -131,12 +157,19 @@ async function checkBouquet(){
   await fit()
  }
  await p.click('#compare')
+ for(const k of shapes){
+  const stage=k.toLowerCase()
+  await p.selectOption('#jump',k+'-'+stage)
+  await p.waitForSelector('a#model[href$="stage='+stage+'&part='+k+'"]')
+  assert(await p.isHidden('#compare'))
+  await fit()
+ }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.5 comparisons with 15.7, keyboard and mobile OK')
+ console.log('14.6 to 15.7 comparisons with 15.8, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 36 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 46 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -4,6 +4,16 @@ Butter
 Salt
 Rim
 A
+Fresh-fresh
+Knead-knead
+Press-press
+Rolling-rolling
+Sheet-sheet
+Fold-fold
+Roll-roll
+Rise-rise
+Round-round
+Oval-oval
 B-slice
 table-serve
 B-knead

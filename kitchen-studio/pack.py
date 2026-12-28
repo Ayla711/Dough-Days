@@ -10,9 +10,11 @@ output = studio / 'Dough-Days-kit.zip'
 temp = src / 'Dough-Days-kit.zip.partial'
 sha = lambda data: hashlib.sha256(data).hexdigest()
 shots = (src / 'views.txt').read_text().split()
-assert len(shots) == len(set(shots)) == 36
+states = {'Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval'}
+assert len(shots) == len(set(shots)) == 46
+assert {k+'-'+k.lower() for k in states} <= set(shots)
 fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pin', 'Pot'}
-for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
+for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'}),
                            ('Dough-Days.glb', {'Bowl','Rise'}),
                            ('Dough-Days-Serve.glb', {'Remainder','Tartine'})]:
     data = (studio / filename).read_bytes()
@@ -30,7 +32,7 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
     pot = next(m for m in scene['meshes'] if m.get('name') == 'Dutch oven')
     assert {scene['materials'][p['material']]['name'] for p in pot['primitives']} == {'enamel','iron','milk'}
     raw = [m for m in scene['meshes'] if m.get('name','').startswith('Soft dough')]
-    assert len(raw) == {'stages.glb':2,'Dough-Days.glb':1,'Dough-Days-Serve.glb':0}[filename]
+    assert len(raw) == {'stages.glb':len(states),'Dough-Days.glb':1,'Dough-Days-Serve.glb':0}[filename]
     # Keep the fold field in the exported model, independently of the flour UV.
     for skin in raw:
         attr = skin['primitives'][0]['attributes']
@@ -61,7 +63,10 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
     assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
-    assert geometry['Soft dough.001'][-2]==geometry['Butcher block'][-1]
+    for i in range(1,len(states)):
+        assert geometry['Soft dough.%03d'%i][-2]==geometry['Butcher block'][-1]
+    for name in ('Half loaf','Half loaf.001','Bread slice'):
+        assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
     assert geometry['Served slice'][-2]=='91.0'
     assert geometry['Butter block'][8]=='4.0'
