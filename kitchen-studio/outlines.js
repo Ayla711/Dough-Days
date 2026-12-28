@@ -3,6 +3,7 @@
 // inherit the parent area so a texture cannot sprout a second outline.
 export function areas(key, name) {
  const base=[0,1,0,0], body=[1,0,0,0], seam=[1,0,1,0], detail=[1,0,1,1]
+ if(name==='tex_dough')return body
  switch(key){
   case 'Board': case 'RestKnead': case 'RestRise': case 'RestServe':
    return name==='63311e' ? [0,1,1,0] : base
@@ -14,7 +15,6 @@ export function areas(key, name) {
    return name==='milk'?seam:[0,0,0,0]
   case 'Plate': case 'Bowl': return base
   case 'Pot':return name==='loop'?[0,1,1,0]:name==='iron'?[0,1,0,1]:base
-  case 'Knead': case 'Rise': return body
   case 'PotLid': return name==='brass' ? seam : body
   case 'Bread': case 'Remainder':
    return name==='tex_country' ? body : seam

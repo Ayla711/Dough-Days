@@ -97,6 +97,10 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Pin')defs.TURNED=1
    if(name==='tex_dough')defs.RAW=1
    if(key==='Rise')defs.PROOF=1
+   if(key==='Fresh')defs.FRESH=1
+   if(['Press','Rolling','Sheet'].includes(key))defs.PRESSED=1
+   if(['Roll','Fold'].includes(key))defs.LAYERED=1
+   if(['Round','Oval'].includes(key))defs.TAUT=1
    if(key==='Pot'||key==='PotLid'){
     defs.CAST=1
     if(slot==='loop')defs.CAST_EAR=1

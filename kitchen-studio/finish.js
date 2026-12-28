@@ -40,6 +40,14 @@ export const rawDough = `
    // The outer skin scatters light. Keep a soft roll into the underside,
    // a narrow half tone and one broad, matte surface facing the window.
    float noise=.1*(cloud-.5)+.037*dust+.033*specks;
+   #ifdef FRESH
+     noise*=.41;
+   #endif
+   #ifdef PRESSED
+     // A faint trace of the last run of the pin follows its pressure field.
+     float grain=bloom(vec3(q.x*.019,q.z*.27,q.y*.095))-.5;
+     noise+=grain*(.013+.028*stretch);
+   #endif
    float wrap=smoothstep(-.56,.48,ndl+.8*noise);
    float beam=smoothstep(.06,.17,ddPlane+noise*.48);
    float flank=smoothstep(-.45,.79,N.y);
@@ -59,18 +67,38 @@ export const rawDough = `
      float foot=1.-smoothstep(1.,20.,q.y);
      float flour=.54;
    #endif
+   #ifdef FRESH
+     flour=.098;
+   #elif defined(PRESSED)
+     foot=1.-smoothstep(0.,10.,q.y);
+     flour=.41+.16*stretch;
+   #elif defined(LAYERED)
+     flour=.32;
+   #elif defined(TAUT)
+     flour=.30;
+   #endif
    milk*=1.-vec3(.175,.253,.294)*foot;
    vec3 flourTint=vec3(1.,.966,.87);
    float patches=smoothstep(.57,.805,cloud+.20*dust+.28*specks-.24*pinch+.039*stretch);
    vec3 doughColour=diffuseColor.rgb;
+   #ifdef FRESH
+     doughColour=mix(vec3(.893,.707,.456),doughColour,.29);
+   #elif defined(TAUT)
+     doughColour=mix(vec3(.895,.701,.442),doughColour,.68);
+   #endif
    doughColour=mix(doughColour,flourTint,flour*patches);
    col=doughColour*milk*(1.+noise+.072*stretch);
    col*=1.-vec3(.195,.263,.329)*pinch;
    // Short, high-value crumbs of reflected light across the stretched
    // surface. No continuous polished highlight on bread dough.
    float sheen=smoothstep(.94,1.,spec)*smoothstep(.41,.69,cloud+noise+.22*dust);
+   #ifdef FRESH
+     // Diffuse satin glints on a damp skin, no dry flour or open pores.
+     col+=vec3(.085,.089,.077)*smoothstep(.975,.999,spec+.14*noise)*(.67+.33*cloud)*beam;
+   #else
    col+=vec3(.065,.078,.082)*sheen*beam;
    col+=vec3(.045,.061,.076)*smoothstep(.74,.93,cloud+.22*dust+.32*specks);
+   #endif
    #ifdef PROOF
      // A few translucent gas blisters catch light on their window side.
      // In the developed skin UVs the features follow the bowl shoulder.
