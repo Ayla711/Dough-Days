@@ -45,7 +45,15 @@ async function start() {
 
   let shot = shots[0], time = 0, lighted = false, playing = false, clock = 0, whole = false
   function draw() {
-    for (const [key, part] of Object.entries(meta.parts)) groups[key].visible = part.stage === 'fixed' || part.stage === shot.stage
+    // What the kitchen's own viewer shows for a stage: the fixed room, the stage's own things, the
+    // working rolling pin except with the finished plate, and the knife on its rest while the dough
+    // is being worked.
+    const worked = !['slice', 'serve', 'rise'].includes(shot.stage)
+    for (const [key, part] of Object.entries(meta.parts)) {
+      groups[key].visible = part.stage === 'prep' ? shot.stage !== 'serve'
+        : key === 'RestKnead' || key === 'KnifeKnead' ? worked
+        : part.stage === 'fixed' || part.stage === shot.stage
+    }
     if (!lighted) {
       relight(world(lit.aim), lit.reach)
       lighted = true

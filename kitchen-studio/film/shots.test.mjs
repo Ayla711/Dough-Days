@@ -11,9 +11,11 @@ const angles = p => {
 }
 
 test('the film plays the shots whose stages exist, with no gap', () => {
-  assert.deepEqual(shots.map(s => s.id), ['s01', 's02', 's06', 's09', 's10', 's11', 's12'])
-  assert.deepEqual(film.filter(s => s.planned).map(s => s.stage), ['stretch', 'fill', 'roll', 'proof', 'score'])
-  assert.equal(total, 18.5)
+  assert.deepEqual(shots.map(s => s.stage), ['fresh', 'fresh', 'knead', 'press', 'rolling', 'sheet', 'fold', 'roll', 'rise',
+    'round', 'oval', 'round', 'slice', 'serve', 'fresh'])
+  assert.deepEqual(film.filter(s => s.planned).map(s => s.stage), ['fill', 'proof', 'score'])
+  assert.equal(film.length, 18)
+  assert.equal(total, 30)
   let at = 0
   for (const s of shots) {
     near(s.at, at)
@@ -23,16 +25,16 @@ test('the film plays the shots whose stages exist, with no gap', () => {
 
 test('every shot after the first starts a lead-in early and runs a tail over', () => {
   assert.equal(begins(shots[0]), 0)
-  near(length(shots[0]), 5.6)
+  near(length(shots[0]), 5.1)
   for (const s of shots.slice(1)) {
     near(begins(s), s.at - lead)
     near(length(s), s.screen + 1.2)
   }
-  assert.equal(shots.reduce((n, s) => n + frames(s), 0), 789)
+  assert.equal(shots.reduce((n, s) => n + frames(s), 0), 1422)
 })
 
-test('every camera after the opening stands on one line of sight', () => {
-  for (const s of shots.slice(1)) {
+test('every camera but the plate\'s stands on one line of sight', () => {
+  for (const s of shots.slice(1).filter(s => s.stage !== 'serve')) {
     for (const t of [0, length(s) / 2, length(s)]) {
       const [az, el] = angles(pose(s, t))
       near(az, line.az, 1e-9)
@@ -44,9 +46,18 @@ test('every camera after the opening stands on one line of sight', () => {
   near(el, line.el, 1e-9)
 })
 
-test('two shots under a dissolve stand at the same distance, and the camera only moves in during the bake', () => {
+test('the plate is seen from the angles of the kitchen\'s view C', () => {
+  const s = shots.find(s => s.stage === 'serve')
+  for (const t of [0, length(s)]) assert.deepEqual(angles(pose(s, t)).map(v => +v.toFixed(9)), [41, 34])
+  // It stands still under both of its dissolves.
+  assert.deepEqual(pose(s, 0), pose(s, lead))
+  assert.deepEqual(pose(s, length(s)), pose(s, length(s) - 1.2))
+})
+
+test('two shots on the stage stand at the same distance under a dissolve, and the camera only moves in during the bake', () => {
   for (let i = 1; i < shots.length; i++) {
     const a = shots[i - 1], b = shots[i]
+    if (a.stage === 'serve' || b.stage === 'serve') continue
     for (const t of [0, lead / 2, lead]) near(far(pose(a, begins(b) - begins(a) + t)), far(pose(b, t)), 1e-9)
   }
   const beats = shots.filter(s => s.beat)
@@ -62,7 +73,7 @@ test('two shots under a dissolve stand at the same distance, and the camera only
 
 test('the bake step looks at the pot and the others at the stage', () => {
   for (const s of shots.filter(s => s.beat)) {
-    assert.deepEqual(pose(s, 1).target, s.id === 's09' ? [-1.824, 0.147, 1.0] : line.target)
+    assert.deepEqual(pose(s, 1).target, s.name === 'Bake' ? [-1.824, 0.147, 1.0] : line.target)
   }
 })
 
