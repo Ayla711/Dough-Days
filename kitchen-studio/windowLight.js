@@ -116,16 +116,16 @@ export const windowTint = `
    // Leave some of the porcelain and flour white: a maple-strength
    // correction turns these nearly neutral pigments cyan.
    float warmBase=smoothstep(.095,.455,diffuseColor.r-diffuseColor.b);
-   blue*=mix(.72,1.,warmBase);
+   blue*=mix(.39,.64,warmBase);
    float value=clamp(dot(col,vec3(.213,.715,.072)),0.,1.);
    float pigment=value*(1.-value);
    vec3 driftTone=amber*(col*vec3(.091,.004,-.118)+pigment*vec3(.062,.017,.0))
-                 +blue*(col*vec3(-.355,-.081,.094)+pigment*vec3(.006,.056,.458));
+                 +blue*(col*vec3(-.355,-.109,.094)+pigment*vec3(.006,.049,.458));
    #if defined(COUNTER)
-     // Dark maple absorbs much more blue than white china. Restore a
-     // trace of periwinkle only in the deep, far side of its long shadows.
-     float coolEnd=blue*smoothstep(.38,.99,across)*longCast*warmBase;
-     driftTone+=coolEnd*(col*vec3(-.17,-.005,.022)+pigment*vec3(0.,.016,.217));
+     // Reserve a small cool tail for the longest window shadows. Keep
+     // the reflected maple colour through the body of the shadow.
+     float coolEnd=blue*smoothstep(.53,1.,across)*longCast*warmBase;
+     driftTone+=coolEnd*(col*vec3(-.08,-.008,.012)+pigment*vec3(0.,.01,.096));
    #endif
    // Keep the white of the glaze and roll off a saturated channel before clipping.
    driftTone*=1.-smoothstep(.67,1.,value);

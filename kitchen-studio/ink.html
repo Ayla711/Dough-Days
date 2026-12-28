@@ -33,16 +33,16 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 </style>
 </head>
 <body>
-<header><h1>Dough Days</h1><span>厨房细节 · 15.4</span><a id="model" class="dl">在 3D 中查看 ↗</a></header>
+<header><h1>Dough Days</h1><span>厨房细节 · 15.5</span><a id="model" class="dl">在 3D 中查看 ↗</a></header>
 <main>
 <figure>
-<figcaption><span id="count"></span><h2 id="name" aria-live="polite"></h2><button id="compare" hidden aria-pressed="false" aria-controls="overlay">对比 15.3</button><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><select id="jump" aria-label="跳转至"></select></figcaption>
+<figcaption><span id="count"></span><h2 id="name" aria-live="polite"></h2><button id="compare" hidden aria-pressed="false" aria-controls="overlay">对比 15.4</button><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><select id="jump" aria-label="跳转至"></select></figcaption>
 <div id="frame"><a id="full" target="_blank" rel="noopener" aria-label="查看原尺寸图片"><img id="hero" width="1200" height="800" alt=""></a>
 <div id="overlay" hidden>
-<img id="old" alt="15.3 版同机位" width="1200" height="800">
-<label for="split" id="previous">上版 · 15.3</label><label for="split">新版 · 15.4</label>
+<img id="old" alt="15.4 版同机位" width="1200" height="800">
+<label for="split" id="previous">上版 · 15.4</label><label for="split">新版 · 15.5</label>
 <div id="handle" aria-hidden="true"></div>
-<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较画面，左侧是 15.3，右侧是 15.4">
+<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较画面，左侧是 15.4，右侧是 15.5">
 </div></div>
 </figure>
 <nav id="roll" aria-label="厨房机位与细节"></nav>
@@ -52,7 +52,7 @@ const shots=/*shots*/[]
 const names={B:'斜俯视',A:'正俯视',sun:'窗光的方向',plan:'空间平面',all:'厨房全景',table:'餐盘与面包板',Camomile:'纸包洋甘菊',Butter:'黄油切面与瓷碟',Salt:'盐罐与糖罐',Rim:'糖罐 · 瓶口特写',Sugar:'糖罐与软木塞',Tea:'铁红釉咖啡杯',Towel:'墙面挂杆与厨具',Hob:'燃气灶与锅架',Oven:'烤箱与旋钮',Sink:'水槽与双开柜',Worktop:'下柜与侧拉手',Pin:'擀面杖',Spreader:'抹刀与黄油',RestServe:'木板上的欧包',Tartine:'无花果开心果欧包',Bread:'面包的切面',KnifeSlice:'切片用锯齿刀',Pot:'白珐琅铸铁锅',Remainder:'剩余的欧包',BreadKnife:'面包刀',KnifeServe:'刀刃与木柄',RestRise:'胡桃木面包板',Bowl:'发酵碗'}
 const phases={knead:'揉面',rise:'发酵',slice:'切片',serve:'摆盘'}
 const $=id=>document.getElementById(id)
-const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=154')
+const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=155')
 let current=0,comparing=new URLSearchParams(location.search).get('compare')==='1'
 const comparison147=new Set('B A B-knead A-knead B-slice A-slice B-serve A-serve table-serve Bowl Bread-slice Remainder-serve Pin Butter Spreader BreadKnife KnifeSlice-slice KnifeServe-serve Tea RestServe-serve RestRise Tartine-serve Pot'.split(' '))
 const comparison148=new Set('B-knead B B-slice B-serve table-serve Camomile KnifeSlice-slice KnifeServe-serve BreadKnife RestRise RestServe-serve Spreader Pot all all-serve sun plan'.split(' '))
@@ -72,6 +72,7 @@ function compare(shot){
  if(comparison151.has(shot))options.unshift('151')
  if(comparison152.has(shot))options.unshift('152')
  if(comparison153.has(shot))options.unshift('153')
+ if(shot==='B-slice')options.unshift('154')
  const supported=options.length>0
  const requested=new URLSearchParams(location.search).get('from')
  const version=options.includes(requested)?requested:options[0]||'150'
@@ -86,7 +87,7 @@ function compare(shot){
   $('old').src='source/reference/'+version+'-'+shot+'.jpg'
   $('old').alt=label+' 版同机位'
   $('previous').textContent='上版 · '+label
-  $('split').setAttribute('aria-label','拖动比较画面，左侧是 '+label+'，右侧是 15.4')
+  $('split').setAttribute('aria-label','拖动比较画面，左侧是 '+label+'，右侧是 15.5')
  }
 }
 $('compare').onclick=()=>{comparing=!comparing;compare(shots[current])}
@@ -103,7 +104,7 @@ shots.forEach((key,i)=>{
 function show(){
  current=Math.max(0,shots.indexOf(location.hash.slice(1)))
  const shot=shots[current], [id,stage='rise']=shot.split('-')
- const path=(location.protocol==='file:'?'Kitchen.html':'./?v=154')+'#stage='+stage+'&'
+ const path=(location.protocol==='file:'?'Kitchen.html':'./?v=155')+'#stage='+stage+'&'
  $('model').href=path+(['B','A','all','plan','table','sun'].includes(id)?'view=':'part=')+id
  $('name').textContent=$('hero').alt=caption(shot)
  compare(shot)
