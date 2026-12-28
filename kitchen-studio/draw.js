@@ -110,7 +110,7 @@ export function paint(gltf,meta,scene,renderer){
     else if(key==='PotLid')defs.CAST_LID=1
    }
    if(/^tex_crumb/.test(name))defs.SOFT_CRUMB=1
-   if(/^tex_crumb(Loaf|Back|Front)$/.test(name))defs.CUT_BREAD=1
+   if(/^tex_crumb(Loaf|Back|Front|Pass[1-4])$/.test(name))defs.CUT_BREAD=1
    if(name==='tex_country')defs.BAKED=1
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
