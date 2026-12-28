@@ -21,7 +21,7 @@ def cutting():
     assert all(abs(q.x)<190 and abs(q.y)<127.1 for q in heel_pts)
     slices=[]
     # Knife passes count from the exposed heel towards the smaller end.
-    for index,x,y,yaw in [(0,28,0,67),(1,74,-5,72),(2,110,-14,63),(3,148,-23,72)]:
+    for index,x,y,yaw in [(0,24,-7,60),(1,78,2,72),(2,111,-21,65),(3,156,-4,79)]:
         obj=bread_piece(anchor,0,True,index)
         points=[v.co*1000 for v in obj.data.vertices]
         faces=tris(obj)
@@ -53,7 +53,7 @@ def cutting():
         obj.rotation_euler=(Matrix.Rotation(angle,3,'Z')@rotation).to_euler()
         slices.append(hit)
     # Keep crumbs independent of the recipe's random sequence. Split
-    # russet flakes reveal a pale broken edge. Pin crumbs stay unoutlined.
+    # the crumbs into russet flakes and soft, pale morsels.
     rng=random.Random(82913)
     rv=rng.uniform
     chips=[]
@@ -93,20 +93,21 @@ def cutting():
     # A broken trail along the cut, then smaller groups at the feet
     # of the slices. Leave most of the walnut bare.
     for x,y,n,major,minor,direction in [
-        (-71,-4,41,37,4.3,1.17),(-105,-75,21,12,6,.9),
-        (-67,-60,13,21,6,-.66),(-17,-89,18,19,7,-.44),
-        (31,-107,23,19,5,-.09),(108,-110,11,13,4,.15),
-        (148,-81,14,14,6,1.21),(92,94,17,23,7,.27),
+        (-74,-14,43,39,6.1,1.17),(-100,-75,22,13,6,.9),
+        (-79,-83,19,18,7,-.66),(-26,-96,17,19,9,-.44),
+        (29,-107,24,22,4,-.09),(98,-111,9,13,4,.15),
+        (161,-93,12,12,5,1.21),(82,95,17,23,7,.27),
         (-32,87,11,15,6,.83)]:
         for j in range(n):
             run,side=rng.gauss(0,major),rng.gauss(0,minor)
-            r=rv(1.9,3.65) if j==0 else .31+2.0*rng.random()**2.7
+            r=rv(2.05,3.9) if j<2 else .38+2.18*rng.random()**2.4
             flake(x+run*cos(direction)-side*sin(direction),
                   y+run*sin(direction)+side*cos(direction),r,rv(0,pi))
-    for _ in range(30):
+    for _ in range(42):
         flake(rv(-170,175),rv(-119,119),rv(.26,.86),rv(0,pi))
     print('Crumbs',len(chips))
     assert len(chips)>45
+    root['crumb_count']=len(chips)
     for color,(vs,fs) in debris.items():
         if vs:mesh('Scattered crumbs',vs,fs,color)
 cutting()

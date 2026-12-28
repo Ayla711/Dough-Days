@@ -35,7 +35,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=1510').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=1510')])
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=1511').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=1511')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))

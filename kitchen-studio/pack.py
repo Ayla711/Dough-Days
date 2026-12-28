@@ -51,21 +51,30 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         def surfaces(name):
             m = next(m for m in scene['meshes'] if m.get('name') == name)
             return {scene['materials'][p['material']]['name'] for p in m['primitives']}
-        assert surfaces('Bread slice.001') == {'tex_country','tex_crumbFront','tex_crumbBack'}
+        assert surfaces('Bread slice') == {'tex_country','tex_crumbFront','tex_crumbBack'}
         assert 'Petal dish' in names and 'Pistachio swirls' in names
         for i in range(4):
             assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
         assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
         if 'Bread' in required:
             assert surfaces('Half loaf') == surfaces('Half loaf.001')
-            assert surfaces('Bread slice') == {'tex_country', 'tex_crumbFront', 'tex_crumbBack'}
+            nodes={n['name']:n for n in scene['nodes']}
+            assert nodes['Bread']['extras']['crumb_count']>45
+            assert 'Scattered crumbs' in names
+            pitches=[]
+            for i in range(1,5):
+                key='Hand cut '+str(i)
+                behind='tex_crumbPass'+str(i-1) if i>1 else 'tex_crumbBack'
+                assert surfaces(key)=={'tex_country','tex_crumbPass'+str(i),behind}
+                pitches.append(nodes[key]['extras']['pitch_degrees'])
+            assert pitches[0]==0 and len(set(pitches))==4 and max(pitches)<80
     print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
     assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
     for i in range(1,len(states)):
         assert geometry['Soft dough.%03d'%i][-2]==geometry['Butcher block'][-1]
-    for name in ('Half loaf','Half loaf.001','Bread slice'):
+    for name in ['Half loaf','Half loaf.001']+[k for k in geometry if k.startswith(('Hand cut ','Scattered crumbs'))]:
         assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
     assert geometry['Served slice'][-2]=='91.0'
