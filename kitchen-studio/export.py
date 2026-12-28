@@ -13,6 +13,11 @@ cam('all',(1.62,-3.46,2.46),(-.415,.03,1.06),4.14,20)
 cam('plan',(-.42,-.01,4),(-.42,-.01,.83),3.82,90)
 cam('A',(0,-.077,2.26),(0,-.077,.9),.726,90)
 cam('B',(.53342,-.8638,1.38006),(0,-.102,.966),0,24)
+# Finished toast. Match the 3:2 web framing and the Blender lens.
+aim=V((.461,-.149,.94))
+az,el=rad(41),rad(34)
+eye=aim+.685*V((sin(az)*cos(el),-cos(az)*cos(el),sin(el)))
+cam('C',tuple(eye),tuple(aim),0,34)
 cam('sun',(2.84832,-2.70129,2.55528),(.22,.12,1.28),3.72,19)
 (out/'scene.json').write_text(json.dumps(dict(sun=sun,origin=[0,-.102,.9],views=views,parts=parts),ensure_ascii=False,indent=2))
 b.context.view_layer.update()
@@ -25,7 +30,9 @@ with (out/'parts.csv').open('w',encoding='utf-8-sig') as file:
             lo,hi=[V([func(p[i] for p in vs) for i in range(3)])for func in (min,max)]
             w.writerow([parts[k]['stage'],parts[k]['title'],obj.name]+[round(v*100,4) for v in [*(.5*(lo+hi)),*(hi-lo),lo.z,hi.z]])
 def show(stage):
-    for k,c in cats.items():c.hide_viewport=c.hide_render=stage and k not in ['fixed',stage] or False
+    for k,c in cats.items():
+        visible=not stage or k in ('fixed',stage) or (k=='prep' and stage!='serve')
+        c.hide_viewport=c.hide_render=not visible
     b.context.view_layer.update()
 def export(filename):
     b.ops.export_scene.gltf(filepath=str(out/filename),export_format='GLB',export_image_format='AUTO',export_apply=True,export_cameras=True,export_lights=True,export_extras=True,export_animations=False,export_yup=True,use_visible=True)

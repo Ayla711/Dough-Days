@@ -4,7 +4,34 @@ const kit=path.resolve(process.argv[2]||'studio')
 const local=name=>'http://127.0.0.1:31415/'+name
 const args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']
 const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)
+// A raised leaf should shade the table downstream, even when there is a
+// larger blocker between it and the sun. Check against a ray-plane hit.
+async function checkBouquet(){
+ const {bouquetOcclusion}=await import('./occlusion.js')
+ const T=await import('three')
+ const leaf=new T.Mesh(new T.PlaneGeometry(.018,.012).rotateX(-Math.PI/2).translate(0,.96,0))
+ const bounds={Camomile:new T.Box3().setFromObject(leaf),Worktop:{max:{y:.9}}}
+ const sun=new T.Vector3(.45,.766,-.45)
+ const {area,tex,y0}=bouquetOcclusion({Camomile:{children:[leaf]}},bounds,sun)
+ const {data,width,height}=tex.image
+ const shade=(x,z)=>{
+   const col=Math.floor((x-area.x)*width/area.z),row=Math.floor((z-area.y)*height/area.w)
+   return data[2*(row*width+col)+1]
+ }
+ const distance=(.96-y0)/sun.y
+ assert(shade(-distance*sun.x,-distance*sun.z)>215,'Leaf shadow missing at projected position')
+ assert(shade(0,0)<5,'Projected shadow collapsed into the contact shadow')
+ tex.dispose();leaf.geometry.dispose();leaf.material.dispose()
+}
 ;(async()=>{
+ await checkBouquet()
+ const {areas}=await import('./outlines.js')
+ for(const name of ['fresh','tip','rib'])assert.deepEqual(areas('Tartine',name),[1,1,0,0])
+ for(const name of ['paste','tex_country','tex_crumbFront','figSkin','pith','tex_honeyfig']){
+   const [r,g]=areas('Tartine',name)
+   assert.equal(r+g,1,'Invalid toast coverage for '+name)
+ }
+ assert.equal(areas('Plate','porcelain')[1],1)
  const b=await chromium.launch({executablePath,headless:true,args})
  try{
  const context=await b.newContext({viewport:{width:1172,height:823},offline:true})
@@ -15,7 +42,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[012])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[01])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -39,6 +66,17 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
    return Array.from(ctx.getImageData(0,0,96,64).data)
  })
  const daylight=await swatch()
+ async function checkDownload(name){
+  assert.equal(await p.getAttribute('#glb','download'),name)
+  const hash=await p.evaluate(async()=>{
+   const data=await (await fetch(document.querySelector('#glb').href)).arrayBuffer()
+   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('')
+  })
+  const expected=await p.evaluate(n=>JSON.parse(document.querySelector('#exports').textContent)[n].sha,name)
+  assert.equal(hash,expected)
+  if(fs.existsSync(path.join(kit,name)))assert.equal(hash,require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(kit,name))).digest('hex'))
+ }
+ await checkDownload('Dough-Days.glb')
  const angle=await p.innerText('#angle')
  let box=await p.locator('canvas').boundingBox()
  await p.mouse.move(box.x+box.width*.5,box.y+box.height*.55)
@@ -51,19 +89,47 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  console.log('Orbit and reset OK')
  for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
  await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
+ await p.click('[data-step=serve]');await frame('C','serve')
+ assert.equal(await p.innerText('#angle'),'俯角 34°')
+ const shot=await p.locator('#display').boundingBox()
+ assert(Math.abs(shot.width/shot.height-1.5)<.005)
+ assert.equal(await p.locator('#objects option[value=PinServe]').count(),1)
+ assert.equal(await p.locator('#objects option[value=Pin]').count(),0)
+ await p.click('[data-view=B]');await frame('B','serve')
+ await p.click('[data-view=C]');await frame('C','serve')
  await p.click('#together');await frame('table','serve')
+ assert(await p.isHidden('#states'))
+ await checkDownload('Dough-Days-Serve.glb')
  await p.selectOption('#objects','Pot');await p.click('#inspect');await frame('all','serve','Pot')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'揭开锅盖')
  await p.click('[data-step=slice]');await frame('B','slice')
+ assert.equal(await p.locator('#objects option[value=Pin]').count(),1)
+ assert.equal(await p.locator('#objects option[value=PinServe]').count(),0)
  await p.click('[data-view=A]');await frame('A','slice')
- await p.click('[data-step=knead]');await frame('A','knead')
+ await p.selectOption('#objects','Bread');await p.click('#inspect');await frame('all','slice','Bread')
+ assert((await p.innerText('#detail')).includes('四片'))
+ await p.click('[data-view=A]');await frame('A','slice')
+ await p.click('[data-step=fresh]');await frame('A','fresh')
+ assert(await p.isDisabled('#earlier'))
+ await p.click('#later');await frame('A','knead')
  assert.equal(await p.locator('#glb').getAttribute('download'),'stages.glb')
  const model=await p.evaluate(async()=>Array.from(new Uint8Array(await (await fetch(document.querySelector('#glb').href)).arrayBuffer(),0,4)))
  assert.deepEqual(model,[103,108,84,70])
  await p.setViewportSize({width:390,height:844})
  const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await fit()
+ const shapes=['Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval']
+ assert.deepEqual(await p.locator('#dough option').evaluateAll(list=>list.map(o=>o.value)),shapes.map(k=>k.toLowerCase()))
+ await p.selectOption('#dough','rolling');await frame('A','rolling')
+ await p.click('#inspect');await frame('all','rolling','Rolling')
+ for(const key of shapes.slice(4)){
+  await p.click('#later');await frame('all',key.toLowerCase(),key)
+  assert.equal(await p.inputValue('#objects'),key)
+  await fit()
+ }
+ assert(await p.isDisabled('#later'))
+ await p.click('#earlier');await frame('all','round','Round')
  await p.setViewportSize({width:1172,height:823})
  await p.goto(local('Kitchen.html')+'?shadows=classic#stage=rise&view=B')
  await frame('B')
@@ -80,7 +146,7 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),36)
+ assert.equal(await p.locator('#roll a').count(),47)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -99,23 +165,73 @@ const executablePath=process.env.CHROME||(fs.existsSync('/usr/bin/chromium')?'/u
  await p.waitForSelector('#old[src$="146-Sugar.jpg"]')
  await p.locator('#old').evaluate(el=>el.decode())
  await fit()
+ const bouquetViews=new Set('B-slice Camomile B-knead RestRise table-serve B'.split(' '))
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=['A-serve','B-serve','table-serve'].includes(id)?'1511':id.endsWith('-slice')?'1510':id==='Tartine-serve'?'159':id==='Remainder-serve'?'157':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
+  if(id==='Tartine-serve'){
+    // This crop in the fixed 1200×800 macro covers the tall leaf down to
+    // the fig. Bound both failures using the thick and faint archives.
+    const [thick,faint,now]=await p.evaluate(async()=>{
+      const earlier=new Image()
+      earlier.src='source/reference/158-Tartine-serve.jpg'
+      const measure=async image=>{
+        await image.decode()
+        const ctx=document.createElement('canvas').getContext('2d')
+        ctx.drawImage(image,663,299,61,54,0,0,61,54)
+        const {data}=ctx.getImageData(0,0,61,54)
+        // Measure the ink relative to the median leaf colour. The same
+        // leaf on the new counter now sits under the window mullion.
+        const leaf=[]
+        for(let i=0;i<data.length;i+=4)
+          if(data[i+1]>data[i]+10 && data[i+1]>data[i+2]+25)leaf.push(data[i+1])
+        leaf.sort((a,b)=>a-b)
+        const light=leaf[leaf.length>>1]/139 // 15.9 sunlit leaf
+        let dark=0,green=0
+        for(let i=0;i<data.length;i+=4){
+          if(data[i]<100*light && data[i+1]<72*light)dark++
+          if(data[i+1]>data[i]+18 && data[i+1]>data[i+2]+30)green++
+        }
+        return {dark,green}
+      }
+      return Promise.all([earlier,document.getElementById('old'),document.getElementById('hero')].map(measure))
+    })
+    const weight=(now.dark-faint.dark)/(thick.dark-faint.dark)
+    assert(now.green>faint.green*.9 && weight>.20 && weight<.60,'Check mint visibility and ink weight')
+    console.log('Mint detail, dark pixels in 15.8 / 15.9 / current',thick.dark,faint.dark,now.dark)
+  }
   await fit()
  }
  await p.click('#compare')
+ await p.selectOption('#jump','C-serve')
+ await p.waitForSelector('a#model[href$="stage=serve&view=C"]')
+ assert(await p.isHidden('#compare'))
+ await fit()
+ for(const k of shapes){
+  const stage=k.toLowerCase()
+  await p.selectOption('#jump',k+'-'+stage)
+  await p.waitForSelector('a#model[href$="stage='+stage+'&part='+k+'"]')
+  assert(await p.isHidden('#compare'))
+  await fit()
+ }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.2 comparisons with 15.3, keyboard and mobile OK')
+ console.log('14.6 to 15.11 comparisons with 15.12, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
+ await p.click('#overview')
+ await p.waitForSelector('#studies:not([hidden])')
+ await fit()
+ assert.equal(await p.locator('#studyGrid a').count(),10)
+ await p.click('#studyGrid a[href="#Fold-fold"]')
+ await p.waitForSelector('#single:not([hidden])')
+ assert.equal(await p.inputValue('#jump'),'Fold-fold')
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 36 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 47 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

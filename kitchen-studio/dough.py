@@ -1,5 +1,5 @@
-"""Two stages of one dough. The fold sinks into an elastic mound.
-The second UV set carries pinch and stretch to the ink shader."""
+"""Bowl and kneading studies, with a shared flour UV and a separate
+strain field for modelling the tension of the skin in the ink shader."""
 def ramp(lo,hi,x):
     t=min(1,max(0,(x-lo)/(hi-lo)))
     return t*t*(3-2*t)
@@ -89,7 +89,10 @@ def dough(o,profile,risen):
             uv.append((.5+radiusUV*cos(a),.5+radiusUV*sin(a)))
             marks.append((pinch,pull))
         rows.append(row)
-    n=len(rows[0]);vs=[v for row in rows for v in row]
+    return skin_mesh(o,rows,uv,marks,bowl_floor if risen else 0)
+
+def skin_mesh(o,rows,uv,marks,floor=0,litres=None):
+    n=len(rows[0]); vs=[v for row in rows for v in row]
     faces=[(a+j,a+(j+1)%n,a+n+(j+1)%n,a+n+j) for a in range(0,len(vs)-n,n) for j in range(n)]
     faces.extend([tuple(range(n-1,-1,-1)),tuple(range(len(vs)-n,len(vs)))])
     obj=mesh('Soft dough',vs,faces,'tex_dough',o,smooth=True,uv=uv)
@@ -97,12 +100,29 @@ def dough(o,profile,risen):
     coords.data.foreach_set('uv',[k for loop in obj.data.loops for k in marks[loop.vertex_index]])
     obj.data.uv_layers.active_index=0
     obj.data.uv_layers[0].active_render=True
-    assert abs(min(p[2] for p in vs)-(bowl_floor if risen else 0))<.001
-    print('Dough',obj.name,len(vs),'vertices, crown',round(max(p[2] for p in vs),2),'mm')
+    assert abs(min(p[2] for p in vs)-floor)<.001
+    import bmesh
+    bm=bmesh.new()
+    bm.from_mesh(obj.data)
+    assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+    volume=bm.calc_volume(signed=True)*1000
+    assert volume>0
+    bm.free()
+    # During pressing and rolling, the displaced dough goes into the
+    # uncompressed shoulders. Conserve the measured kneaded volume.
+    if litres is not None:
+        obj.data.transform(Matrix.Diagonal((1,1,litres/volume,1)))
+        obj.data.update()
+        volume=litres
+    print('Dough',root.name,round(volume,3),'litres, height',
+          round(max(v.co.z for v in obj.data.vertices)*1000-floor,1),'mm')
+    return volume
 
 group('Rise','发酵面团',C,'rise',desc='碗沿托住面团。表皮绷紧，上方有细小气泡和不均匀的薄粉。')
-dough(C,[(49,bowl_floor),(65,22),(89,36),(108,57),(117.7,79),(119.7,89),(116,99),
+risen_volume=dough(C,[(49,bowl_floor),(65,22),(89,36),(108,57),(117.7,79),(119.7,89),(116,99),
          (101,118),(79,136),(57,147),(33,153),(12,155.6),(.5,156)],True)
 group('Knead','揉面',C,'knead',desc='面团摊在台面上，翻折的边缘带着薄粉，褶缝顺着受力方向收紧。')
-dough(C,[(68,0),(96,.15),(112,3.4),(121,10),(125,20),(125,26),(121,37),
+batch_volume=dough(C,[(68,0),(96,.15),(112,3.4),(121,10),(125,20),(125,26),(121,37),
          (109,51),(92,62),(63,70),(36,73),(.5,74)],False)
+
+include('shaping.py')
