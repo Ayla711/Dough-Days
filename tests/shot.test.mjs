@@ -23,7 +23,7 @@ test('an orbit stands as far off, as far round and as high as asked', () => {
 
 test('every view has a stance for every subject, above the worktop and in the room', () => {
   for (const view of views)
-    for (const subject of ['dough', 'sheet', 'bowl', 'basket', 'pot']) {
+    for (const subject of ['dough', 'sheet', 'fold', 'bowl', 'loaf', 'basket', 'pot', 'board', 'plate']) {
       const s = shotFor(view, subject, [-1.824, 0.955, -0.147])
       // Eyes above the worktop and no higher than a tall person's.
       assert.ok(s.eye[1] > 1.1 && s.eye[1] < 1.75, view + ' ' + subject)
@@ -35,7 +35,7 @@ test('every view has a stance for every subject, above the worktop and in the ro
 })
 
 test('the head-down view is nearer and steeper than standing', () => {
-  for (const subject of ['dough', 'sheet', 'bowl', 'pot']) {
+  for (const subject of ['dough', 'sheet', 'fold', 'bowl', 'loaf', 'pot', 'board', 'plate']) {
     const up = shotFor('stand', subject),
       low = shotFor('work', subject)
     assert.ok(far(low) < far(up))
@@ -58,6 +58,30 @@ test('the hob stances follow the pot', () => {
     b = shotFor('side', 'pot', [-1.3, 0.95, -0.15])
   assert.ok(Math.abs(b.eye[0] - a.eye[0] - 0.5) < 1e-9)
   assert.ok(Math.abs(b.look[0] - a.look[0] - 0.5) < 1e-9)
+})
+
+test('the board and plate stances go where the scene stands them', () => {
+  for (const view of views)
+    for (const subject of ['board', 'plate']) {
+      const a = shotFor(view, subject),
+        b = shotFor(view, subject, [0.43, 0.91, 0.21])
+      assert.ok(Math.abs(b.eye[0] - a.eye[0] - 0.43) < 1e-9)
+      assert.ok(Math.abs(b.look[2] - a.look[2] - 0.108) < 1e-9)
+      assert.equal(b.eye[1], a.eye[1])
+      assert.equal(b.lens, a.lens)
+    }
+})
+
+test('each view shows its subject about as large, whatever the subject', () => {
+  // How wide each of the scene's models is, in metres.
+  const wide = { dough: 0.27, sheet: 0.415, fold: 0.24, loaf: 0.3, board: 0.555, plate: 0.306 }
+  for (const view of views)
+    for (const [subject, w] of Object.entries(wide)) {
+      const s = shotFor(view, subject),
+        across = 2 * far(s) * Math.tan((s.lens * Math.PI) / 360) * (16 / 9)
+      // Between a fifth and two thirds of a wide window.
+      assert.ok(w / across > 0.2 && w / across < 0.67, view + ' ' + subject + ' ' + (w / across).toFixed(2))
+    }
 })
 
 test('a wide window keeps the lens, a narrow one sees more above and below', () => {

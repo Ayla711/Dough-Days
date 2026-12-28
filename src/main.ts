@@ -263,16 +263,24 @@ function walk() {
 }
 /** The stance for the step as it stands. */
 function stanceNow(): Shot {
-  if (potted && hob) return shotFor(looking, 'pot', hob.where as [number, number, number])
+  const at = (where?: readonly number[]) => where as [number, number, number] | undefined
+  if (potted && hob) return shotFor(looking, 'pot', at(hob.where))
+  // The bread on its board, or what was cut from it on the plate, wherever
+  // the scene stands them.
+  if (stage === 'photo') return plated ? shotFor(looking, 'plate', at(plateAt?.where)) : shotFor(looking, 'board', at(boardAt?.where))
   return shotFor(
     looking,
     stage === 'proof'
       ? 'basket'
       : stage === 'rise'
         ? 'bowl'
-        : stage === 'stretch' || stage === 'fill' || stage === 'fold'
+        : stage === 'stretch' || stage === 'fill'
           ? 'sheet'
-          : 'dough',
+          : stage === 'fold'
+            ? 'fold'
+            : stage === 'shape' || stage === 'score'
+              ? 'loaf'
+              : 'dough',
   )
 }
 /** Changes how the player looks at the kitchen. */
