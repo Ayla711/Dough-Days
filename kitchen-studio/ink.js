@@ -78,6 +78,19 @@ export function makeInk(renderer,focus,pixel){
   // Chamfered architectural edges have a projected stroke in the colour pass.
   if(abs(c.w-1./255.)<.001)ink*=.12;
   ink*=1.-.91*clamp(areaMask.r+areaMask.g,0.,1.);
+  // The sprig shares one silhouette. Trace overlaps only from the front
+  // blade to another blade. Skip the much shallower embossed veins.
+  if(mintCoverage(areaMask)>.95){
+    float overlap=0.;
+    for(int j=0;j<4;j++){
+      vec2 off=j==0?x:j==1?-x:j==2?y:-y;
+      float gap=dep(p+off)-z;
+      float other=mintCoverage(texture2D(shapes,p+off));
+      float lift=smoothstep(max(.00069,unit*1.65),max(.00145,unit*3.25),gap);
+      overlap=max(overlap,smoothstep(.85,1.,other)*lift);
+    }
+    ink=max(ink,.69*overlap*(1.-blur));
+  }
   col=mix(col,min(vec3(.044,.022,.018),col*.21),ink*(1.23-.23*ink));
   // Each vessel is its own multisampled coverage field. Estimate the subpixel
   // position of its contour from integrated area, not just the contrast of

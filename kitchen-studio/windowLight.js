@@ -99,17 +99,39 @@ export const windowExposure = `
 export const windowTint = `
  #if defined(DD_WINDOW_LIGHT) && !defined(PANTRY)
  {
-   vec3 toWindow=(pos-vec3(.59,1.54,-.36))*vec3(.88,.85,1.05);
-   float reach=1.-smoothstep(.44,1.95,length(toWindow));
+   // The gradient follows the window ray on the counter, not the screen.
+   // Near the sill warm interreflection dominates, farther out more of the
+   // diffuse blue skylight is visible. Warm light grazes the penumbra.
+   vec3 toWindow=vec3(.59,1.54,-.36)-pos;
+   float path=dot(toWindow.xz,normalize(ray.xz));
+   float across=smoothstep(.105,1.055,path);
    float frontLight=smoothstep(.015,.44,ndl);
-   float direct=ddLight*frontLight;
-   float amber=reach*direct;
-   float blue=(1.-direct)*(.32+.38*(1.-reach))
-             +.30*frontLight*(1.-ddLight)*smoothstep(.015,.68,ddCast.y);
+   float shadeWeight=(1.-ddLight)*frontLight;
+   float gapSky=smoothstep(.015,.19,ddCast.y);
+   float longCast=smoothstep(.19,.55,ddCast.y);
+   float sky=mix(.12+.72*gapSky,.08+.92*across,longCast);
+   float amber=ddLight*frontLight*(.69-.38*across)
+              +shadeWeight*(1.36*(1.-sky)+1.75*ddLight);
+   float blue=.24*(1.-frontLight)+shadeWeight*sky*(1.-.94*ddLight);
+   // Leave some of the porcelain and flour white: a maple-strength
+   // correction turns these nearly neutral pigments cyan.
+   float warmBase=smoothstep(.095,.455,diffuseColor.r-diffuseColor.b);
+   blue*=mix(.39,.64,warmBase);
    float value=clamp(dot(col,vec3(.213,.715,.072)),0.,1.);
    float pigment=value*(1.-value);
-   vec3 driftTone=amber*(col*vec3(.058,.003,-.082)+pigment*vec3(.041,.014,.0))
-                 +blue*(col*vec3(-.12,-.031,.097)+pigment*vec3(.007,.033,.183));
+   vec3 driftTone=amber*(col*vec3(.091,.004,-.118)+pigment*vec3(.062,.017,.0))
+                 +blue*(col*vec3(-.355,-.109,.094)+pigment*vec3(.006,.049,.458));
+   #if defined(COUNTER)
+     // The original amber term also includes direct sun. Isolate its
+     // reflected component on the warm, occluded side of the gradient.
+     float orangeShadow=shadeWeight*warmBase*(1.-smoothstep(.18,.70,sky));
+     orangeShadow*=1.-smoothstep(.20,.60,ddLight);
+     driftTone+=orangeShadow*col*vec3(.119,-.018,-.173);
+     // Reserve a small cool tail for the longest window shadows. Keep
+     // the reflected maple colour through the body of the shadow.
+     float coolEnd=blue*smoothstep(.53,1.,across)*longCast*warmBase;
+     driftTone+=coolEnd*(col*vec3(-.08,-.008,.012)+pigment*vec3(0.,.01,.096));
+   #endif
    // Keep the white of the glaze and roll off a saturated channel before clipping.
    driftTone*=1.-smoothstep(.67,1.,value);
    col+=min(driftTone,max(vec3(0.),1.-col));
