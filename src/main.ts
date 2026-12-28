@@ -71,7 +71,7 @@ import {
   type Cut,
 } from './slice.ts'
 import { closeUp } from './card'
-import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
+import { potPlace, potRim, potFit as fitInPot, inside as potInside } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 import { stretching, type Move, type Report } from './stretch'
@@ -238,13 +238,21 @@ function resize() {
 resize()
 window.addEventListener('resize', () => {
   resize()
+  // The pot is sized to the window, and the dough to the pot.
+  if (potted) {
+    seatInPot()
+    loaf.scale.setScalar((1.07 + 0.07 * potUp) * potFit)
+    setLid(lidOff)
+  }
 })
-// Bread can bake in a Dutch oven: first under its lid, then, once the lid
-// is lifted, in the open until it browns. `inPot` shades the pot's floor
-// round the dough. The pot is put away for now (`usePot`): everything
-// bakes straight on the tray.
-const usePot = false
-const dutch = pot(scene, camera, () => (dirty = true))
+// The dough bakes in the kitchen's Dutch oven, where it stands on the hob:
+// first under its lid, then, once the lid is lifted, in the open until it
+// browns. `inPot` shades the pot's floor round the dough. `stood` is where
+// the pot stands in the kitchen, known once the kitchen is in, and `hob`
+// where the game's table goes for it.
+let hob: ReturnType<typeof potPlace> | undefined,
+  stood: Awaited<ReturnType<typeof room.stands>> | undefined
+room.stands('Pot').then((s) => (stood = s))
 const inPot = shadow(2, 2, 0, 0, 1, 0.6)
 inPot.visible = false
 let potted = false,
@@ -254,17 +262,56 @@ let potted = false,
   lifted = false,
   liftedAt = 0,
   lifting: { id: number; from: number } | undefined
+const lidTo = new T.Matrix4(),
+  potTo = new T.Matrix4()
 function setLid(k: number) {
   lidOff = Math.min(1, Math.max(0, k))
-  dutch.place(potR, lidOff)
   // Under the lid the dough isn't seen.
+  const open = potted && lidOff > 0
   loaf.visible = !potted || lidOff > 0
-  inPot.visible = potted && lidOff > 0
-  dirty = true
+  inPot.visible = open
+  // The lid and the pot are the kitchen's. Lifted, the lid rises out of
+  // the picture, drifting to the right and tipping. Once it is off, the
+  // near side of the pot is drawn over the dough, which stands in it.
+  if (open && lidOff < 1) {
+    const e = lidOff * lidOff * (3 - 2 * lidOff),
+      gone = (camera.top + 2.2) / 0.857
+    room.hold('PotLid', lidTo.makeTranslation(0.9 * e, gone * e, 0).multiply(new T.Matrix4().makeRotationZ(-0.16 * e)))
+  } else room.hold('PotLid')
+  if (open) room.hold('Pot', potTo, stood?.mouth)
+  else room.hold('Pot')
+  lidGone = potted && lidOff >= 1
+  updateKitchen()
 }
-let potR = 2,
-  potFit = 1,
-  potHigh = 1
+let potFit = 1,
+  potR = 2,
+  // How far the dough has sprung up under the lid, 0 to 1.
+  potUp = 0,
+  lidGone = false
+// Stands the game's table at the pot, sized for the window, and the dough
+// in the pot.
+function seatInPot() {
+  if (!stood) return
+  const { box, floor } = stood
+  hob = potPlace(
+    box,
+    floor,
+    potRim(camera.right - camera.left, (box.max.x - box.min.x) / (box.max.z - box.min.z)),
+  )
+  potR = hob.rim
+  let high = 0
+  for (let i = 1; i < clay.rest.length; i += 3) high = Math.max(high, clay.rest[i])
+  const wide = seat(clay.rest).wide * 1.14
+  potFit = fitInPot(wide, high * 1.14, potR, hob.deep)
+  dough.material.uniforms.sunk.value = hob.deep / (1.14 * potFit)
+  // Darkest where the dough meets the floor, gone by the wall.
+  const r = potInside * potR * 1.08,
+    shade = inPot.material.uniforms
+  shade.core.value = Math.min(0.9, (wide * potFit) / r)
+  shade.power.value = 1.3
+  inPot.scale.set(r, r, 1)
+  inPot.position.set(-0.05 * r, 0.004, 0.04 * r)
+}
 // Close-up cards show the dough from the front, near the table's height:
 // when the lid comes off, when the bake is served, and as the Finish
 // step's front view. They draw layer 1: the dough and its shadows on
@@ -285,8 +332,6 @@ const card = closeUp(
 // A full turn the card gives the bake when it is served, in radians left.
 let spin = 0
 // Radius of the served bake where it stands on the plate.
-let footR = 1,
-  wideR = 1
 // Rise and bake wait while a window or card is open over them.
 function pause(is: boolean) {
   if (is === waiting) return
@@ -318,8 +363,6 @@ function frontView(stay: boolean) {
       stay,
       ms: 5200,
       steam: !stay,
-      foot: footR,
-      wide: wideR,
       // From the front the bake's lowest band, next to the plate, is in
       // its own shade.
       light(on) {
@@ -336,29 +379,8 @@ function liftLid() {
   liftedAt = performance.now()
   lifting = undefined
   fx.steam(0.5, 0.574 - (potR * 0.4 * scale()) / innerHeight, (potR * scale()) / innerWidth)
-  toast('Risen and pale. Now it browns in the open oven.')
+  toast('Risen and pale. Now it browns with the lid off.')
   view()
-  // Once the lid is on its way up, a look from the front at the dough
-  // standing in the pot; the bake waits meanwhile.
-  setTimeout(() => {
-    if (!potted || !lifted || progress >= 1) return
-    pause(true)
-    const up = Math.min(potDeep * potR, 0.62 * potHigh * loaf.scale.x)
-    // In that photo the oven is dark: the dough is dimmer and warmer
-    // there, and darkest where it goes down into the pot.
-    const u = dough.material.uniforms,
-      sunk = u.sunk.value,
-      deep = (1.7 * up) / loaf.scale.x
-    card.show('pot', new T.Vector3(0, loaf.position.y + up, 0), potR, 'Lid off: risen, still pale', {
-      steam: true,
-      ms: 3600,
-      done: () => pause(false),
-      light(on) {
-        u.glow.value.set(on ? 0.8 : 1, on ? 0.69 : 1, on ? 0.58 : 1)
-        u.sunk.value = on ? deep : sunk
-      },
-    })
-  }, 550)
 }
 // Screen pixels per unit of the scene.
 const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
@@ -1862,7 +1884,6 @@ import('./props').then(async ({ props }) => {
   button('Roll').disabled = false
   dirty = true
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
-const oven = el('oven') as HTMLImageElement
 let started = 0,
   progress = 0,
   camState = 'off',
@@ -2500,28 +2521,13 @@ function go(next: number) {
       stage === 'rise' ? 1.08 : (muffin ? 0.68 : 1) * loaf.scale.x,
     )
   // With the pot out, bread bakes in it; a muffin goes straight on the tray.
-  potted = usePot && stage === 'bake' && !muffin
+  potted = !!stood && stage === 'bake'
   lifted = false
   lifting = undefined
-  dutch.group.visible = potted
   if (potted) {
-    let high = 0
-    for (let i = 1; i < clay.rest.length; i += 3) high = Math.max(high, clay.rest[i])
-    const wide = seat(clay.rest).wide * 1.14,
-      size = potSize(wide, high * 1.14)
-    potR = size.r
-    potFit = size.fit
-    potHigh = high
+    seatInPot()
+    potUp = 0
     loaf.scale.setScalar(1.07 * potFit)
-    loaf.position.y = potFloor * potR
-    dough.material.uniforms.sunk.value = (potDeep * potR) / (1.14 * potFit)
-    // Darkest where the dough meets the floor, gone by the wall.
-    const r = potInside * potR * 1.08,
-      shade = inPot.material.uniforms
-    shade.core.value = Math.min(0.9, (wide * potFit) / r)
-    shade.power.value = 1.3
-    inPot.scale.set(r, r, 1)
-    inPot.position.set(-0.05 * r, potFloor * potR + 0.004, 0.04 * r)
     for (const s of shadows) s.visible = false
   }
   else dough.material.uniforms.sunk.value = 0
@@ -2551,8 +2557,6 @@ function go(next: number) {
       : []
     const foot = sit.foot * size,
       wide = sit.wide * size
-    footR = foot
-    wideR = wide
     // A bake that overhangs its foot, like a muffin's cap, shades the
     // plate beneath it and its own stem; a loaf, which hardly does, is
     // left as it is. That shade is deepest where the bake touches the
@@ -2734,15 +2738,11 @@ function snap() {
   const visible = cursors.map((c) => c.visible)
   cursors.forEach((c) => (c.visible = false))
   draw()
-  if (stage === 'bake') {
-    const k = Math.max(w / oven.naturalWidth, h / oven.naturalHeight)
-    const rw = k * oven.naturalWidth, rh = k * oven.naturalHeight
-    ctx.drawImage(oven, (w - rw) / 2, (h - rh) / 2, rw, rh)
-  } else {
-    room.draw()
-    ctx.drawImage(room.canvas, 0, 0, w, h)
-  }
+  room.draw()
+  ctx.drawImage(room.canvas, 0, 0, w, h)
   ctx.drawImage(canvas, 0, 0)
+  // What is in hand, and the pot the dough stands in, go over the dough.
+  ctx.drawImage(room.over, 0, 0, w, h)
   ctx.drawImage(fx.sheet, 0, 0, w, h)
   cursors.forEach((c, i) => (c.visible = visible[i]))
   dirty = true
@@ -2913,17 +2913,14 @@ function advanceTimer(t: number, skip = false) {
   } else if (potted) {
     // Under the lid the dough springs up and its cuts open, but it
     // stays pale; it only browns once the lid is off.
-    const up = ease(covered)
+    const up = (potUp = ease(covered))
     loaf.scale.setScalar((1.07 + 0.07 * up) * potFit)
     dough.material.uniforms.sprung.value = up
     dough.material.uniforms.bake.value = 0.17 * up + 0.83 * ease(open)
-    dough.material.uniforms.fire.value =
-      0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
   } else {
+    // Without the kitchen there is no pot: the dough bakes where it is.
     loaf.scale.setScalar(1.07 + 0.07 * p)
     dough.material.uniforms.bake.value = dough.material.uniforms.sprung.value = p
-    dough.material.uniforms.fire.value =
-      0.81 + 0.11 * Math.sin(t * 0.011) + 0.06 * Math.sin(t * 0.007)
   }
   el('progress').querySelector('span')!.textContent =
     progress < 1
@@ -2987,12 +2984,13 @@ window.addEventListener('keydown', (e) => {
   }
 })
 const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
-/** Shows the kitchen as the step has it: the oven's inside while baking. */
+/** Shows the kitchen as the step has it: the hob while baking. */
 function updateKitchen() {
-  const baking = stage === 'bake'
-  oven.hidden = !baking
-  room.canvas.hidden = baking
-  room.set(stage === 'photo' ? 'serve' : 'knead')
+  // The dough bakes in the kitchen's pot on the hob, and the game's table
+  // is moved there.
+  if (potted && hob) room.at(hob.where, hob.metre)
+  else room.at()
+  room.set(stage === 'photo' ? 'serve' : 'knead', lidGone ? ['PotLid'] : [])
   dirty = true
 }
 function compact() {

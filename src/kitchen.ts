@@ -36,6 +36,9 @@ async function model(url: string) {
   return new GLTFLoader().parseAsync(data, '')
 }
 
+/** The mouth of a pot of the scene's: its middle and radius, in metres. */
+export type Mouth = { x: number; y: number; z: number; r: number }
+
 /** Draws the kitchen on `canvas`, and what is in hand on `over`. Nothing
  *  shows until `ready`. */
 export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, changed: () => void) {
@@ -51,12 +54,26 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
   const scene = new T.Scene(),
     flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40),
     lens = new T.PerspectiveCamera(30, 1, 0.01, 40),
-    aim = new T.Vector3(...centre)
+    aim = new T.Vector3(...centre),
+    // Covers the mouth of a pot the game's dough stands in, so that the
+    // pot is drawn over the dough but its inside is not: a disc drawn into
+    // the depth only, before the pot.
+    veil = new T.Mesh(
+      new T.CircleGeometry(1, 96).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }),
+    )
+  veil.visible = false
+  veil.matrixAutoUpdate = false
+  veil.frustumCulled = false
+  veil.renderOrder = -1
+  scene.add(veil)
   let cam: T.Camera = flat,
+    // Metres to one of the game's units.
+    unit = metre,
     wide = 1,
     setting: Setting = 'knead',
     hidden = new Set<string>(),
-    held = new Map<string, T.Matrix4>(),
+    held = new Map<string, { to: T.Matrix4; mouth?: Mouth }>(),
     stale = true,
     lifted = true,
     relit = false,
@@ -83,7 +100,7 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
   async function part(key: string) {
     const { look } = await ready
     const shape = new T.Group(),
-      toGame = new T.Matrix4().makeScale(1 / metre, 1 / metre, 1 / metre).multiply(
+      toGame = new T.Matrix4().makeScale(1 / unit, 1 / unit, 1 / unit).multiply(
         new T.Matrix4().makeTranslation(-aim.x, -aim.y, -aim.z),
       )
     look.groups[key].traverse((o) => {
@@ -95,25 +112,68 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
   /** Picks a thing of the scene's up: it leaves the room's picture and is
    *  drawn over the dough, moved by `to` (in the game's units, about the
    *  game's origin) from where it lies in the scene. Without `to` it is put
-   *  back. */
-  function hold(key: string, to?: T.Matrix4) {
+   *  back. With `mouth`, the thing is a pot the dough stands in: it stays
+   *  in the room's picture, under the dough, and is drawn over the dough
+   *  too, all but what is seen through its mouth. */
+  function hold(key: string, to?: T.Matrix4, mouth?: Mouth) {
     if (!to) {
       if (!held.delete(key)) return
       arrange()
       return
     }
     const was = held.get(key)
-    if (!was) arrange()
-    // The same move in the scene's metres about the game's origin there.
-    const m = (was ?? new T.Matrix4()).copy(to)
-    m.elements[12] *= metre
-    m.elements[13] *= metre
-    m.elements[14] *= metre
-    m.premultiply(new T.Matrix4().makeTranslation(aim.x, aim.y, aim.z)).multiply(
-      new T.Matrix4().makeTranslation(-aim.x, -aim.y, -aim.z),
-    )
-    held.set(key, m)
+    if (!was || !was.mouth !== !mouth) arrange()
+    held.set(key, { to: (was?.to ?? new T.Matrix4()).copy(to), mouth })
     lifted = true
+  }
+  // A move in the game's units about its origin, as the same move in the
+  // scene's metres about that place there.
+  const there = new T.Matrix4()
+  function inScene(to: T.Matrix4) {
+    there.copy(to)
+    there.elements[12] *= unit
+    there.elements[13] *= unit
+    there.elements[14] *= unit
+    return there
+      .premultiply(new T.Matrix4().makeTranslation(aim.x, aim.y, aim.z))
+      .multiply(new T.Matrix4().makeTranslation(-aim.x, -aim.y, -aim.z))
+  }
+
+  /** Moves the game's table to another place in the scene: its origin at
+   *  `where` there (metres, the scene as drawn), one unit `size` metres.
+   *  Without them, back to the worktop. */
+  function at(where: readonly number[] = centre, size = metre) {
+    if (aim.x === where[0] && aim.y === where[1] && aim.z === where[2] && unit === size) return
+    aim.set(where[0], where[1], where[2])
+    unit = size
+    seen = []
+    arrange()
+  }
+
+  /** Where a thing of the scene's stands there, in metres: the box round
+   *  it and, for a pot, the height of its floor in the middle and its
+   *  mouth, both found by looking down into it. */
+  async function stands(key: string) {
+    const { look } = await ready
+    const group = look.groups[key]
+    group.updateMatrixWorld(true)
+    const box = new T.Box3().setFromObject(group),
+      mid = box.getCenter(new T.Vector3()),
+      down = new T.Vector3(0, -1, 0),
+      ray = new T.Raycaster(),
+      high = (z: number) => {
+        ray.set(new T.Vector3(mid.x, box.max.y + 1, mid.z + z), down)
+        return ray.intersectObject(group, true)[0]?.point.y ?? box.min.y
+      }
+    // Toward the player from the middle, the surface climbs from the floor
+    // to the rim: the mouth ends where it is first as high as it gets.
+    const reach = (box.max.z - box.min.z) / 2,
+      heights: number[] = []
+    for (let z = 0; z < reach; z += 0.0005) heights.push(high(z))
+    const top = Math.max(...heights),
+      edge = heights.findIndex((h) => h > top - 0.003)
+    const mouth: Mouth = { x: mid.x, y: top - 0.003, z: mid.z, r: Math.max(0, edge - 2) * 0.0005 }
+    return { box, floor: heights[0], mouth }
   }
 
   const out = (key: string, stage: string) =>
@@ -148,12 +208,12 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
     const back = new T.Vector3(0, 0, 1).applyQuaternion(from.quaternion)
     if (from instanceof T.OrthographicCamera) {
       cam = flat
-      flat.left = from.left * metre
-      flat.right = from.right * metre
-      flat.top = from.top * metre
-      flat.bottom = from.bottom * metre
+      flat.left = from.left * unit
+      flat.right = from.right * unit
+      flat.top = from.top * unit
+      flat.bottom = from.bottom * unit
       // Far enough back that nothing of the room is behind the camera.
-      flat.position.copy(from.position).multiplyScalar(metre).add(aim).addScaledVector(back, 4)
+      flat.position.copy(from.position).multiplyScalar(unit).add(aim).addScaledVector(back, 4)
       flat.updateProjectionMatrix()
       wide = Math.max(flat.right - flat.left, flat.top - flat.bottom)
     } else {
@@ -164,7 +224,7 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
         const v = from.view
         lens.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height)
       } else lens.clearViewOffset()
-      lens.position.copy(from.position).multiplyScalar(metre).add(aim)
+      lens.position.copy(from.position).multiplyScalar(unit).add(aim)
       lens.updateProjectionMatrix()
       wide =
         2 * lens.position.distanceTo(aim) * Math.tan(T.MathUtils.degToRad(lens.fov / 2)) * Math.max(1, lens.aspect)
@@ -185,9 +245,10 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
       lifted = true
       for (const [key, part] of Object.entries(parts)) {
         const group = look.groups[key]
-        group.visible = out(key, part.stage) && !held.has(key)
+        group.visible = out(key, part.stage) && !(held.has(key) && !held.get(key)!.mouth)
         group.matrixAutoUpdate = true
         group.updateMatrix()
+        group.renderOrder = 0
       }
       if (!relit) look.relight(aim, Math.max(0.86, wide * 0.95))
       relit = true
@@ -201,15 +262,24 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
       // What is in hand, by itself; the room's light and shadows stay.
       for (const [key, part] of Object.entries(parts)) {
         const group = look.groups[key],
-          to = held.get(key)
-        group.visible = !!to && out(key, part.stage)
-        if (to) {
+          hand = held.get(key)
+        group.visible = !!hand && out(key, part.stage)
+        if (hand) {
           group.matrixAutoUpdate = false
-          group.matrix.copy(to)
+          group.matrix.copy(inScene(hand.to))
+          // Other things in hand are drawn before the disc over a mouth.
+          group.renderOrder = hand.mouth ? 0 : -2
+          if (hand.mouth && group.visible) {
+            const { x, y, z, r } = hand.mouth
+            veil.visible = true
+            veil.matrix.copy(group.matrix).multiply(new T.Matrix4().makeTranslation(x, y, z)).scale(new T.Vector3(r, 1, r))
+            veil.matrixWorldNeedsUpdate = true
+          }
         }
       }
       if (held.size) ink(scene, cam, aim, look.sunRay)
       else renderer.clear()
+      veil.visible = false
     }
     return was
   }
@@ -233,5 +303,5 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
 
   /** Where the scene's light comes from, in the game's directions too. */
   const sun = ready.then(({ look }) => look.sunRay.clone())
-  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, part, hold, sun }
+  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, over, part, hold, at, stands, sun }
 }

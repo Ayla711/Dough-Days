@@ -30,7 +30,7 @@ The game opens in the full bake: knead, stretch the dough into a sheet, fill it,
 
 Enable the camera and allow video when prompted. Move your hands into the light until their outlines appear. The view is mirrored. Use the colored cursor to find the surface, then point to try a dent. Use the preview chevron to hide the preview. Select Camera on to stop capture. You can use the mouse even with the camera on. Phones support touch dragging for the main flow. Use a computer for hand tracking and modifier keys.
 
-The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier steps are clickable. Returning to one restores that step and discards subsequent changes. Save photo downloads a PNG of the scene with no controls or camera preview. Shapes live only in the current tab.
+The rise takes about 6.5 seconds. The bake is in the kitchen's Dutch oven on the hob: about 8 seconds under the lid, then lift the lid (drag it up, or press Lift the lid) and it browns for about 8 more. Earlier steps are clickable. Returning to one restores that step and discards subsequent changes. Save photo downloads a PNG of the scene with no controls or camera preview. Shapes live only in the current tab.
 
 In a full bake, each solid filling keeps its own position and size from folding through shaping and both rises. The simulation estimates motion from dough expansion, gravity, drag and contact between pieces. Density and viscosity are tuned for play. Spreads follow the folded sheet. A cut reveals only the fillings it crosses, with the same pattern on the two matching faces.
 
@@ -50,7 +50,7 @@ Choose **Eat** and tap either end of a slice to start. Each tap takes a small bi
 
 ## Kitchen scene
 
-The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and the rolling pin is the kitchen's own, picked up from where it lies. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself. The oven's inside still takes over during baking.
+The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and the rolling pin is the kitchen's own, picked up from where it lies. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself. For the bake the view moves to the kitchen's Dutch oven on the hob.
 
 ## Privacy and fallback
 
@@ -74,7 +74,7 @@ Open http://localhost:4173/. For deployment, publish the contents of dist to an 
 
 ## Implementation and validation
 
-- Vite, TypeScript and Three.js render the editable 14,442-vertex surface, shadow layers, rising bowl and cloth. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen is the 3D scene in `kitchen-studio/`, drawn by its own code behind the dough; the oven's inside is generated background art.
+- Vite, TypeScript and Three.js render the editable 14,442-vertex surface, shadow layers, rising bowl and cloth. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen is the 3D scene in `kitchen-studio/`, drawn by its own code behind the dough.
 - The sculpting code applies smooth local displacement and a compensating rim, bounded pulling, neighbor averaging, a floor constraint and a damped spring. This is an approximation. Extreme repeated folds can compress the mesh. Use Undo or Shift-drag to smooth them out.
 - MediaPipe Hand Landmarker runs on a module worker with one frame in flight. Up to two sets of 21 points use motion-adaptive filtering and debounced poses. Pinching uses separate entry and release thresholds. Both hands follow the surface without requiring a depth camera.
 - The test suite checks pose transitions, rotation across the angle boundary, paired pulling, the pressure rim and floor constraints. Browser testing used Chromium and simulated camera sources. Live hand feel, sustained 60 Hz rendering and 30 Hz tracking, and Safari on Mac hardware still need physical-device verification.
