@@ -28,15 +28,6 @@ export function potPlace(box: Box3, floor: number, rim: number) {
 }
 
 /**
- * How big the pot is drawn in a picture `wide` of the game's units across:
- * as big as the dough was on the worktop, and never so big that its
- * handles, which reach `reach` rim radii from its middle, leave the picture.
- */
-export function potRim(wide: number, reach: number) {
-  return Math.min(2, (0.46 * wide) / reach)
-}
-
-/**
  * How much smaller dough whose widest radius is `wide` and whose height is
  * `high` is drawn in a pot `rim` in radius and `deep` below its rim, so that it stands clear of
  * the wall and under the lid.

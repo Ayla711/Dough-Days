@@ -125,7 +125,9 @@ export function effects() {
       })
     }
   }
-  function draw(t: number, dt: number, stage: Step) {
+  /** `bake` is where the served bake stands in the window (fractions
+   *  across and down) and how many pixels one of its units is. */
+  function draw(t: number, dt: number, stage: Step, bake: readonly [number, number, number] = [0.5, 0.574, 0]) {
     if (sound && stage === 'bake' && t > lastCrackle) {
       note(1300 + Math.random() * 2400, 0.08, 0.045, true)
       lastCrackle = t + 80 + Math.random() * 380
@@ -171,13 +173,13 @@ export function effects() {
       ctx.fillRect(q.x - r, q.y - r, 2 * r, 2 * r)
     }
     if (stage !== 'photo' || reduced.matches || document.body.dataset.plated === 'true') return
-    const size = Math.min(sheet.width * 0.11, sheet.height * 0.177)
+    const size = bake[2] * (sheet.width / innerWidth) || Math.min(sheet.width * 0.11, sheet.height * 0.177)
     for (let i = 0; i < 5; i++) {
       const age = (t * 0.00037 + i * 0.39) % 1
       const x =
-        sheet.width / 2 +
+        sheet.width * bake[0] +
         ((i - 2) * 0.33 + Math.sin(t * 0.002 + i * 4) * 0.08) * size
-      const y = sheet.height * 0.574 - size * (1.45 + age * 1.28)
+      const y = sheet.height * bake[1] - size * (1.45 + age * 1.28)
       const r = size * (0.095 + age * 0.24)
       ctx.save()
       ctx.translate(x, y)

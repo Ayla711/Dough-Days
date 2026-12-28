@@ -20,8 +20,10 @@ import { centre, metre, sun as lit } from './room.ts'
  *  them: what lies beside the dough changes between them. */
 export type Setting = 'knead' | 'rise' | 'slice' | 'serve'
 
-// What the scene puts where the game's own dough, bowl, board and plate go.
-const stood = ['Knead', 'Rise', 'Bowl', 'Bread', 'Board', 'KnifeSlice', 'Plate', 'Tartine', 'Remainder']
+// The scene's own dough and bread, which stand where the player's go. Its
+// bowl, board, knife and plate are what the player's dough and bread are
+// put in and on.
+const stood = ['Knead', 'Rise', 'Bread', 'Tartine', 'Remainder']
 
 async function model(url: string) {
   const got = await fetch(url)
@@ -36,8 +38,9 @@ async function model(url: string) {
   return new GLTFLoader().parseAsync(data, '')
 }
 
-/** The mouth of a pot of the scene's: its middle and radius, in metres. */
-export type Mouth = { x: number; y: number; z: number; r: number }
+/** The mouth of a pot or bowl of the scene's: its middle and radius, in
+ *  metres, and how far out its rim goes. */
+export type Mouth = { x: number; y: number; z: number; r: number; rim: number }
 
 /** Draws the kitchen on `canvas`, and what is in hand on `over`. Nothing
  *  shows until `ready`. */
@@ -58,15 +61,19 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
     // Covers the mouth of a pot the game's dough stands in, so that the
     // pot is drawn over the dough but its inside is not: a disc drawn into
     // the depth only, before the pot.
-    veil = new T.Mesh(
-      new T.CircleGeometry(1, 96).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }),
-    )
-  veil.visible = false
-  veil.matrixAutoUpdate = false
-  veil.frustumCulled = false
-  veil.renderOrder = -1
-  scene.add(veil)
+    unseen = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }),
+    veil = new T.Mesh(new T.CircleGeometry(1, 96).rotateX(-Math.PI / 2), unseen),
+    // The far half of the rim as well: dough that stands higher than the
+    // rim hides it. A half ring, on the side away from the camera.
+    brim = new T.Mesh(new T.BufferGeometry(), unseen)
+  let brimmed = ''
+  for (const m of [veil, brim]) {
+    m.visible = false
+    m.matrixAutoUpdate = false
+    m.frustumCulled = false
+    m.renderOrder = -1
+    scene.add(m)
+  }
   let cam: T.Camera = flat,
     // Metres to one of the game's units.
     unit = metre,
@@ -172,8 +179,15 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
     for (let z = 0; z < reach; z += 0.0005) heights.push(high(z))
     const top = Math.max(...heights),
       edge = heights.findIndex((h) => h > top - 0.003)
-    const mouth: Mouth = { x: mid.x, y: top - 0.003, z: mid.z, r: Math.max(0, edge - 2) * 0.0005 }
-    return { box, floor: heights[0], mouth }
+    const mouth: Mouth = { x: mid.x, y: top - 0.003, z: mid.z, r: Math.max(0, edge - 2) * 0.0005, rim: reach }
+    /** How high the thing is under a point above it, if it is there. */
+    const under = (x: number, z: number) => {
+      ray.set(new T.Vector3(x, box.max.y + 1, z), down)
+      return ray.intersectObject(group, true)[0]?.point.y
+    }
+    // `inside` is how high its inner surface is, every half millimetre out
+    // from the middle to the rim.
+    return { box, floor: heights[0], mouth, inside: heights.slice(0, edge + 1), under }
   }
 
   const out = (key: string, stage: string) =>
@@ -271,15 +285,25 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
           group.renderOrder = hand.mouth ? 0 : -2
           if (hand.mouth && group.visible) {
             const { x, y, z, r } = hand.mouth
-            veil.visible = true
-            veil.matrix.copy(group.matrix).multiply(new T.Matrix4().makeTranslation(x, y, z)).scale(new T.Vector3(r, 1, r))
-            veil.matrixWorldNeedsUpdate = true
+            veil.visible = brim.visible = true
+            veil.matrix.copy(group.matrix).multiply(new T.Matrix4().makeTranslation(x, y, z))
+            const rim = hand.mouth.rim,
+              mid = new T.Vector3().setFromMatrixPosition(veil.matrix),
+              turn = Math.atan2(cam.position.x - mid.x, cam.position.z - mid.z)
+            if (brimmed !== r + ' ' + rim) {
+              brimmed = r + ' ' + rim
+              brim.geometry.dispose()
+              brim.geometry = new T.RingGeometry(r * 0.98, rim + 0.002, 96, 1, 0, Math.PI).rotateX(-Math.PI / 2)
+            }
+            brim.matrix.copy(veil.matrix).multiply(new T.Matrix4().makeRotationY(turn))
+            veil.matrix.scale(new T.Vector3(r, 1, r))
+            veil.matrixWorldNeedsUpdate = brim.matrixWorldNeedsUpdate = true
           }
         }
       }
       if (held.size) ink(scene, cam, aim, look.sunRay)
       else renderer.clear()
-      veil.visible = false
+      veil.visible = brim.visible = false
     }
     return was
   }

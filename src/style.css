@@ -120,8 +120,8 @@ header .paper { height: var(--bar); padding: 4px; }
 }
 .tools { gap: 2px; }
 #undo:disabled { display: none; }
-#more { color: var(--ink); }
-#more svg { width: 20px; }
+#more, #viewButton { color: var(--ink); }
+#more svg, #viewButton svg { width: 20px; }
 .work-tools {
   width: max-content;
   position: absolute;
@@ -306,6 +306,9 @@ body[data-stage='photo'] #next { display: none; }
 }
 .swatches button.off { opacity: .45; }
 #menu { left: auto; right: var(--edge); transform: none; width: 265px; padding: 8px; }
+#views { left: auto; right: var(--edge); transform: none; width: 176px; padding: 7px; }
+#views button { width: 100%; justify-content: flex-start; padding: 0 12px; min-height: 40px; }
+#views [aria-pressed=true] { background: var(--hover); color: var(--wheat); }
 #menu button { width: 100%; justify-content: flex-start; padding: 0 12px; min-height: 40px; gap: 12px; }
 #menu svg { color: var(--muted); }
 #toggle svg:last-child { margin-left: auto; }
@@ -388,7 +391,7 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
 @media (max-width: 740px) {
   #one .pair { display: block; }
   #big { margin-bottom: 12px; }
-  #menu { top: calc(var(--top) + var(--bar) + 8px); }
+  #menu, #views { top: calc(var(--top) + var(--bar) + 8px); }
   :root { --panel-top: calc(var(--top) + 2 * var(--bar) + 16px); --dock: 62px; }
   .work-tools { top: calc(var(--bar) + 8px); max-width: 100%; }
   footer.paper { padding: 6px; border-radius: 19px; gap: 2px; }

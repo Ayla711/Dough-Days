@@ -4,9 +4,11 @@
 // the game; its worktop is 0.9 m high, and what is being made stands at
 // `centre` on it.
 
-/** Metres of kitchen to one unit of the game: the kneaded ball, 3.26 units
- *  across, is as wide as the scene's own dough, 26.5 cm. */
-export const metre = 0.265 / 3.26
+/** Metres of kitchen to one unit of the game: the scene's plate, 30.6 cm
+ *  across, is the 2.66 units in radius the game's slices are arranged on.
+ *  Its rolling pin, pot, bowl and board then fit the game's dough as well:
+ *  the kneaded ball, 3.26 units, is 19 cm across and the baked loaf 21 cm. */
+export const metre = 0.1532 / 2.66
 
 /** The game's origin, the middle of the dough where it meets the table. */
 export const centre = [0, 0.9, 0.102] as const

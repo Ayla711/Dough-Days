@@ -50,7 +50,9 @@ Choose **Eat** and tap either end of a slice to start. Each tap takes a small bi
 
 ## Kitchen scene
 
-The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and the rolling pin is the kitchen's own, picked up from where it lies. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself. For the bake the view moves to the kitchen's Dutch oven on the hob.
+The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and everything the kitchen has is the kitchen's own model: the rolling pin (picked up from where it lies), the bowl the dough rises in, the Dutch oven on the hob, the cutting board and bread knife, and the plate. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself.
+
+The eye button in the header picks one of three views, and the choice is remembered: **From the side** (the kitchen's own showpiece angle, the default), **Standing** (a person standing at the worktop) and **Head down** (bent over the work). Each view leans in for the flat dough of Stretch, Fill and Fold & roll, looks into the bowl at Rise, and moves to the hob for the bake. Proof is always seen from the front, because the proofing baskets are still photographs.
 
 ## Privacy and fallback
 
@@ -74,7 +76,7 @@ Open http://localhost:4173/. For deployment, publish the contents of dist to an 
 
 ## Implementation and validation
 
-- Vite, TypeScript and Three.js render the editable 14,442-vertex surface, shadow layers, rising bowl and cloth. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen is the 3D scene in `kitchen-studio/`, drawn by its own code behind the dough.
+- Vite, TypeScript and Three.js render the editable 14,442-vertex surface and its shadow layers. Custom shaders shade the porous dough, seasoning and changing crust. The kitchen is the 3D scene in `kitchen-studio/`, drawn by its own code behind the dough (and, for the bowl and the pot, in front of it).
 - The sculpting code applies smooth local displacement and a compensating rim, bounded pulling, neighbor averaging, a floor constraint and a damped spring. This is an approximation. Extreme repeated folds can compress the mesh. Use Undo or Shift-drag to smooth them out.
 - MediaPipe Hand Landmarker runs on a module worker with one frame in flight. Up to two sets of 21 points use motion-adaptive filtering and debounced poses. Pinching uses separate entry and release thresholds. Both hands follow the surface without requiring a depth camera.
 - The test suite checks pose transitions, rotation across the angle boundary, paired pulling, the pressure rim and floor constraints. Browser testing used Chromium and simulated camera sources. Live hand feel, sustained 60 Hz rendering and 30 Hz tracking, and Safari on Mac hardware still need physical-device verification.

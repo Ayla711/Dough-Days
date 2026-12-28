@@ -117,6 +117,8 @@ export function buildLoaf() {
       // How deep the dough stands in a pot: the height of the pot's rim
       // above the dough's base, in the dough's own units. 0 is no pot.
       sunk: { value: 0 },
+      // The way to the camera from the dough: main.ts keeps it.
+      gaze: { value: new T.Vector3(0, 0.515, 0.857) },
       // How dark that shade is at its deepest, 0 to 1.
       shade: { value: 1 },
       // Set while the dough lies in a proofing basket: half the width and
@@ -278,6 +280,7 @@ export function buildLoaf() {
       uniform sampler2D bloom;
       uniform float bloomed;
       uniform float under,overhang,sunk,shade,band;
+      uniform vec3 gaze;
       uniform vec4 nook;
       uniform sampler2D pinShade;
       uniform vec4 pinAt;
@@ -563,7 +566,7 @@ export function buildLoaf() {
             vec2 grain=vec2(dFdx(pulp),-dFdy(pulp));
             vec2 slope=rise*(.115/.04)+clamp(grain*1.25,vec2(-.27),vec2(.27));
             vec3 wet=normalize(normal-vec3(slope.x,0.,slope.y));
-            vec3 eye=normalize(vec3(0.,5.15,8.57));
+            vec3 eye=gaze;
             float gleam=max(0.,dot(wet,normalize(eye+sun)));
             float gloss=smearLook.y*(.3+.7*thick);
             photo=mix(photo,pow(photo,vec3(.86))*1.06,smearTone.y);

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildLoaf } from '../src/loaf.ts'
-import { bowlSurface, fitInBowl, reach, settle, tent } from '../src/proof.ts'
+import { bowlSurface, fitInBowl, reach, settle, useBowl } from '../src/proof.ts'
 
 const from = [0.81, 0.72],
   to = [1.06, 1.11]
@@ -24,10 +24,10 @@ function assertInside(xyz, k) {
 }
 
 test('bowl surface is flat in the middle and rises to the rim', () => {
-  assert.equal(bowlSurface(0), 0.15)
-  assert.equal(bowlSurface(1.1), 0.15)
+  assert.equal(bowlSurface(0), 0.295)
+  assert.equal(bowlSurface(0.95), 0.295)
   assert.ok(bowlSurface(1.6) > bowlSurface(1.4))
-  assert.equal(bowlSurface(2), Infinity)
+  assert.equal(bowlSurface(2.3), Infinity)
 })
 
 for (const muffin of [false, true]) {
@@ -52,55 +52,18 @@ test('a lopsided, stretched dough is pulled to the middle and shrunk to fit', ()
   assert.ok(Math.abs(cx - 0.7) < 0.1)
 })
 
-// A flat cloth grid like the real one (91 x 91 over 4.65 units), and its
-// height at any point by bilinear interpolation of the lifted vertices.
-const side = 91,
-  span = 4.65
-function flatCloth(y) {
-  const xyz = new Float32Array(side * side * 3)
-  for (let j = 0; j < side; j++)
-    for (let i = 0; i < side; i++)
-      xyz.set([(i / (side - 1) - 0.5) * span, y, (j / (side - 1) - 0.5) * span], (j * side + i) * 3)
-  return xyz
-}
-function clothAt(out, x, z) {
-  const fx = (x / span + 0.5) * (side - 1),
-    fz = (z / span + 0.5) * (side - 1)
-  const i = Math.min(side - 2, Math.floor(fx)),
-    j = Math.min(side - 2, Math.floor(fz)),
-    u = fx - i,
-    v = fz - j
-  const h = (a, b) => out[((j + b) * side + i + a) * 3 + 1]
-  return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v
-}
-
-for (const [name, bend] of [
-  ['bread', (xyz) => xyz],
-  ['muffin', (xyz) => xyz],
-  ['lopsided', (xyz) => {
-    // A tall pulled peak off to one side.
-    for (let i = 0; i < xyz.length; i += 3) {
-      const d = Math.hypot(xyz[i] - 0.5, xyz[i + 2] - 0.3)
-      if (xyz[i + 1] > 0.3) xyz[i + 1] += 1.2 * Math.exp(-d * d * 6)
-    }
-    return xyz
-  }],
-]) {
-  test(`the cloth drapes over ${name} dough without it poking through`, () => {
-    const dough = buildLoaf()
-    dough.shape(name === 'muffin')
-    const xyz = bend(dough.pos.array.slice())
-    const base = flatCloth(0.4)
-    const out = tent(base, xyz, new Float32Array(base.length))
-    for (let i = 0; i < xyz.length; i += 3) {
-      if (Math.abs(xyz[i]) > 2.2 || Math.abs(xyz[i + 2]) > 2.2) continue
-      assert.ok(clothAt(out, xyz[i], xyz[i + 2]) > xyz[i + 1], `vertex ${i / 3} pokes through`)
-    }
-  })
-}
-
-test('the cloth keeps its own shape where there is no dough under it', () => {
-  const base = flatCloth(1.5)
-  const out = tent(base, new Float32Array([0, 0.5, 0]), new Float32Array(base.length))
-  assert.deepEqual(out, base)
+test('another bowl can be taken: a narrower one makes the dough smaller', () => {
+  const dough = buildLoaf()
+  const xyz = dough.pos.array
+  const wide = fitInBowl(xyz, from, to)
+  useBowl([[0.6, 0.2], [1.1, 0.5], [1.5, 1.2]])
+  try {
+    assert.equal(bowlSurface(0), 0.2)
+    assert.equal(bowlSurface(1.6), Infinity)
+    const k = fitInBowl(xyz, from, to)
+    assert.ok(k < wide)
+    assertInside(xyz, k)
+  } finally {
+    useBowl([[0.95, 0.295], [1.13, 0.35], [1.3, 0.43], [1.48, 0.55], [1.65, 0.66], [1.82, 0.86], [1.91, 0.97], [2.0, 1.12], [2.08, 1.32], [2.17, 1.65]])
+  }
 })

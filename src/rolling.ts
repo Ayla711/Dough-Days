@@ -11,7 +11,9 @@ type Point = { x: number; z: number }
 export function rolling(
   dough: ReturnType<typeof buildLoaf>,
   clay: ReturnType<typeof sculpt>,
-  camera: T.OrthographicCamera,
+  /** Where a point of the window (fractions across and down) is on the
+   *  table, `height` above it: the hand holding the pin. */
+  table: (x: number, y: number, height: number) => Point,
   kit: Kit,
   beforeStroke: () => void = () => {},
 ) {
@@ -30,14 +32,8 @@ export function rolling(
   // Parked, the pin lies where the kitchen keeps it.
   const dockAngle = kit.home.angle
   const space = pinSpace()
-  // Invert the orthographic table projection at a fixed grip height. A
-  // changing barrel height must never add movement to a stationary hand.
-  function table(x: number, y: number, height: number) {
-    return {
-      x: camera.left + x * (camera.right - camera.left),
-      z: (y * (camera.top - camera.bottom) - camera.top + height * 0.857) / 0.515,
-    }
-  }
+  // The hand is followed at a fixed grip height: a changing barrel height
+  // must never add movement to a stationary hand.
   function dock() {
     return { x: kit.home.x, z: kit.home.z }
   }

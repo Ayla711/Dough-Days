@@ -2,9 +2,10 @@ import { biteEdge, bitePressure, crustOffset, nextBite, remains, tornEdge, tornM
 import { garnishLayer, accents, type Accent } from './garnish.ts'
 import { sharePhoto } from './share'
 import { arrangement, stylePlate, type Layout, type Placement } from './plating.ts'
-import { boardFrame, boardSlope, plateFrame } from './worktop.ts'
 import './style.css'
-import { kitchen } from './kitchen'
+import { kitchen, type Mouth } from './kitchen'
+import { centre as stage0, metre } from './room.ts'
+import { shotFor, views, lensFor, between, type Shot, type View } from './shot.ts'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
 import { sculpt, type Tool } from './sculpt'
@@ -52,10 +53,10 @@ import {
   type Fruit,
 } from './topping.ts'
 import { icon } from './art'
-import { proofBowl, fitInBowl, settle, tent } from './proof'
+import { fitInBowl, settle, useBowl } from './proof'
 import { effects } from './feel'
-import { stoneware, plate, plateSize, seat, well } from './plate'
-import { boardBounds, cutGap, serving } from './serving'
+import { seat, well } from './plate'
+import { cutGap, serving, type Room } from './serving'
 import { board } from './board'
 import { fermentation } from './ferment.ts'
 import { interior, fillingMap } from './interior.ts'
@@ -71,7 +72,7 @@ import {
   type Cut,
 } from './slice.ts'
 import { closeUp } from './card'
-import { potPlace, potRim, potFit as fitInPot, inside as potInside } from './pot'
+import { potPlace, potFit as fitInPot, inside as potInside } from './pot'
 import { add, put, thumbCrop, type Bake } from './bakery.ts'
 import { shelf } from './shelf'
 import { stretching, type Move, type Report } from './stretch'
@@ -124,7 +125,8 @@ room.ready.then(
   () => (document.getElementById('opening')!.textContent = 'The kitchen could not be opened. Reload to try again.'),
 )
 const scene = new T.Scene(),
-  camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.01, 100)
+  // The player's eyes: see shot.ts.
+  camera = new T.PerspectiveCamera(38, 1, 0.1, 400)
 
 const dough = buildLoaf()
 new T.TextureLoader().load('./crust.webp', (skin) => {
@@ -186,56 +188,120 @@ const shadows = [
   shadow(4.1, 3.8, -0.12, 0.09, 0.49),
   shadow(3.85, 3.61, 0, 0.02, 0.95),
 ]
-// The finished bake is served on a plate; its own soft shadow lies on the
-// plate's well rather than the table.
-const dish = plate(scene, () => (dirty = true))
-// The bake's shadows on the plate, each a disc of radius 1 sized to the
+// The finished bake comes out onto the kitchen's cutting board, and its
+// slices go on the kitchen's plate. Both are the scene's own, measured once
+// the kitchen is in: where the game's table goes for each (its origin on
+// the board's top, or in the plate's well with the plate `plateRadius`
+// units across), and how much of the board there is round the bake.
+let boardAt: { where: number[]; metre: number; room: Room } | undefined,
+  plateAt: { where: number[]; metre: number } | undefined
+// The bake's shadows on the board, each a disc of radius 1 sized to the
 // bake at the Finish step: a thin dark line where it touches, shade under
 // its overhang, and a soft, light shadow falling toward the front and
 // left, away from the window, like the kitchen's own.
 const touch = shadow(2, 2, 0, 0, 0.45, 0.92)
 const onDish = shadow(2, 2, 0, 0, 0.14, 0.5)
 const cast = shadow(2, 2, 0, 0, 0.3, 0.74)
-// The plate's own shadows on the table, drawn under it. They match the
-// bake's: the same darkness, softness and direction, only shorter, since
-// the plate is low.
-const underDish = shadow(2, 2, 0, 0, 0.45, 0.93)
-const dishCast = shadow(2, 2, 0, 0, 0.3, 0.8)
-for (const s of [underDish, dishCast]) s.renderOrder = -2
-const served = [touch, onDish, cast, underDish, dishCast]
+const served = [touch, onDish, cast]
 for (const s of served) s.visible = false
-const boardCamera = new T.PerspectiveCamera(25, 1, .25, 100)
-let stretchingView = false
-let framing: { half: number; back: number; front: number } | undefined
+// Where the game's table is in the kitchen: its origin at `where` there, in
+// the kitchen's metres, and one of the game's units `metre` metres. It is
+// the worktop under the dough, but the floor of the pot while the dough
+// bakes, and the top of the board or the plate at the Finish step.
+let ground: { where: readonly number[]; metre: number } = { where: stage0, metre }
+// How the player looks at the kitchen (shot.ts): from the side, standing,
+// or with the head down over the work. The choice is remembered. While
+// the camera moves from one stance to the next, `shotFrom` is where from,
+// since `shotAt`.
+let looking: View = (() => {
+  try {
+    const kept = localStorage.getItem('dough-days-view') as View | null
+    return kept && views.includes(kept) ? kept : 'side'
+  } catch {
+    return 'side'
+  }
+})()
+let shot: Shot = shotFor(looking, 'dough'),
+  shotFrom: Shot | undefined,
+  shotAt = 0
+const walkFor = 750
+/** Stands the camera at a stance of the kitchen's. */
+function stand(s: Shot) {
+  const { where, metre: unit } = ground
+  camera.aspect = innerWidth / innerHeight
+  camera.fov = lensFor(s.lens, camera.aspect)
+  camera.position.set((s.eye[0] - where[0]) / unit, (s.eye[1] - where[1]) / unit, (s.eye[2] - where[2]) / unit)
+  camera.lookAt((s.look[0] - where[0]) / unit, (s.look[1] - where[1]) / unit, (s.look[2] - where[2]) / unit)
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  dough.material.uniforms.gaze.value.copy(camera.position).normalize()
+}
+/** Where the player is this moment, mid-walk or not. */
+function stance(): Shot {
+  if (!shotFrom) return shot
+  const k = Math.min(1, (performance.now() - shotAt) / walkFor)
+  return between(shotFrom, shot, k * k * (3 - 2 * k))
+}
+/** Moves the player to another stance, in a short walk unless `now`. */
+function standAt(next: Shot, now = false) {
+  const same =
+    !shotFrom && next.lens === shot.lens && next.eye.every((v, i) => v === shot.eye[i]) && next.look.every((v, i) => v === shot.look[i])
+  if (!same) {
+    shotFrom = now || matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : stance()
+    shot = next
+    shotAt = performance.now()
+  }
+  stand(stance())
+  dirty = true
+}
+/** Carries a walk between stances on; false once the player stands still. */
+function walk() {
+  if (!shotFrom) return false
+  if (performance.now() - shotAt >= walkFor) shotFrom = undefined
+  stand(stance())
+  return true
+}
+/** The stance for the step as it stands. */
+function stanceNow(): Shot {
+  if (potted && hob) return shotFor(looking, 'pot', hob.where as [number, number, number])
+  return shotFor(
+    looking,
+    stage === 'proof'
+      ? 'basket'
+      : stage === 'rise'
+        ? 'bowl'
+        : stage === 'stretch' || stage === 'fill' || stage === 'fold'
+          ? 'sheet'
+          : 'dough',
+  )
+}
+/** Changes how the player looks at the kitchen. */
+function lookFrom(view: View) {
+  looking = view
+  try {
+    localStorage.setItem('dough-days-view', view)
+  } catch {}
+  standAt(stanceNow())
+  showView()
+}
+function showView() {
+  for (const v of views) button('view-' + v).setAttribute('aria-pressed', String(v === looking))
+}
+/** A point of the game's, as fractions of the window across and down. */
+const spot = new T.Vector3()
+function onScreen(x: number, y: number, z: number) {
+  spot.set(x, y, z).project(camera)
+  return [0.5 + 0.5 * spot.x, 0.5 - 0.5 * spot.y] as const
+}
+// While developing, a walk through the game by script asks where a point of
+// the table is in the window, whichever view is on.
+if (import.meta.env.DEV) Object.assign(window, { onScreen })
 function resize() {
   dirty = true
-  const w = innerWidth,
-    h = innerHeight
-  const usual = Math.min(w * (w <= 680 ? 0.18 : w <= 830 ? 0.14 : 0.109), h * 0.177)
-  const s = stretchingView ? Math.min(usual, h * 0.132, w * 0.153) : usual
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
-  renderer.setSize(w, h, false)
-  camera.left = -w / s / 2
-  camera.right = -camera.left
-  camera.top = (h / s) * (stretchingView ? 0.608 : 0.574)
-  camera.bottom = camera.top - h / s
-  camera.position.set(0, 5.15, 8.57)
-  camera.lookAt(0, 0, 0)
-  camera.updateProjectionMatrix()
-  // Keep picking, bread and the slab on one camera. The serving plate
-  // gets a closer, higher view to reveal the cut faces and toppings.
-  const { distance, origin, scale } = framing
-    ? boardFrame(w, h, framing.half, framing.back, framing.front)
-    : plateFrame(w, h)
-  boardCamera.position.set(0, framing ? boardSlope : .72, 1).setLength(distance)
-  boardCamera.far = distance + 40
-  boardCamera.lookAt(0, 0, 0)
-  boardCamera.aspect = w / h
-  boardCamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * scale * distance)))
-  boardCamera.setViewOffset(w, h, 0, h * (0.5 - origin), w, h)
-  boardCamera.updateMatrixWorld()
+  renderer.setSize(innerWidth, innerHeight, false)
+  stand(stance())
 }
-resize()
 window.addEventListener('resize', () => {
   resize()
   // The pot is sized to the window, and the dough to the pot.
@@ -253,6 +319,38 @@ window.addEventListener('resize', () => {
 let hob: ReturnType<typeof potPlace> | undefined,
   stood: Awaited<ReturnType<typeof room.stands>> | undefined
 room.stands('Pot').then((s) => (stood = s))
+// The kitchen's bowl, board and plate, measured where they stand.
+let bowlAt: { where: number[]; metre: number; mouth: Mouth } | undefined
+room.stands('Bowl').then((b) => {
+  bowlAt = { where: [b.mouth.x, stage0[1], b.mouth.z], metre, mouth: b.mouth }
+  // Its inner surface every half centimetre out, in the game's units.
+  useBowl(
+    b.inside
+      .filter((_, i) => i % 10 === 0)
+      .map((h, i) => [(i * 0.005) / metre, (h - stage0[1]) / metre]),
+  )
+})
+room.stands('Board').then((b) => {
+  // How much flat board there is round the bake, which stands where the
+  // kitchen's own bread does: the scene's stage centre.
+  const [x0, , z0] = stage0,
+    top = b.under(x0, z0) ?? b.box.max.y,
+    on = (x: number, z: number) => (b.under(x0 + x, z0 + z) ?? 0) > top - 0.002,
+    row = (z: number) => [-0.08, 0, 0.08].every((x) => on(x, z))
+  let back = 0,
+    front = 0,
+    half = 0
+  while (back < 0.4 && row(-back - 0.005)) back += 0.005
+  while (front < 0.4 && row(front + 0.005)) front += 0.005
+  while (half < 0.5 && [-back, 0, front].every((z) => on(half + 0.005, z) && on(-half - 0.005, z))) half += 0.005
+  boardAt = { where: [x0, top, z0], metre, room: { half: half / metre, back: -back / metre, front: front / metre } }
+  plank.scale.x = half / metre
+  plank.scale.z = (back + front) / 2 / metre
+  plank.position.z = (front - back) / 2 / metre
+})
+room.stands('Plate').then((p) => {
+  plateAt = { where: [p.mouth.x, p.floor, p.mouth.z], metre: (p.box.max.x - p.box.min.x) / 2 / plateRadius }
+})
 const inPot = shadow(2, 2, 0, 0, 1, 0.6)
 inPot.visible = false
 let potted = false,
@@ -275,7 +373,7 @@ function setLid(k: number) {
   // near side of the pot is drawn over the dough, which stands in it.
   if (open && lidOff < 1) {
     const e = lidOff * lidOff * (3 - 2 * lidOff),
-      gone = (camera.top + 2.2) / 0.857
+      gone = (0.8 * innerHeight) / scale() + 2
     room.hold('PotLid', lidTo.makeTranslation(0.9 * e, gone * e, 0).multiply(new T.Matrix4().makeRotationZ(-0.16 * e)))
   } else room.hold('PotLid')
   if (open) room.hold('Pot', potTo, stood?.mouth)
@@ -293,11 +391,7 @@ let potFit = 1,
 function seatInPot() {
   if (!stood) return
   const { box, floor } = stood
-  hob = potPlace(
-    box,
-    floor,
-    potRim(camera.right - camera.left, (box.max.x - box.min.x) / (box.max.z - box.min.z)),
-  )
+  hob = potPlace(box, floor, 2)
   potR = hob.rim
   let high = 0
   for (let i = 1; i < clay.rest.length; i += 3) high = Math.max(high, clay.rest[i])
@@ -355,9 +449,9 @@ function frontView(stay: boolean) {
   if (halved)
     return card.show('board', new T.Vector3(0, well, plank.position.z), plank.scale.x, 'Front view', { stay })
   card.show(
-    'plate',
+    'board',
     new T.Vector3(0, well, 0),
-    dish.scale.x,
+    plank.scale.x,
     stay ? 'Front view · drag to turn' : 'Fresh from the oven',
     {
       stay,
@@ -378,12 +472,13 @@ function liftLid() {
   lifted = true
   liftedAt = performance.now()
   lifting = undefined
-  fx.steam(0.5, 0.574 - (potR * 0.4 * scale()) / innerHeight, (potR * scale()) / innerWidth)
+  fx.steam(...onScreen(0, potR * 0.5, 0), (potR * scale()) / innerWidth)
   toast('Risen and pale. Now it browns with the lid off.')
   view()
 }
-// Screen pixels per unit of the scene.
-const scale = () => Math.min(innerWidth * 0.109, innerHeight * 0.177)
+// Screen pixels per unit of the scene, where the dough stands.
+const scale = () =>
+  innerHeight / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.position.length())
 
 const clay = sculpt(dough, camera)
 // The full bake (stretch, fill, fold, shape and proof a loaf) is what the
@@ -475,12 +570,10 @@ for (let i = 0; i < mostCuts; i++) {
   scene.add(more)
   parts.push(more)
 }
-const plank = board(scene, () => (dirty = true))
+const plank = board(scene)
 const lighting = boardLight(scene)
 const dressed = new Set<number>()
 const plateRadius = 2.66
-const platter = stoneware(plateRadius)
-scene.add(platter)
 // A cut face: its outline, where its plane is, and its highest point.
 type Face = Section & {
   filling: T.CanvasTexture | null
@@ -675,7 +768,7 @@ function layOut() {
   fifth = knife = false
   el('toast').hidden = true
   const edges = [span[0], ...cuts.map(c => c.d), span[1]]
-  tray = serving(halved.n, edges, along, low(), crownY, cutFrom, wholeSize)
+  tray = serving(halved.n, edges, along, low(), crownY, cutFrom, wholeSize, [], boardAt?.room)
   // Prefer a middle slice, or the smaller half for a single cut.
   active = cuts.length === 1
     ? Number(tray.slots[1].half < tray.slots[0].half)
@@ -767,7 +860,7 @@ function serveFrame(t: number) {
     const next = tray.pose(i, align, flat ? 1 : out)
     if (flat && out < 1) {
       const travel = 1 - T.MathUtils.smoothstep(out, 0, 1)
-      next.p.x += (camera.right * 1.3 + plank.scale.x) * travel
+      next.p.x += ((innerWidth / scale()) * 0.65 + plank.scale.x) * travel
       next.p.y += 0.32 * Math.sin(travel * Math.PI)
     }
     placeSlice(i, next)
@@ -780,15 +873,6 @@ function placeSlice(i: number, pose: { p: T.Vector3; q: T.Quaternion; size: numb
   mesh.position.y += well
   mesh.quaternion.copy(pose.q)
   mesh.scale.setScalar(pose.size)
-}
-
-function frameBoard() {
-  const depth = plank.scale.z
-  framing =
-    halved && !plated
-      ? { half: plank.scale.x, back: plank.position.z - depth, front: plank.position.z + depth }
-      : undefined
-  resize()
 }
 
 let servingPlate: ReturnType<typeof arrangement> | undefined
@@ -879,7 +963,7 @@ function takeBite(e:PointerEvent, i:number) {
   const edge = bite.edge
   const x = biteEdge(edge,edge[3])
   const origin = new T.Vector3(nx*face.d-nz*x,edge[3],nz*face.d+nx*x)
-  parts[i].localToWorld(origin).project(boardCamera)
+  parts[i].localToWorld(origin).project(camera)
   applyBite(i,bite)
   displayPlate()
   fx.crunch(.5+.5*origin.x,.5-.5*origin.y)
@@ -1056,9 +1140,9 @@ function clearSlice() {
 function togglePlate() {
   if (!tray || !laid || !settled) return
   spreading.clear()
-  platter.visible = plated = !plated
+  plated = !plated
   plank.visible = !plated
-  frameBoard()
+  updateKitchen()
   if (plated) {
     garnish.show(true)
     setPlate(plateSelection())
@@ -1093,9 +1177,8 @@ function slice(cut: Cut) {
     if (d === null || cut.d < lo - 0.25 || cut.d > hi + 0.25)
       return toast('Drag right across the bake to cut it.')
     crownY = 0
-    let radius2 = 0, from = Infinity, to = -Infinity
+    let from = Infinity, to = -Infinity
     for (let i = 0; i < xyz.length; i += 3) {
-      radius2 = Math.max(radius2, xyz[i] ** 2 + xyz[i + 2] ** 2)
       crownY = Math.max(crownY, xyz[i + 1])
       const t = -cut.n[1] * xyz[i] + cut.n[0] * xyz[i + 2]
       from = Math.min(from, t)
@@ -1109,14 +1192,7 @@ function slice(cut: Cut) {
     home.copy(loaf.position)
     spin = 0
     u.slab.value.set(cut.n[0], 0, cut.n[1], 0)
-    plank.visible = true
-    dish.visible = false
     for (const s of served) s.visible = false
-    const { half, back, front } = boardBounds(Math.sqrt(radius2), wholeSize)
-    plank.scale.x = half
-    plank.scale.z = (front - back) / 2
-    plank.position.z = (back + front) / 2
-    frameBoard()
     cut = halved
     toast('Cut again for slices, up to ' + mostCuts + ' cuts, or add toppings.')
   } else {
@@ -1171,7 +1247,7 @@ function mend(show = true) {
   settled = true
   laid = fifth = false
   tray = undefined
-  platter.visible = plated = false
+  plated = false
   dressed.clear()
   dragging = servingPlate = undefined
   platedSlices = []
@@ -1179,21 +1255,20 @@ function mend(show = true) {
   loaf.visible = true
   active = returning = -1
   loaf.scale.setScalar(wholeSize)
-  plank.visible = false
-  frameBoard()
+  plank.visible = stage === 'photo'
+  if (show) updateKitchen()
   for (const more of parts.slice(1)) more.visible = false
   lighting.mesh.visible = false
   loaf.position.copy(home)
   loaf.rotation.set(0, cutFrom, 0)
   if (show) {
-    dish.visible = true
     for (const s of served) s.visible = true
     view()
   }
 }
 function boardRay(x:number,y:number) {
   const ray = new T.Raycaster()
-  ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),halved ? boardCamera : camera)
+  ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera)
   return ray
 }
 /** Where a point of the screen is on the table, in the dough's space. */
@@ -1371,7 +1446,9 @@ function animate(t: number) {
   if (rolled) dirty = true
   sheet.frame(dt, moved, !!roll?.holds.size)
   const filled = fill.frame(dt)
-  const changed = moved || filled || dirty
+  const walked = walk()
+  if (walked) cane.face()
+  const changed = walked || moved || filled || dirty
   if (changed) {
     dirty = false
     draw()
@@ -1380,17 +1457,8 @@ function animate(t: number) {
 }
 /** Draws the dough's scene, then any props over it. */
 function draw() {
-  room.view(halved ? boardCamera : camera, innerWidth, innerHeight)
-  if (halved) {
-    // Keep the proofing bowl registered to the kitchen photograph.
-    camera.layers.set(3)
-    renderer.render(scene, camera)
-    camera.layers.enable(0)
-    renderer.autoClear = false
-    renderer.clearDepth()
-    renderer.render(scene, boardCamera)
-    renderer.autoClear = true
-  } else renderer.render(scene, camera)
+  room.view(camera, innerWidth, innerHeight)
+  renderer.render(scene, camera)
   if (!kit || stage === 'bake' || halved) return
   renderer.autoClear = false
   renderer.render(kit.scene, camera)
@@ -1805,7 +1873,6 @@ function handMove(i: number, hand: Hand, seen: Reading, time: number) {
   r.name = busy || grip === 'two' ? name : ''
 }
 
-const { bowl, fabric, drape } = proofBowl(scene)
 /** The rolled-up log, put in the bowl to rise, relaxes into a round of
  *  dough about the size the kneaded ball was. */
 function relax() {
@@ -1838,7 +1905,7 @@ function relax() {
 const riseFrom: [number, number] = [0.81, 0.72],
   riseTo: [number, number] = [1.06, 1.11]
 let riseFit = 1
-const centre = new T.Vector3(),
+const middle = new T.Vector3(),
   up = new T.Vector3(0, 1, 0)
 // Scale the rising dough and seat it in the bowl so no part pokes through.
 function rise(p: number) {
@@ -1847,29 +1914,8 @@ function rise(p: number) {
   batch?.rise(p, clay.rest, riseFit, riseFrom, riseTo)
   loaf.scale.set(s, sy, s)
   const { cx, cz, lift } = settle(clay.rest, s, sy)
-  centre.set(-cx * s, 0, -cz * s).applyAxisAngle(up, loaf.rotation.y)
-  loaf.position.set(centre.x, lift, centre.z)
-}
-// Rest the cloth on the dough's actual top so the rising dough lifts it
-// instead of poking through. Both the shown and the target dough shapes are
-// used, since the mesh may still be easing toward its smoothed shape.
-const under = new Float32Array(dough.pos.array.length * 2),
-  toCloth = new T.Matrix4(),
-  p3 = new T.Vector3()
-function cover() {
-  bowl.updateMatrixWorld(true)
-  loaf.updateMatrixWorld(true)
-  toCloth.copy(fabric.matrixWorld).invert().multiply(loaf.matrixWorld)
-  const shown = dough.pos.array,
-    half = shown.length
-  for (let i = 0; i < half; i += 3) {
-    p3.fromArray(shown, i).applyMatrix4(toCloth).toArray(under, i)
-    p3.fromArray(clay.rest, i).applyMatrix4(toCloth).toArray(under, half + i)
-  }
-  const pos = fabric.geometry.getAttribute('position') as T.BufferAttribute
-  tent(drape, under, pos.array as Float32Array)
-  pos.needsUpdate = true
-  fabric.geometry.computeVertexNormals()
+  middle.set(-cx * s, 0, -cz * s).applyAxisAngle(up, loaf.rotation.y)
+  loaf.position.set(middle.x, lift, middle.z)
 }
 mount()
 
@@ -1880,7 +1926,17 @@ let kit: Awaited<ReturnType<typeof import('./props').props>> | undefined,
 button('Roll').disabled = true
 import('./props').then(async ({ props }) => {
   kit = await props(renderer, room)
-  roll = rolling(dough, clay, camera, kit, () => remember(snapshot()))
+  roll = rolling(
+    dough,
+    clay,
+    (x, y, height) => {
+      const { origin, direction } = boardRay(x * innerWidth, y * innerHeight).ray,
+        t = (height - origin.y) / direction.y
+      return { x: origin.x + direction.x * t, z: origin.z + direction.z * t }
+    },
+    kit,
+    () => remember(snapshot()),
+  )
   button('Roll').disabled = false
   dirty = true
 }).catch(() => console.warn('Rolling pin unavailable. Hand stretching remains available.'))
@@ -2463,13 +2519,10 @@ function go(next: number) {
   const arrived = next > at
   at = next
   stage = steps[at]
-  stretchingView = stage === 'stretch'
-  resize()
   started = performance.now()
   progress = 0
   history.length = 0
   el('toast').hidden = true
-  bowl.visible = stage === 'rise'
   // The rolled dough goes into the bowl, where it relaxes into a round:
   // also when Back from the next step replays the rise.
   if (stage === 'rise' && steps[at - 1] === 'fold') relax()
@@ -2533,22 +2586,16 @@ function go(next: number) {
   else dough.material.uniforms.sunk.value = 0
   dough.material.uniforms.shade.value = 1
   setLid(0)
-  dish.visible = stage === 'photo'
-  for (const s of served) s.visible = dish.visible
+  plank.visible = stage === 'photo'
+  for (const s of served) s.visible = stage === 'photo'
   dough.material.uniforms.under.value = -9
-  // The plate's picture has its own shadow on the table.
-  for (const s of shadows) s.visible = stage !== 'photo' && stage !== 'proof' && !potted
+  // On the board the bake has shadows of its own.
+  for (const s of shadows) s.visible = stage !== 'photo' && stage !== 'proof' && stage !== 'rise' && !potted
   if (stage === 'photo') {
-    // The bake is seated in the plate's well, so its rounded underside
-    // doesn't read as a gap; what would be below the plate is not drawn.
+    // The bake is seated a little into the board, so its rounded underside
+    // doesn't read as a gap; what would be below the board is not drawn.
     const size = loaf.scale.x,
       sit = seat(clay.rest)
-    const r = plateSize(clay.rest, size, undefined, sit.sink)
-    dish.scale.set(r, 1, r)
-    underDish.scale.set(r * 1.012, r * 1.012, 1)
-    underDish.position.set(-0.008 * r, 0.0012, 0.012 * r)
-    dishCast.scale.set(r * 1.025, r * 1.025, 1)
-    dishCast.position.set(-0.06 * r, 0.001, 0.051 * r)
     loaf.position.y = well - sit.sink * size
     dough.material.uniforms.under.value = sit.sink
     // Freeze the filling once. Whole again and new cuts reuse these same particles.
@@ -2668,6 +2715,8 @@ function setBake(quick: boolean) {
     'Keep baking',
   )
 }
+for (const v of views) button('view-' + v).onclick = () => lookFrom(v)
+showView()
 button('Full').onclick = () => setBake(false)
 button('Quick').onclick = () => setBake(true)
 button('Bread').onclick = () => {
@@ -2841,7 +2890,7 @@ button('cut').onclick = () => {
   }
 }
 function update(t: number, dt: number) {
-  fx.draw(t, dt, stage)
+  fx.draw(t, dt, stage, [...onScreen(0, 0, 0), scale()])
   // Served, the bake makes one slow turn on its card.
   if (spin > 0 && card.isOpen()) {
     const by = Math.min(spin, dt * 1.35)
@@ -2901,13 +2950,7 @@ function advanceTimer(t: number, skip = false) {
   const p = ease(progress)
   if (potted && lifted && lidOff < 1) setLid(Math.max(lidOff, part(liftedAt, 1100)))
   if (stage === 'rise') {
-    const lift = Math.min(1, Math.max(0, (p - 0.5) * 2))
-    fabric.visible = lift < 1
-    fabric.position.set(2 * lift, 2.8 * lift, -3 * lift)
-    fabric.rotation.z = 0.48 * lift
-    fabric.scale.y = 1 + 0.3 * p
     rise(p)
-    if (fabric.visible) cover()
   } else if (stage === 'proof') {
     proofing(p)
   } else if (potted) {
@@ -2987,10 +3030,27 @@ const narrow = matchMedia('(max-width: 830px), (max-height: 540px)')
 /** Shows the kitchen as the step has it: the hob while baking. */
 function updateKitchen() {
   // The dough bakes in the kitchen's pot on the hob, and the game's table
-  // is moved there.
-  if (potted && hob) room.at(hob.where, hob.metre)
-  else room.at()
-  room.set(stage === 'photo' ? 'serve' : 'knead', lidGone ? ['PotLid'] : [])
+  // is moved there; the bake is cut on the kitchen's board and its slices
+  // served on the kitchen's plate, and the table is the top of those.
+  ground =
+    potted && hob
+      ? hob
+      : stage === 'photo' && plated && plateAt
+        ? plateAt
+        : stage === 'photo' && boardAt
+          ? boardAt
+          : stage === 'rise' && bowlAt
+            ? bowlAt
+            : { where: stage0, metre }
+  room.at(ground.where, ground.metre)
+  room.set(
+    stage === 'photo' ? (plated ? 'serve' : 'slice') : stage === 'rise' ? 'rise' : 'knead',
+    lidGone ? ['PotLid'] : [],
+  )
+  // The dough rises in the kitchen's bowl, whose near side is drawn over it.
+  if (stage === 'rise' && bowlAt) room.hold('Bowl', new T.Matrix4(), bowlAt.mouth)
+  else room.hold('Bowl')
+  standAt(stanceNow())
   dirty = true
 }
 function compact() {

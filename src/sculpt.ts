@@ -113,8 +113,13 @@ export function sculpt(dough: ReturnType<typeof buildLoaf>, camera: T.Camera) {
       loaf.rotation.y += dx * 0.011 + dy * 0.003
       return
     }
-    const cam = camera as T.OrthographicCamera
-    const scale = (cam.right - cam.left) / innerWidth / loaf.scale.x
+    // How much of the dough a pixel of the window is, where the dough is.
+    const cam = camera as T.OrthographicCamera | T.PerspectiveCamera
+    const pixel =
+      'fov' in cam
+        ? (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(loaf.position)) / innerHeight
+        : (cam.right - cam.left) / innerWidth
+    const scale = pixel / loaf.scale.x
     const dist = Math.hypot(dx, dy) * scale
     if (tool === 'pull') {
       delta
