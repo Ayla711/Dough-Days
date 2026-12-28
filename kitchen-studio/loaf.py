@@ -3,6 +3,21 @@ bake = json.loads((P/'textures'/'oven.json').read_text())
 N = len(bake['scores'])-1
 assert N == 196
 
+def sole(v, depth):
+    # Several load-bearing patches separated by shallow pockets of steam.
+    # Curl is stronger at the left heel and relaxes into the middle.
+    d = depth*.036
+    lift = (4.9*math.exp(-((v+.025)/.151)**2) + 3.35*math.exp(-((v-1.035)/.145)**2)
+            + 1.82*math.exp(-((v-.405-.035*sin(d))/.105)**2)
+            + .58*sin(17*v+.52*d) + .42*cos(32*v-d) + .19*sin(67*v+1.2*d)
+            + .32*cos(9*v+1.7*d) - .18)
+    return max(0.,lift)
+
+def heel(side, depth):
+    phase=.032*depth
+    return ((17.3+1.3*sin(phase),11.1+1.6*cos(phase)) if side < 0
+            else (13.8+1.6*cos(phase+.4),9.6+.9*sin(phase)))
+
 def contour(i, depth):
     # The crown drifts to the left as it rises. The two shoulders and the
     # bottom corners have different radii. Neighbouring slices stay related.
@@ -14,27 +29,40 @@ def contour(i, depth):
                   +.51*sin(17*t+.5*a)+.33*cos(27*t-a)+.19*sin(49*t+a))
         x = (113.5+uneven)*cos(t)-7.9*w**1.4+1.56*sin(3*t)*w
         z = 5.8+(104.6+uneven+.85*cos(4*t+.21)+2.45*cos(3*t-.57))*w**.873
+        side=-1 if i>60 else 1
+        height=heel(side,depth)[1]+sole(0 if side<0 else 1,depth)
+        z+=(height-5.8)*(1-w)**2.6
         return x,z
     if i<126 or i>190:
         side,idx=(-1,i-120) if i<126 else (1,196-i)
         a=idx*pi/12
         dx=contour(120 if side<0 else 0,depth)[0]
-        return dx-side*5.9*(1-cos(a)),5.8*(1-sin(a))
+        rx,rz=heel(side,depth)
+        return dx-side*rx*(1-cos(a)),sole(0 if side<0 else 1,depth)+rz*(1-sin(a))
     v=(i-126)/64
-    l=contour(120,depth)[0]+5.9
-    r=contour(0,depth)[0]-5.9
-    return l+(r-l)*v, .56*sin(pi*v)**2*(1+sin(v*12.5+depth*.03))
+    l=contour(120,depth)[0]+heel(-1,depth)[0]
+    r=contour(0,depth)[0]-heel(1,depth)[0]
+    return l+(r-l)*v, sole(v,depth)
 
-def bread_piece(origin, yaw, sliced):
+def bread_piece(origin, yaw, sliced, piece=None):
     # Shell and both cut surfaces share the same perimeter vertices. The
     # loaf has a rounded heel. A freed slice lies with its first cut up.
     verts=[];faces=[];slots=[];coords=[]
-    turn=Matrix.Rotation(yaw,3,'Z')@Matrix.Rotation(-pi/2 if sliced else 0,3,'X')
+    on_board=piece is not None
+    if on_board:
+        rear,front=bake['cuts'][piece:piece+2]
+    turn=Matrix.Rotation(yaw,3,'Z')@Matrix.Rotation(-pi/2 if sliced and not on_board else 0,3,'X')
     def vertex(x,y,z):
         # The baked heel rounds off inside the board's juice groove.
         # Preserve the cut plane (and the thickness of the loose slice).
         if not sliced and y>0:
             y*=1-.185*min(y/106,1)
+        if on_board:
+            # The rear cut is the local bearing plane. The second cut
+            # reaches the toe and crown at different depths. Warp every
+            # vertex, including the crumb relief, not just the crust.
+            width=rear[0]-front[0]+(rear[1]-front[1])*x+(rear[2]-front[2])*(z-43)
+            y=(y/20-1)*width
         verts.append(turn @ V((x,y,z)))
         return len(verts)-1
     def face(ids,uv,slot=0,flip=False):
@@ -76,15 +104,26 @@ def bread_piece(origin, yaw, sliced):
                               -.79*math.exp(-((q-.16)/.64)**2)
                               +.115*math.exp(-((q-1.12)/.19)**2))
             else:y=station
-            x,z=contour(i,y-21 if sliced else y)
+            depth=front[0]+(rear[0]-front[0])*y/20 if on_board else y-21 if sliced else y
+            x,z=contour(i,depth)
             t=i*pi/120
             if sliced:
                 edge=min(y,20-y)
                 scale=1-.018*(1-edge/20)**2-.009*math.exp(-edge*.96)
-                x*=scale
-                z*=scale*.955
-                py=y+.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015)
+                if on_board:
+                    # Successive cuts progress towards the round end.
+                    scale*=sqrt(1-(abs(depth)/110)**2.7)
+                    x=scale*x+2.2*sin(.085*depth)
+                    z=scale*z*.955+1.7*(1-scale)
+                else:
+                    x*=scale
+                    z*=scale*.955
+                # A cut compresses the soft crumb unevenly. Leave a broader
+                # footprint on the underside than the freshly cut top.
+                py=y+(.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015))*(1-.72*y/20)
+                py-=.76*(1-y/20)*sin(.050*x+.017*z+.4)
                 row=615+y*6.77+3.81*sin(t*9+y*.28)+1.1*cos(t*27+y*.34)
+                if on_board:row=603+depth*3.88+2.1*sin(t*5+depth*.14)
             else:
                 # A plump middle and a continuous curved return at the rear.
                 a=y/106.1
@@ -115,6 +154,8 @@ def bread_piece(origin, yaw, sliced):
         for i,(x,y,z) in enumerate(profile):
             a=i*2*pi/N
             thickness=.069+.008*sin(7*a)+.004*sin(17*a+.4)+.0029*cos(43*a+.21)
+            base=1-ramp(6,20,z)
+            thickness+=base*(.025+.012*sin(.098*x+.8)+.005*sin(.215*x))
             rim.append((x*(1-thickness),y,(z-43)*(1-thickness)+43))
         for step,lift,v in [(.23,-.65,46),(.67,-.76,24),(1,-.18,7)]:
             ids=[]
@@ -139,8 +180,9 @@ def bread_piece(origin, yaw, sliced):
         def crumb_uv(x,z):return (.5+x/250,z/125)
         slot=which+1
         old=last[0];uv=[crumb_uv(x,z) for x,y,z in rim]
-        for m in range(36,0,-1):
-            r=m/37
+        steps=23 if on_board else 36
+        for m in range(steps,0,-1):
+            r=m/(steps+1)
             ids=[];vv=[]
             for i,(x,y,z) in enumerate(rim):
                 x*=r;z=43+r*(z-43)
@@ -156,20 +198,18 @@ def bread_piece(origin, yaw, sliced):
             j=(i+1)%N
             face((old[i],old[j],c),[uv[i],uv[j],crumb_uv(0,43)],slot,reverse)
     cuts=['crumbFront','crumbBack'] if sliced else ['crumbLoaf']
+    if on_board:
+        cuts=['crumbPass'+str(piece+1),'crumbPass'+str(piece) if piece else 'crumbBack']
     for i,name in enumerate(cuts):cross_section(i,name)
     # The lowest point always rests on the board, even when turned flat.
     px,py,pz=origin
-    pos=(px,py,pz-min(v.z for v in verts))
-    obj=mesh('Bread slice' if sliced else 'Half loaf',verts,faces,'tex_country',pos,smooth=True,
+    pos=origin if on_board else (px,py,pz-min(v.z for v in verts))
+    label='Hand cut '+str(piece+1) if on_board else 'Bread slice' if sliced else 'Half loaf'
+    obj=mesh(label,verts,faces,'tex_country',pos,smooth=True,
              corner_uv=coords)
     for name in cuts:obj.data.materials.append(mat('tex_'+name))
     obj.data.polygons.foreach_set('material_index',slots)
     assert len(coords)==len(obj.data.loops)
     return obj
 
-def loaf(k,o,a,stage,with_slice):
-    group(k,'切开的欧包' if with_slice else '剩余的欧包',o,stage,'蔓越莓与核桃欧包，手工割纹。')
-    bread_piece(o,a,False)
-    if with_slice:bread_piece(at(o,a)(10,-146.5,0),.119,True)
-loaf('Bread',(-10,-69.5,922),.14,'slice',True)
-loaf('Remainder',(932,-185,922),.14,'serve',False)
+include('cutting.py')

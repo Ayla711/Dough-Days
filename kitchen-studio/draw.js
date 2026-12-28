@@ -13,11 +13,16 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},flowerShade:{value:null},area:{value:null}}
+ const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
- for(const key of Object.keys(meta.parts)){
+ for(const id of Object.keys(meta.parts)){
+  const key=id==='PinServe'?'Pin':id
+  const source=gltf.scene.getObjectByName(id)
+  // Batches store world-space vertices. Recover the object's local space
+  // so the ceramic transfers, knife strokes in the spread and grain turn with it.
+  const toObject=source.matrixWorld.clone().invert()
   const by=new Map(),group=new T.Group()
-  gltf.scene.getObjectByName(key).traverse(o=>{
+  source.traverse(o=>{
    if(!o.isMesh)return
    // Blender exports the ground seat as a second primitive. Keep both
    // regions in the same transparent draw so they sort as one vessel.
@@ -97,6 +102,10 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Pin')defs.TURNED=1
    if(name==='tex_dough')defs.RAW=1
    if(key==='Rise')defs.PROOF=1
+   if(key==='Fresh')defs.FRESH=1
+   if(['Press','Rolling','Sheet'].includes(key))defs.PRESSED=1
+   if(['Roll','Fold'].includes(key))defs.LAYERED=1
+   if(['Round','Oval'].includes(key))defs.TAUT=1
    if(key==='Pot'||key==='PotLid'){
     defs.CAST=1
     if(slot==='loop')defs.CAST_EAR=1
@@ -106,7 +115,7 @@ export function paint(gltf,meta,scene,renderer){
     else if(key==='PotLid')defs.CAST_LID=1
    }
    if(/^tex_crumb/.test(name))defs.SOFT_CRUMB=1
-   if(/^tex_crumb(Loaf|Back|Front)$/.test(name))defs.CUT_BREAD=1
+   if(/^tex_crumb(Loaf|Back|Front|Pass[1-4])$/.test(name))defs.CUT_BREAD=1
    if(name==='tex_country')defs.BAKED=1
    if(name==='tex_sugar'||name==='tex_salt')defs.CRYSTALS=1
    if(name==='tex_cork')defs.CORK=1
@@ -114,7 +123,7 @@ export function paint(gltf,meta,scene,renderer){
    const profile=defs.CAST?null:structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef RAW
     attribute vec2 fold;varying vec2 tuck;
@@ -146,6 +155,7 @@ export function paint(gltf,meta,scene,renderer){
       layout(location=2) out highp vec4 vessel;
       layout(location=3) out highp vec4 shape;
       uniform vec4 inkArea;
+      uniform mat4 toObject;
       varying vec3 pos;
       uniform float sheetScale;
       #ifdef JOINERY
@@ -160,7 +170,7 @@ export function paint(gltf,meta,scene,renderer){
       ${pen}
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind;
-      uniform vec4 area;uniform sampler2D flowerShade;
+      uniform float tableHeight;uniform vec4 area;uniform sampler2D flowerShade;
       #ifdef BUTTER
       varying vec3 localBlock;
       #endif
@@ -236,10 +246,20 @@ export function paint(gltf,meta,scene,renderer){
        if(dot(slope,V.xz)-.52*V.y<.122)discard;
      #endif
      #ifdef GROUND
-       col*=1.-vec3(.82,.92,.98)*texture2D(flowerShade,(pos.xz-area.xy)/area.zw).r*smoothstep(.38,.96,N.y);
+       float receiving=smoothstep(.38,.96,N.y);
+       float seat=texture2D(flowerShade,(pos.xz-area.xy)/area.zw).r*receiving;
+       col*=1.-vec3(.82,.92,.98)*seat;
+       #ifdef DD_WINDOW_LIGHT
+         // The same ray intersects a raised fold of linen before the tabletop.
+         vec2 footUV=(pos.xz-ray.xz*(pos.y-tableHeight)/ray.y-area.xy)/area.zw;
+         float petals=texture2D(flowerShade,footUV).g;
+         float skylight=(1.-ddLight)*smoothstep(.105,.26,ddCast.y);
+         float bouquet=receiving*skylight*smoothstep(.027,.92,petals)*(1.-.67*seat);
+         col*=1.-vec3(.545,.50,.39)*bouquet;
+       #endif
      #endif
      #ifdef TURNED
-       vec3 rel=pos-vec3(.244,.93,-.052);
+       vec3 rel=(toObject*vec4(pos,1.)).xyz;
        float x=dot(rel,vec3(.663,0.,.749)),y=atan(rel.y,dot(rel,vec3(.749,0.,-.663)));
        float grain=sin(y*44.+.98*sin(x*21.)+.4*cos(y*48.+x*13.));
        col*=1.+.027*grain+.021*sin(y*17.-x*20.);
@@ -402,12 +422,12 @@ export function paint(gltf,meta,scene,renderer){
    const mesh=new T.Mesh(geo,mat)
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
-   mesh.receiveShadow=true;mesh.userData.key=key;group.add(mesh)
+   mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
-  scene.add(group);groups[key]=group;bounds[key]=new T.Box3().setFromObject(group)
+  scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
  }
  const ao=bouquetOcclusion(groups,bounds,sunRay)
- u.area.value=ao.area;u.flowerShade.value=ao.tex
+ u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
  scene.add(sun,sun.target,new T.AmbientLight(0xfff5ee,2))
  sun.castShadow=true

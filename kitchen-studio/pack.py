@@ -2,6 +2,7 @@
 import csv, hashlib, json, struct, zipfile
 from pathlib import Path
 from save import embedded_model
+from stage_files import exports
 
 src = Path(__file__).resolve().parent
 studio = src / 'studio'
@@ -9,9 +10,11 @@ output = studio / 'Dough-Days-kit.zip'
 temp = src / 'Dough-Days-kit.zip.partial'
 sha = lambda data: hashlib.sha256(data).hexdigest()
 shots = (src / 'views.txt').read_text().split()
-assert len(shots) == len(set(shots)) == 36
-fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pin', 'Pot'}
-for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
+states = {'Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval'}
+assert len(shots) == len(set(shots)) == 47
+assert {k+'-'+k.lower() for k in states} <= set(shots)
+fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pot'}
+for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'}),
                            ('Dough-Days.glb', {'Bowl','Rise'}),
                            ('Dough-Days-Serve.glb', {'Remainder','Tartine'})]:
     data = (studio / filename).read_bytes()
@@ -20,7 +23,9 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
     scene = json.loads(data[20:20+size])
     names = {node.get('name') for node in scene['nodes']}
     assert (fixed | required) <= names, filename
-    assert len(scene['cameras']) == 5
+    assert len(scene['cameras']) == 6 and 'View C' in names
+    assert ('Pin' in names) == (filename!='Dough-Days-Serve.glb')
+    assert ('PinServe' in names) == ('Remainder' in required)
     assert 'Drying towel' not in names and 'Case' not in names
     for key,count in [('S hook',6),('Hanging linen',2),('Grate finger',16),('Burner cover',4),('Pull',10)]:
         assert sum(n.split('.')[0]==key for n in names)==count, key
@@ -29,7 +34,7 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
     pot = next(m for m in scene['meshes'] if m.get('name') == 'Dutch oven')
     assert {scene['materials'][p['material']]['name'] for p in pot['primitives']} == {'enamel','iron','milk'}
     raw = [m for m in scene['meshes'] if m.get('name','').startswith('Soft dough')]
-    assert len(raw) == {'stages.glb':2,'Dough-Days.glb':1,'Dough-Days-Serve.glb':0}[filename]
+    assert len(raw) == {'stages.glb':len(states),'Dough-Days.glb':1,'Dough-Days-Serve.glb':0}[filename]
     # Keep the fold field in the exported model, independently of the flour UV.
     for skin in raw:
         attr = skin['primitives'][0]['attributes']
@@ -48,28 +53,65 @@ for filename, required in [('stages.glb', {'Knead','Bowl','Remainder','Bread'}),
         def surfaces(name):
             m = next(m for m in scene['meshes'] if m.get('name') == name)
             return {scene['materials'][p['material']]['name'] for p in m['primitives']}
-        assert surfaces('Bread slice.001') == {'tex_country','tex_crumbFront','tex_crumbBack'}
+        assert surfaces('Bread slice') == {'tex_country','tex_crumbFront','tex_crumbBack'}
         assert 'Petal dish' in names and 'Pistachio swirls' in names
         for i in range(4):
             assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
         assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
+        nodes={n['name']:n for n in scene['nodes']}
+        rest=[nodes['Left slice '+str(i)] for i in (2,3,4)]
+        lean=[n['extras']['pitch_degrees'] for n in rest]
+        assert 0==lean[0]<lean[1]<lean[2]<80
+        assert nodes['Remainder']['extras']['crumb_count']>45
         if 'Bread' in required:
             assert surfaces('Half loaf') == surfaces('Half loaf.001')
-            assert surfaces('Bread slice') == {'tex_country', 'tex_crumbFront', 'tex_crumbBack'}
+            for i,n in enumerate(rest,2):
+                assert n['mesh']==nodes['Hand cut '+str(i)]['mesh']
+            assert nodes['PinServe']['children']!=nodes['Pin']['children']
+            assert nodes['Bread']['extras']['crumb_count']>45
+            assert 'Scattered crumbs' in names
+            pitches=[]
+            for i in range(1,5):
+                key='Hand cut '+str(i)
+                behind='tex_crumbPass'+str(i-1) if i>1 else 'tex_crumbBack'
+                assert surfaces(key)=={'tex_country','tex_crumbPass'+str(i),behind}
+                pitches.append(nodes[key]['extras']['pitch_degrees'])
+            assert pitches[0]==0 and len(set(pitches))==4 and max(pitches)<80
     print(filename, len(scene['meshes']), 'meshes,', len(scene['images']), 'embedded images')
 with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     geometry = {r[2]:r for r in list(csv.reader(f))[1:]}
     assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
-    assert geometry['Soft dough.001'][-2]==geometry['Butcher block'][-1]
+    for i in range(1,len(states)):
+        assert geometry['Soft dough.%03d'%i][-2]==geometry['Butcher block'][-1]
+    # Clearances in cm, measured from evaluated Blender meshes.
+    dish,saucer=geometry['Petal dish'],geometry['Tea saucer']
+    from math import hypot
+    gap=hypot(*(float(dish[j])-float(saucer[j]) for j in (3,4)))-.5*(float(dish[6])+float(saucer[6]))
+    assert 1.5<gap<3 and dish[-2]==saucer[-2]=='90.0'
+    def interval(r,j):
+        c,d=float(r[j]),.5*float(r[j+3])
+        return c-d,c+d
+    assert interval(dish,3)[0]>27 and interval(dish,3)[1]<60 and interval(dish,4)[0]>-40
+    assert min(float(r[-2]) for r in geometry.values() if r[0]=='serve' and r[1]=='擀面杖')==90
+    for r in geometry.values():
+        if r[0]=='serve' and r[1]=='擀面杖':
+            assert interval(r,3)[1]<-40 and interval(r,3)[0]>-60
+        if r[2].startswith('Dust'):
+            assert interval(r,3)[1]<interval(dish,3)[0]
+    assert geometry['Walnut plank.002'][3:]==geometry['Walnut plank.003'][3:]
+    for name in ['Half loaf','Half loaf.001']+[k for k in geometry if k.startswith(('Hand cut ','Left slice ','Scattered crumbs'))]:
+        assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
     assert geometry['Served slice'][-2]=='91.0'
     assert geometry['Butter block'][8]=='4.0'
     assert geometry['Grate finger'][-1]==geometry['Dutch oven'][-2]
     assert geometry['Brass knob'][-2]==geometry['Domed lid'][-1]
-files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
-         'Dough-Days-Serve.glb','scene.json','parts.csv']
+files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend','scene.json','parts.csv']
 glb=(studio/'stages.glb').read_bytes()
-assert embedded_model((studio/'Kitchen.html').read_bytes())==glb
+html=(studio/'Kitchen.html').read_bytes()
+assert embedded_model(html)==glb
+for name, data in exports(html, glb):
+    assert (studio/name).read_bytes()==data, name
 (studio/'stages.glb.sha256').write_text(sha(glb)+'  stages.glb\n')
 entries = {name:studio/name for name in files+['stages.glb.sha256']}
 entries['guide.md']=src/'README.md'
@@ -84,7 +126,7 @@ for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.js
     for f in src.glob(pattern):
         entries['source/'+f.relative_to(src).as_posix()]=f
 digest=[]
-with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name,path in sorted(entries.items()):
         data=path.read_bytes()
         z.writestr(name,data)

@@ -44,6 +44,23 @@ const recipe=[
  ['nut',48,69,-23,2.6,1.9,6,.23],['berry',25,32,-25,4.9,3.8,6,-.54],
  ['nut',68,18,-22,6.1,2.9,6,.52],['berry',-11,28,-17.4,3.5,2,5,.1]
 ]
+// Each knife pass is a depth at the centre plus slopes along the
+// horizontal and vertical axes. Adjacent slices share a cut surface.
+oven.cuts=[[-1,0,0],[-21,.035,-.024],[-38.8,-.017,.026],[-62,.024,.008],[-81,-.027,-.033]]
+recipe.push(
+ ['berry',-79,21,-40,4.8,3.9,6.5,.27],['nut',-49,53,-36,7.3,4.7,6.2,.34],
+ ['berry',-22,22,-38,4.1,5.3,7,-.48],['berry',-15,26,-43,2.7,2.1,5,-.31],
+ ['nut',24,57,-41,7.9,4.3,7,.8],['berry',56,29,-37,5.7,3.2,7,-.3],
+ ['berry',65,32,-34,2.4,2.2,5,.23],['berry',-6,85,-37,3.8,3.1,5,.43],
+ ['nut',-74,25,-65,6.9,3.9,8,.18],['berry',-32,63,-65,3.7,5.4,6.1,.95],
+ ['berry',-29,52,-66,3.2,2.7,5,.43],['nut',-8,39,-59,7.8,4.8,7.7,-.52],
+ ['berry',36,23,-60,4,3.7,7.6,.68],['berry',41,21,-56,2.2,2.6,6.1,1],
+ ['nut',58,50,-60,6.5,4.2,6,-.68],['berry',14,77,-65,4.8,3.3,5.9,-.31],
+ ['berry',-58,18,-79,4.9,4.1,6,.48],['nut',-27,48,-81,8.8,4,9,-.58],
+ ['nut',-17,51,-82,3.9,2.6,7,.76],['berry',-7,23,-80,3.2,3.8,6,-.69],
+ ['berry',4,63,-84,4.3,3.9,6.2,.4],['nut',37,25,-82,5.4,4.2,7.3,.46],
+ ['berry',53,37,-83,4.7,2.8,6,-.48],['berry',57,32,-84,2,2.8,6,-.13]
+)
 function inclusion(kind,x,z,a,b,angle,variant){
   const nut=kind==='nut'
   ctx.save()
@@ -84,7 +101,7 @@ function inclusion(kind,x,z,a,b,angle,variant){
   for(let i=0;i<17;i++)oval(pick(-1,1),pick(-1,1),pick(.012,.069),.042,pick(-1,1),i%2?'#5c182652':'#ffdea45e')
   ctx.restore()
 }
-function cut(name,depth,n){
+function cut(name,depth,n,slope=0,tiltZ=0){
   const w=1000,h=500
   paper(w,h,'#f8dba2',n)
   const pockets=oven.faces[name]=[]
@@ -115,7 +132,7 @@ function cut(name,depth,n){
     ctx.restore()
   }
   recipe.forEach(([kind,x,z,y,rx,rz,ry,tilt],id)=>{
-    const d=(depth-y)/ry
+    const d=(depth+slope*x+tiltZ*(z-43)-y)/ry
     if(abs(d)>=1)return
     const size=sqrt(1-d*d)
     const u=x+.28*d*rx,v=z-.17*d*rz
@@ -127,6 +144,10 @@ function cut(name,depth,n){
 cut('crumbLoaf',0,72527)
 cut('crumbFront',-21,12163)
 cut('crumbBack',-1,43893)
+for(let i=1;i<oven.cuts.length;i++){
+  const [depth,slope,tiltZ]=oven.cuts[i]
+  cut('crumbPass'+i,depth,31733+457*i,slope,tiltZ)
+}
 
 // Unroll the skin. The two scores have moving centres and asymmetric
 // tapered ends. Sample the same profile for the mesh and its baked colour.
