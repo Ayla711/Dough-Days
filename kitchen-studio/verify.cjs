@@ -31,7 +31,7 @@ async function checkBouquet(){
    const [r,g]=areas('Tartine',name)
    assert.equal(r+g,1,'Invalid toast coverage for '+name)
  }
- assert.equal(areas('Plate','milk')[1],1)
+ assert.equal(areas('Plate','porcelain')[1],1)
  const b=await chromium.launch({executablePath,headless:true,args})
  try{
  const context=await b.newContext({viewport:{width:1172,height:823},offline:true})
@@ -161,6 +161,25 @@ async function checkBouquet(){
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
+  if(id==='Tartine-serve'){
+    // This crop in the fixed 1200×800 macro covers the tall leaf down to
+    // the fig. A double outline creates a dark band around the green blade.
+    const [before,after]=await p.evaluate(async()=>Promise.all(['old','hero'].map(async key=>{
+      const image=document.getElementById(key)
+      await image.decode()
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.drawImage(image,663,299,61,54,0,0,61,54)
+      const {data}=ctx.getImageData(0,0,61,54)
+      let dark=0,green=0
+      for(let i=0;i<data.length;i+=4){
+        if(data[i]<100 && data[i+1]<72)dark++
+        if(data[i+1]>data[i]+18 && data[i+1]>data[i+2]+30)green++
+      }
+      return {dark,green}
+    })))
+    assert(after.green>before.green*.9 && after.dark<before.dark*.5,'Check mint visibility and ink weight')
+    console.log('Mint detail, dark pixels',before.dark,'->',after.dark)
+  }
   await fit()
  }
  await p.click('#compare')
