@@ -9,8 +9,10 @@ fs.writeFileSync(root+'index.html',html.replace('<script>/*code*/</script>','<sc
 // Store the GLB exactly once in the offline kit. Keep the payload outside
 // esbuild so it stays byte-for-byte recoverable without a JS interpreter.
 const data='<script type="application/octet-stream" id="stages">'+b64(root+'stages.glb')+'</script>'
+const parts=require('node:child_process').execFileSync('python3',['stage_files.py'],{encoding:'utf8',maxBuffer:16*1024*1024})
+const files='<script type="application/json" id="exports">'+parts+'</script>'
 const local=js.replace("fetch('scene.json?v=157').then(r=>r.json())",()=>get(root+'scene.json'))
-const offline=html.replace('<script>/*code*/</script>',()=>data+'<script>'+bundle(local)+'</script>')
+const offline=html.replace('<script>/*code*/</script>',()=>data+files+'<script>'+bundle(local)+'</script>')
 fs.writeFileSync(root+'Kitchen.html',offline.replace(/<a class="dl".*?<\/a>/,'').replace('ink.html?v=157','ink.html'))
 const shots=get('views.txt').trim().split(/\s+/)
 fs.writeFileSync(root+'ink.html',get('ink.html').replace('/*styles*/',()=>css).replace('/*shots*/[]',JSON.stringify(shots)))

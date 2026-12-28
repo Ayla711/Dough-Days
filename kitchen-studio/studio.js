@@ -21,11 +21,25 @@ async function start(){
  const embedded=$('#stages')
  const data=embedded?Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0)).buffer:null
  const full=data?URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})):'stages.glb'
+ // The offline kit reuses the full model's unmodified vertex and image
+ // buffers. Assemble only the requested single-stage file, once.
+ const localModels=new Map()
+ function modelLink(name){
+  if(!data||name==='stages.glb')return name==='stages.glb'?full:name
+  if(!localModels.has(name)){
+   const entry=JSON.parse($('#exports').textContent)[name]
+   const bytes=new Uint8Array(entry.size)
+   bytes.set(Uint8Array.from(atob(entry.header),c=>c.charCodeAt(0)))
+   for(const [src,dst,n] of entry.copies)bytes.set(new Uint8Array(data,src,n),dst)
+   localModels.set(name,URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'})))
+  }
+  return localModels.get(name)
+ }
  const [meta,gltf]=await Promise.all([fetch('scene.json?v=157').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=157')])
  const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
- const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[54,24,.414,.276],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[13,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
+ const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],table:[-14,35,1.635,.835],Bread:[13,32,.436,.284],Tartine:[13,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
@@ -119,8 +133,9 @@ async function start(){
   dough.selectedIndex=index
   $('#earlier').disabled=index<=0
   $('#later').disabled=index===states.length-1
-  $('#glb').href=step==='serve'?'Dough-Days-Serve.glb':step==='rise'?'Dough-Days.glb':full
-  $('#glb').download=!['serve','rise'].includes(step)?'stages.glb':''
+  const file=step==='serve'?'Dough-Days-Serve.glb':step==='rise'?'Dough-Days.glb':'stages.glb'
+  $('#glb').href=modelLink(file)
+  $('#glb').download=file
   $('#glb').textContent=!['serve','rise'].includes(step)?'全部阶段 GLB ↓':'GLB ↓'
   describe(id||stageKey[step]);resize()
   if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view))

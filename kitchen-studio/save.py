@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
+from stage_files import exports, FILES
 
 ROOT = Path(__file__).resolve().parent
 REMOTE = 'https://github.com/Ayla711/Dough-Days.git'
@@ -44,7 +45,7 @@ def inspect_kit(path, expected, compare_source=False):
         files = set(z.namelist())
         require(len(files) == len(z.namelist()), 'Duplicate entry')
         required = {'Kitchen.html', 'Dough-Days.blend', 'parts.csv',
-                    'Dough-Days.glb', 'Dough-Days-Serve.glb', 'ink.html',
+                    'ink.html',
                     'scene.json', 'source/build.py', 'source/views.txt', 'SHA256SUMS'}
         require(required <= files, 'Incomplete kit')
         # Older archives store the same GLB as both HTML payload and file.
@@ -53,6 +54,11 @@ def inspect_kit(path, expected, compare_source=False):
             model = embedded_model(z.read('Kitchen.html'))
             require(digest(model) == z.read('stages.glb.sha256').decode().split()[0],
                     'Embedded GLB mismatch')
+        if not set(FILES) <= files:
+            html = z.read('Kitchen.html')
+            for name, data in exports(html, embedded_model(html)):
+                if compare_source and (ROOT/'studio'/name).exists():
+                    require((ROOT/'studio'/name).read_bytes() == data, 'GLB differs: '+name)
         required_views = {'views/' + x + '.jpg' for x in z.read('source/views.txt').decode().split()}
         require(required_views and required_views <= files, 'Missing views')
         sums = {}
@@ -85,6 +91,9 @@ def restore(folder):
         z.extractall(folder)
         if 'stages.glb' not in z.namelist():
             (folder / 'stages.glb').write_bytes(embedded_model(z.read('Kitchen.html')))
+        if not set(FILES) <= set(z.namelist()):
+            for name, data in exports(z.read('Kitchen.html'), (folder/'stages.glb').read_bytes()):
+                (folder/name).write_bytes(data)
     shutil.copyfile(ROOT / KIT, folder / KIT)
     print('Restored', folder / 'Kitchen.html')
 
@@ -147,6 +156,7 @@ def backup(message):
     for script in ('verify', 'kit'):
         subprocess.run(['npm', 'run', script], check=True, cwd=ROOT)
     path = ROOT / 'studio' / KIT
+    require(path.stat().st_size < 100*1024**2, 'Kit exceeds GitHub file size limit')
     expected = digest(path.read_bytes())
     inspect_kit(path, expected, compare_source=True)
     shutil.copyfile(path, ROOT / KIT)

@@ -90,9 +90,9 @@ def ribbon(coiled):
         for i in range(161):
             # More samples where the free lip turns underneath.
             t=.5-.5*cos(pi*i/160)
-            a=-1.34-3*pi*(1-t)
-            r=16+60*t
-            path.append((r*cos(a),r*sin(a),18.45-9.9*roll(t/.135)))
+            a=-.92-4.12*pi*(1-t)
+            r=12.6+67*t
+            path.append((r*cos(a),r*sin(a),15.43-7.5*roll(t/.10)))
     else:
         # Fold one third in, then bring the far flap back across it.
         for i in range(34):path.append((47-104*i/34,0,11.3))
@@ -114,7 +114,8 @@ def ribbon(coiled):
         s=arc[i]; t=s/arc[-1]
         end=min(s,arc[-1]-s)
         cap=sqrt(1-max(0,1-(end+.07)/h)**2)
-        width=(110 if coiled else 132)+4.2*cos(.046*s)+1.9*sin(.086*s)-17*roll(end/19)
+        width=(112 if coiled else 132)+4.2*cos(.046*s)+1.9*sin(.086*s)
+        width-=(6 if coiled else 17)*roll(end/19)
         # The return is a little shorter than the bottom skin.
         if not coiled:width-=16*ramp(.61,.95,t)
         row=[]
@@ -129,14 +130,14 @@ def ribbon(coiled):
             if coiled:
                 # Tuck the centre snugly, keeping the last turn plump.
                 # Compress the inner spiral monotonically so layers cannot cross.
-                tight=1-.81*roll(math.hypot(u,w)/35)
+                tight=1-.53*roll(math.hypot(u,w)/20)
                 twist=.16*sin(.021*along+.36)+.09*side
                 px=-along
-                py=tight*(u*cos(twist)-w*sin(twist))*(1-.092*side**4)
-                pz=tight*(w*cos(twist)+u*sin(twist))*(1-.167*side**4)
+                py=tight*(u*cos(twist)-w*sin(twist))*(1-.061*side**4)
+                pz=tight*(w*cos(twist)+u*sin(twist))*(1-.078*side**4)
                 py+=4.2*sin(.035*px)+.038*px
                 pz+=2.3*sin(.051*px-.46)+1.48*sin(.07*py+.024*px)
-                px+=4*sin(.053*pz+.01*py)*side
+                px+=3*sin(.053*pz+.01*py)*side
                 pz+=1.8*cos(.084*px+.064*py)*ramp(10,60,pz)
             else:
                 px,py,pz=u,along,w
@@ -145,7 +146,9 @@ def ribbon(coiled):
                 pz+=ramp(0,44,w)*(4.1*sin(.023*py-.47)+2.2*cos(.058*px+.028*py)-5.6*side**4+1.2*sin(.11*py-.054*px))
             row.append((px,py,pz))
             uv.append((.04+.92*t,.5+.467*side))
-            marks.append((.44*abs(side)**12+.24*roll(end/6),.45*roll(end/12)))
+            # Warm occlusion along the compressed inside of each turn.
+            crease=(.41+.52*abs(cross)**4)*abs(side)**9
+            marks.append((crease+.18*roll(end/6),.45*roll(end/12)))
         rows.append(row)
     floor=min(z for row in rows for x,y,z in row)
     # Settle onto the board, easing into the contact patch.
@@ -153,7 +156,7 @@ def ribbon(coiled):
         for i,(x,y,z) in enumerate(row):
             h=z-floor
             if coiled:
-                z=max(0.,h-5.5)*(.54+.46*ramp(5.5,41,h))
+                z=max(0.,h-8)*(.58+.42*ramp(8,49,h))
             else:
                 z=h*ramp(.15,4,h)
             row[i]=(x,y,z)

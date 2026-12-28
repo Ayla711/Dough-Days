@@ -89,6 +89,9 @@ export const rawDough = `
    doughColour=mix(doughColour,flourTint,flour*patches);
    col=doughColour*milk*(1.+noise+.072*stretch);
    col*=1.-vec3(.195,.263,.329)*pinch;
+   #ifdef LAYERED
+     col*=1.-vec3(.42,.48,.51)*smoothstep(.50,.76,pinch)*(1.-.57*beam);
+   #endif
    // Short, high-value crumbs of reflected light across the stretched
    // surface. No continuous polished highlight on bread dough.
    float sheen=smoothstep(.94,1.,spec)*smoothstep(.41,.69,cloud+noise+.22*dust);

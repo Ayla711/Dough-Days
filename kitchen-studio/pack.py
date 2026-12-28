@@ -2,6 +2,7 @@
 import csv, hashlib, json, struct, zipfile
 from pathlib import Path
 from save import embedded_model
+from stage_files import exports
 
 src = Path(__file__).resolve().parent
 studio = src / 'studio'
@@ -66,10 +67,12 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     assert geometry['Butter block'][8]=='4.0'
     assert geometry['Grate finger'][-1]==geometry['Dutch oven'][-2]
     assert geometry['Brass knob'][-2]==geometry['Domed lid'][-1]
-files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend', 'Dough-Days.glb',
-         'Dough-Days-Serve.glb','scene.json','parts.csv']
+files = ['index.html', 'app.js', 'Kitchen.html', 'ink.html', 'Dough-Days.blend','scene.json','parts.csv']
 glb=(studio/'stages.glb').read_bytes()
-assert embedded_model((studio/'Kitchen.html').read_bytes())==glb
+html=(studio/'Kitchen.html').read_bytes()
+assert embedded_model(html)==glb
+for name, data in exports(html, glb):
+    assert (studio/name).read_bytes()==data, name
 (studio/'stages.glb.sha256').write_text(sha(glb)+'  stages.glb\n')
 entries = {name:studio/name for name in files+['stages.glb.sha256']}
 entries['guide.md']=src/'README.md'
