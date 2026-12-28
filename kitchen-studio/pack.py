@@ -92,6 +92,7 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
         c,d=float(r[j]),.5*float(r[j+3])
         return c-d,c+d
     assert interval(dish,3)[0]>27 and interval(dish,3)[1]<60 and interval(dish,4)[0]>-40
+    assert min(float(r[-2]) for r in geometry.values() if r[0]=='serve' and r[1]=='擀面杖')==90
     for r in geometry.values():
         if r[0]=='serve' and r[1]=='擀面杖':
             assert interval(r,3)[1]<-40 and interval(r,3)[0]>-60

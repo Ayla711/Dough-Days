@@ -64,7 +64,8 @@ for k in [-1,1]:
     for j in [113,118]:
         ring('Turning',at(pin,roll[2])(j*k,0,0),30,.46,'965225',roll)
 # Same wood and turned handles, parked along the sink edge after baking.
-group('PinServe','擀面杖',(-507,-143,930),'serve')
+# The raised turning rings bear on the worktop.
+group('PinServe','擀面杖',(-507,-143,930.46),'serve')
 root.rotation_euler.z=rad(-78)-roll[2]
 for original in groups['Pin'].children:
     copy=original.copy()

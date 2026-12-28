@@ -96,6 +96,7 @@ async function start(){
     !(['RestKnead','KnifeKnead'].includes(id)&&!['slice','serve','rise'].includes(stage)))stage=meta.parts[owner(id)].stage
   if(!id&&['table','C'].includes(v))stage='serve'
   step=stage;view=id?'all':v;part=id
+  display.dataset.shot=view
   select.replaceChildren()
   for(const [k,obj] of Object.entries(meta.parts)){
    const spare=k==='RestKnead'||k==='KnifeKnead'

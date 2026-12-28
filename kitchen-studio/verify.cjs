@@ -91,6 +91,8 @@ async function checkBouquet(){
  await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
  await p.click('[data-step=serve]');await frame('C','serve')
  assert.equal(await p.innerText('#angle'),'俯角 34°')
+ const shot=await p.locator('#display').boundingBox()
+ assert(Math.abs(shot.width/shot.height-1.5)<.005)
  assert.equal(await p.locator('#objects option[value=PinServe]').count(),1)
  assert.equal(await p.locator('#objects option[value=Pin]').count(),0)
  await p.click('[data-view=B]');await frame('B','serve')
