@@ -3,6 +3,21 @@ bake = json.loads((P/'textures'/'oven.json').read_text())
 N = len(bake['scores'])-1
 assert N == 196
 
+def sole(v, depth):
+    # Several load-bearing patches separated by shallow pockets of steam.
+    # Curl is stronger at the left heel and relaxes into the middle.
+    d = depth*.036
+    lift = (4.9*math.exp(-((v+.025)/.151)**2) + 3.35*math.exp(-((v-1.035)/.145)**2)
+            + 1.82*math.exp(-((v-.405-.035*sin(d))/.105)**2)
+            + .58*sin(17*v+.52*d) + .42*cos(32*v-d) + .19*sin(67*v+1.2*d)
+            + .32*cos(9*v+1.7*d) - .18)
+    return max(0.,lift)
+
+def heel(side, depth):
+    phase=.032*depth
+    return ((17.3+1.3*sin(phase),11.1+1.6*cos(phase)) if side < 0
+            else (13.8+1.6*cos(phase+.4),9.6+.9*sin(phase)))
+
 def contour(i, depth):
     # The crown drifts to the left as it rises. The two shoulders and the
     # bottom corners have different radii. Neighbouring slices stay related.
@@ -14,16 +29,20 @@ def contour(i, depth):
                   +.51*sin(17*t+.5*a)+.33*cos(27*t-a)+.19*sin(49*t+a))
         x = (113.5+uneven)*cos(t)-7.9*w**1.4+1.56*sin(3*t)*w
         z = 5.8+(104.6+uneven+.85*cos(4*t+.21)+2.45*cos(3*t-.57))*w**.873
+        side=-1 if i>60 else 1
+        height=heel(side,depth)[1]+sole(0 if side<0 else 1,depth)
+        z+=(height-5.8)*(1-w)**2.6
         return x,z
     if i<126 or i>190:
         side,idx=(-1,i-120) if i<126 else (1,196-i)
         a=idx*pi/12
         dx=contour(120 if side<0 else 0,depth)[0]
-        return dx-side*5.9*(1-cos(a)),5.8*(1-sin(a))
+        rx,rz=heel(side,depth)
+        return dx-side*rx*(1-cos(a)),sole(0 if side<0 else 1,depth)+rz*(1-sin(a))
     v=(i-126)/64
-    l=contour(120,depth)[0]+5.9
-    r=contour(0,depth)[0]-5.9
-    return l+(r-l)*v, .56*sin(pi*v)**2*(1+sin(v*12.5+depth*.03))
+    l=contour(120,depth)[0]+heel(-1,depth)[0]
+    r=contour(0,depth)[0]-heel(1,depth)[0]
+    return l+(r-l)*v, sole(v,depth)
 
 def bread_piece(origin, yaw, sliced):
     # Shell and both cut surfaces share the same perimeter vertices. The
@@ -83,7 +102,10 @@ def bread_piece(origin, yaw, sliced):
                 scale=1-.018*(1-edge/20)**2-.009*math.exp(-edge*.96)
                 x*=scale
                 z*=scale*.955
-                py=y+.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015)
+                # A cut compresses the soft crumb unevenly. Leave a broader
+                # footprint on the underside than the freshly cut top.
+                py=y+(.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015))*(1-.72*y/20)
+                py-=.76*(1-y/20)*sin(.050*x+.017*z+.4)
                 row=615+y*6.77+3.81*sin(t*9+y*.28)+1.1*cos(t*27+y*.34)
             else:
                 # A plump middle and a continuous curved return at the rear.
@@ -115,6 +137,8 @@ def bread_piece(origin, yaw, sliced):
         for i,(x,y,z) in enumerate(profile):
             a=i*2*pi/N
             thickness=.069+.008*sin(7*a)+.004*sin(17*a+.4)+.0029*cos(43*a+.21)
+            base=1-ramp(6,20,z)
+            thickness+=base*(.025+.012*sin(.098*x+.8)+.005*sin(.215*x))
             rim.append((x*(1-thickness),y,(z-43)*(1-thickness)+43))
         for step,lift,v in [(.23,-.65,46),(.67,-.76,24),(1,-.18,7)]:
             ids=[]
