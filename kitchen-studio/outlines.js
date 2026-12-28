@@ -137,10 +137,9 @@ export const objectStroke = `
    if(mint){
      // Tiny teeth in the blade aren't structural corners. Follow the
      // window light and brush flex, with no extra stop at the toast seam.
-     size=.8+.2*close;
-     halfWidth=.41+.23*shade+.09*motion.x;
-     pressure=.61+.18*shade+.07*motion.x;
-     stop=0.;
+     size=.93+.07*close;
+     halfWidth=.87+.31*shade+.11*motion.x;
+     pressure=.86+.11*shade+.035*motion.x;
      accent=0.;
    }
    float breadth=scale*size*(halfWidth+accent);
@@ -151,6 +150,12 @@ export const objectStroke = `
    float sharp=1.-persp*defocus(zz-focus);
    float amount=band*pressure*sharp*(.68+.32*close)*smoothstep(.025,.52,peak);
    vec3 inkColour=mix(vec3(.362,.183,.107),vec3(.174,.083,.051),min(1.,shade+.52*stop));
+   if(mint){
+     // Warm olive ink stays distinct against both pistachio and crumb.
+     // Ease the distance fade so the lit edge survives at table scale.
+     inkColour=mix(vec3(.237,.166,.075),vec3(.15,.088,.037),shade);
+     amount=band*pressure*sharp*(.88+.12*close)*smoothstep(.025,.40,peak);
+   }
    vec3 tone=mix(sqrt(max(col,vec3(0.))),inkColour,amount);
    col=tone*tone;
  }

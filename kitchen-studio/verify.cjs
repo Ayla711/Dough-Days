@@ -42,7 +42,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-8])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -156,29 +156,34 @@ async function checkBouquet(){
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=id==='Tartine-serve'?'158':['B-slice','Bread-slice','Remainder-serve'].includes(id)?'157':id==='table-serve'?'155':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=id==='Tartine-serve'?'159':['B-slice','Bread-slice','Remainder-serve'].includes(id)?'157':id==='table-serve'?'155':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
   if(id==='Tartine-serve'){
     // This crop in the fixed 1200×800 macro covers the tall leaf down to
-    // the fig. A double outline creates a dark band around the green blade.
-    const [before,after]=await p.evaluate(async()=>Promise.all(['old','hero'].map(async key=>{
-      const image=document.getElementById(key)
-      await image.decode()
-      const ctx=document.createElement('canvas').getContext('2d')
-      ctx.drawImage(image,663,299,61,54,0,0,61,54)
-      const {data}=ctx.getImageData(0,0,61,54)
-      let dark=0,green=0
-      for(let i=0;i<data.length;i+=4){
-        if(data[i]<100 && data[i+1]<72)dark++
-        if(data[i+1]>data[i]+18 && data[i+1]>data[i+2]+30)green++
+    // the fig. Bound both failures using the thick and faint archives.
+    const [thick,faint,now]=await p.evaluate(async()=>{
+      const earlier=new Image()
+      earlier.src='source/reference/158-Tartine-serve.jpg'
+      const measure=async image=>{
+        await image.decode()
+        const ctx=document.createElement('canvas').getContext('2d')
+        ctx.drawImage(image,663,299,61,54,0,0,61,54)
+        const {data}=ctx.getImageData(0,0,61,54)
+        let dark=0,green=0
+        for(let i=0;i<data.length;i+=4){
+          if(data[i]<100 && data[i+1]<72)dark++
+          if(data[i+1]>data[i]+18 && data[i+1]>data[i+2]+30)green++
+        }
+        return {dark,green}
       }
-      return {dark,green}
-    })))
-    assert(after.green>before.green*.9 && after.dark<before.dark*.5,'Check mint visibility and ink weight')
-    console.log('Mint detail, dark pixels',before.dark,'->',after.dark)
+      return Promise.all([earlier,document.getElementById('old'),document.getElementById('hero')].map(measure))
+    })
+    const weight=(now.dark-faint.dark)/(thick.dark-faint.dark)
+    assert(now.green>faint.green*.9 && weight>.20 && weight<.60,'Check mint visibility and ink weight')
+    console.log('Mint detail, dark pixels in 15.8 / 15.9 / current',thick.dark,faint.dark,now.dark)
   }
   await fit()
  }
@@ -192,7 +197,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.8 comparisons with 15.9, keyboard and mobile OK')
+ console.log('14.6 to 15.9 comparisons with 15.10, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
