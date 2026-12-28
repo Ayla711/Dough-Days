@@ -122,6 +122,11 @@ export const windowTint = `
    vec3 driftTone=amber*(col*vec3(.091,.004,-.118)+pigment*vec3(.062,.017,.0))
                  +blue*(col*vec3(-.355,-.109,.094)+pigment*vec3(.006,.049,.458));
    #if defined(COUNTER)
+     // Warm the lit maple and the lit side of the penumbra. Stop before
+     // the umbra, and mask the flour and the brightest flecks of grain.
+     float honey=warmBase*frontLight*smoothstep(.065,.63,ddLight);
+     honey*=.98-.28*across+.94*(1.-ddLight);
+     driftTone+=honey*(col*vec3(.074,-.024,-.156)+pigment*vec3(.038,.004,0.));
      // Reserve a small cool tail for the longest window shadows. Keep
      // the reflected maple colour through the body of the shadow.
      float coolEnd=blue*smoothstep(.53,1.,across)*longCast*warmBase;

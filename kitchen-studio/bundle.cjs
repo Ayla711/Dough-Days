@@ -5,13 +5,13 @@ const html=get('index.html').replace('/*styles*/',()=>css)
 function bundle(src){return esbuild.buildSync({stdin:{contents:src,resolveDir:process.cwd()},bundle:true,format:'iife',minify:true,write:false,target:'es2022'}).outputFiles[0].text}
 const js=get('studio.js')
 fs.writeFileSync(root+'app.js',bundle(js))
-fs.writeFileSync(root+'index.html',html.replace('<script>/*code*/</script>','<script src="app.js?v=155"></script>'))
+fs.writeFileSync(root+'index.html',html.replace('<script>/*code*/</script>','<script src="app.js?v=156"></script>'))
 // Store the GLB exactly once in the offline kit. Keep the payload outside
 // esbuild so it stays byte-for-byte recoverable without a JS interpreter.
 const data='<script type="application/octet-stream" id="stages">'+b64(root+'stages.glb')+'</script>'
-const local=js.replace("fetch('scene.json?v=155').then(r=>r.json())",()=>get(root+'scene.json'))
+const local=js.replace("fetch('scene.json?v=156').then(r=>r.json())",()=>get(root+'scene.json'))
 const offline=html.replace('<script>/*code*/</script>',()=>data+'<script>'+bundle(local)+'</script>')
-fs.writeFileSync(root+'Kitchen.html',offline.replace(/<a class="dl".*?<\/a>/,'').replace('ink.html?v=155','ink.html'))
+fs.writeFileSync(root+'Kitchen.html',offline.replace(/<a class="dl".*?<\/a>/,'').replace('ink.html?v=156','ink.html'))
 const shots=get('views.txt').trim().split(/\s+/)
 fs.writeFileSync(root+'ink.html',get('ink.html').replace('/*styles*/',()=>css).replace('/*shots*/[]',JSON.stringify(shots)))
 if(fs.existsSync('README.md')) fs.copyFileSync('README.md',root+'guide.md')

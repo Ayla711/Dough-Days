@@ -84,7 +84,7 @@ for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.js
     for f in src.glob(pattern):
         entries['source/'+f.relative_to(src).as_posix()]=f
 digest=[]
-with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name,path in sorted(entries.items()):
         data=path.read_bytes()
         z.writestr(name,data)
