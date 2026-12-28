@@ -42,7 +42,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|1510)-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[01])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -89,6 +89,12 @@ async function checkBouquet(){
  console.log('Orbit and reset OK')
  for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
  await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
+ await p.click('[data-step=serve]');await frame('C','serve')
+ assert.equal(await p.innerText('#angle'),'俯角 34°')
+ assert.equal(await p.locator('#objects option[value=PinServe]').count(),1)
+ assert.equal(await p.locator('#objects option[value=Pin]').count(),0)
+ await p.click('[data-view=B]');await frame('B','serve')
+ await p.click('[data-view=C]');await frame('C','serve')
  await p.click('#together');await frame('table','serve')
  assert(await p.isHidden('#states'))
  await checkDownload('Dough-Days-Serve.glb')
@@ -96,6 +102,8 @@ async function checkBouquet(){
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'揭开锅盖')
  await p.click('[data-step=slice]');await frame('B','slice')
+ assert.equal(await p.locator('#objects option[value=Pin]').count(),1)
+ assert.equal(await p.locator('#objects option[value=PinServe]').count(),0)
  await p.click('[data-view=A]');await frame('A','slice')
  await p.selectOption('#objects','Bread');await p.click('#inspect');await frame('all','slice','Bread')
  assert((await p.innerText('#detail')).includes('四片'))
@@ -136,7 +144,7 @@ async function checkBouquet(){
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),46)
+ assert.equal(await p.locator('#roll a').count(),47)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -159,7 +167,7 @@ async function checkBouquet(){
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=id.endsWith('-slice')?'1510':id==='Tartine-serve'?'159':id==='Remainder-serve'?'157':id==='table-serve'?'155':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=['A-serve','B-serve','table-serve'].includes(id)?'1511':id.endsWith('-slice')?'1510':id==='Tartine-serve'?'159':id==='Remainder-serve'?'157':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
@@ -175,9 +183,16 @@ async function checkBouquet(){
         const ctx=document.createElement('canvas').getContext('2d')
         ctx.drawImage(image,663,299,61,54,0,0,61,54)
         const {data}=ctx.getImageData(0,0,61,54)
+        // Measure the ink relative to the median leaf colour. The same
+        // leaf on the new counter now sits under the window mullion.
+        const leaf=[]
+        for(let i=0;i<data.length;i+=4)
+          if(data[i+1]>data[i]+10 && data[i+1]>data[i+2]+25)leaf.push(data[i+1])
+        leaf.sort((a,b)=>a-b)
+        const light=leaf[leaf.length>>1]/139 // 15.9 sunlit leaf
         let dark=0,green=0
         for(let i=0;i<data.length;i+=4){
-          if(data[i]<100 && data[i+1]<72)dark++
+          if(data[i]<100*light && data[i+1]<72*light)dark++
           if(data[i+1]>data[i]+18 && data[i+1]>data[i+2]+30)green++
         }
         return {dark,green}
@@ -191,6 +206,10 @@ async function checkBouquet(){
   await fit()
  }
  await p.click('#compare')
+ await p.selectOption('#jump','C-serve')
+ await p.waitForSelector('a#model[href$="stage=serve&view=C"]')
+ assert(await p.isHidden('#compare'))
+ await fit()
  for(const k of shapes){
   const stage=k.toLowerCase()
   await p.selectOption('#jump',k+'-'+stage)
@@ -200,7 +219,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.10 comparisons with 15.11, keyboard and mobile OK')
+ console.log('14.6 to 15.11 comparisons with 15.12, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
@@ -211,6 +230,6 @@ async function checkBouquet(){
  await p.waitForSelector('#single:not([hidden])')
  assert.equal(await p.inputValue('#jump'),'Fold-fold')
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 46 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 47 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

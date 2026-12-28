@@ -11,9 +11,9 @@ temp = src / 'Dough-Days-kit.zip.partial'
 sha = lambda data: hashlib.sha256(data).hexdigest()
 shots = (src / 'views.txt').read_text().split()
 states = {'Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval'}
-assert len(shots) == len(set(shots)) == 46
+assert len(shots) == len(set(shots)) == 47
 assert {k+'-'+k.lower() for k in states} <= set(shots)
-fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pin', 'Pot'}
+fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pot'}
 for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'}),
                            ('Dough-Days.glb', {'Bowl','Rise'}),
                            ('Dough-Days-Serve.glb', {'Remainder','Tartine'})]:
@@ -23,7 +23,9 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
     scene = json.loads(data[20:20+size])
     names = {node.get('name') for node in scene['nodes']}
     assert (fixed | required) <= names, filename
-    assert len(scene['cameras']) == 5
+    assert len(scene['cameras']) == 6 and 'View C' in names
+    assert ('Pin' in names) == (filename!='Dough-Days-Serve.glb')
+    assert ('PinServe' in names) == ('Remainder' in required)
     assert 'Drying towel' not in names and 'Case' not in names
     for key,count in [('S hook',6),('Hanging linen',2),('Grate finger',16),('Burner cover',4),('Pull',10)]:
         assert sum(n.split('.')[0]==key for n in names)==count, key
@@ -56,9 +58,16 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         for i in range(4):
             assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
         assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
+        nodes={n['name']:n for n in scene['nodes']}
+        rest=[nodes['Left slice '+str(i)] for i in (2,3,4)]
+        lean=[n['extras']['pitch_degrees'] for n in rest]
+        assert 0==lean[0]<lean[1]<lean[2]<80
+        assert nodes['Remainder']['extras']['crumb_count']>45
         if 'Bread' in required:
             assert surfaces('Half loaf') == surfaces('Half loaf.001')
-            nodes={n['name']:n for n in scene['nodes']}
+            for i,n in enumerate(rest,2):
+                assert n['mesh']==nodes['Hand cut '+str(i)]['mesh']
+            assert nodes['PinServe']['children']!=nodes['Pin']['children']
             assert nodes['Bread']['extras']['crumb_count']>45
             assert 'Scattered crumbs' in names
             pitches=[]
@@ -74,7 +83,22 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     assert all(geometry[k][-2]==geometry['Porcelain dish'][-1] for k in ('Pat','Butter block'))
     for i in range(1,len(states)):
         assert geometry['Soft dough.%03d'%i][-2]==geometry['Butcher block'][-1]
-    for name in ['Half loaf','Half loaf.001']+[k for k in geometry if k.startswith(('Hand cut ','Scattered crumbs'))]:
+    # Clearances in cm, measured from evaluated Blender meshes.
+    dish,saucer=geometry['Petal dish'],geometry['Tea saucer']
+    from math import hypot
+    gap=hypot(*(float(dish[j])-float(saucer[j]) for j in (3,4)))-.5*(float(dish[6])+float(saucer[6]))
+    assert 1.5<gap<3 and dish[-2]==saucer[-2]=='90.0'
+    def interval(r,j):
+        c,d=float(r[j]),.5*float(r[j+3])
+        return c-d,c+d
+    assert interval(dish,3)[0]>27 and interval(dish,3)[1]<60 and interval(dish,4)[0]>-40
+    for r in geometry.values():
+        if r[0]=='serve' and r[1]=='擀面杖':
+            assert interval(r,3)[1]<-40 and interval(r,3)[0]>-60
+        if r[2].startswith('Dust'):
+            assert interval(r,3)[1]<interval(dish,3)[0]
+    assert geometry['Walnut plank.002'][3:]==geometry['Walnut plank.003'][3:]
+    for name in ['Half loaf','Half loaf.001']+[k for k in geometry if k.startswith(('Hand cut ','Left slice ','Scattered crumbs'))]:
         assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
     assert geometry['Served slice'][-2]=='91.0'

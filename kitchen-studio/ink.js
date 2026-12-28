@@ -13,10 +13,10 @@ export function makeInk(renderer,focus,pixel){
  vessels.minFilter=vessels.magFilter=T.LinearFilter
  const shapes=rt.textures[3]
  shapes.minFilter=shapes.magFilter=T.LinearFilter
- const u={shapes:{value:shapes},vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel,focus,persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
+ const u={shapes:{value:shapes},vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel,focus,aperture:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
  const vertexShader='varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const fragmentShader=`
- varying vec2 p;uniform sampler2D paper,form,zbuf,vessels;uniform vec2 d;uniform float focus,persp,pixel;
+ varying vec2 p;uniform sampler2D paper,form,zbuf,vessels;uniform vec2 d;uniform float focus,persp,pixel,aperture;
  uniform vec3 ray;uniform mat4 inv;
  float dep(vec2 v){float s=texture2D(zbuf,v).r;return mix(.01+39.99*s,.4/(40.-39.99*s),persp);}
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+33.33);return fract((p.x+p.y)*p.z);}
@@ -31,7 +31,7 @@ export function makeInk(renderer,focus,pixel){
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);
-  float unit=pixel*mix(1.,z/focus,persp),blur=persp*defocus(z-focus);
+  float unit=pixel*mix(1.,z/focus,persp),blur=persp*defocus((z-focus)*aperture);
   vec4 c=texture2D(form,p);
   vec2 x=vec2(d.x,0.),y=vec2(0.,d.y);
   vec3 world=(inv*vec4((p-.5)/d*unit,-z,1.)).xyz;
@@ -134,7 +134,10 @@ export function makeInk(renderer,focus,pixel){
  plane.frustumCulled=false
  const screen=new T.Scene();screen.add(plane)
  const flat=new T.OrthographicCamera(-1,1,1,-1,0,2)
- return (scene,cam,aim,ray)=>{
+ return (scene,cam,aim,ray,aperture=1)=>{
+  // Only the distant side of the focal plane softens. Keep the fruit,
+  // scalloped rim and the nearby coffee in the foreground in focus.
+  u.aperture.value=aperture
   const {x:w,y:h}=renderer.getDrawingBufferSize(new T.Vector2())
   const f=cam.position.distanceTo(aim)
   u.d.value.set(1/w,1/h);u.focus.value=f;u.persp.value=cam.isPerspectiveCamera?1:0

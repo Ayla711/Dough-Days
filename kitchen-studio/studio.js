@@ -47,7 +47,7 @@ async function start(){
   if(queued||!cam)return
   queued=true
   requestAnimationFrame(()=>{
-   queued=false;ink(scene,cam,ctrl.target,sunRay)
+   queued=false;ink(scene,cam,ctrl.target,sunRay,view==='C'?1.92:1)
    if(arrows.visible){renderer.autoClear=false;renderer.clearDepth();renderer.render(arrows,cam);renderer.autoClear=true}
    const a=cam.position.clone().sub(ctrl.target).normalize()
    $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
