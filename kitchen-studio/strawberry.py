@@ -1,0 +1,143 @@
+"""Strawberries in the plate frame. The flesh uses the coordinates of the
+uncut fruit. Only the curved outer wall carries seeds, in rows around the skin.
+"""
+pal.update(berrySkin='de1929',calyx='598233',calyxTip='799539')
+
+def strawberry_mesh(label,rows,layer,perimeter):
+    # Use a separate UV on either side of a knife edge. Each vertex stores
+    # a position, a flesh coordinate and a skin coordinate in mm.
+    n=len(rows[0])
+    coords=[]; faces=[]; slots=[]
+    def add(indices,skin):
+        faces.append(indices)
+        slots.append(int(skin))
+        for k in indices:
+            j,i=divmod(k,n)
+            u,v=rows[j][i][2 if skin else 1]
+            if skin and not i and indices[0]%n==n-1:u+=perimeter
+            coords.append((u,v))
+    for j in range(len(rows)-1):
+        for i in range(n):
+            a=j*n+i
+            c=j*n+(i+1)%n
+            add((a,c,c+n,a+n),rows[j][i][3])
+    k=(len(rows)-1)*n
+    add(tuple(reversed(range(n))),rows[0][0][3])
+    add(tuple(range(k,k+n)),rows[-1][0][3])
+    obj=mesh(label,[v[0] for row in rows for v in row],faces,'strawberry',
+             smooth=True,uv=[],corner_uv=coords)
+    obj.data.materials.append(mat('berrySkin'))
+    obj.data.polygons.foreach_set('material_index',slots)
+    return option(obj,layer+':strawberry')
+
+def morsel(i,x,y,turn,width,length,h,ax,ay,trim,across,skin_up=False):
+    # Start inside a small berry. Cast rays at the flesh boundary and the
+    # two planes left by the knife. The tip, shoulder and quarter retain
+    # different parts of the original core.
+    cx=(trim+1)*.5 if trim>-.95 else 0
+    cy=(across+1)*.39 if across>-.95 else 0
+    if across>-.95:cx*=.77
+    def shape(u,v):
+        return (u*(1+.28*v-.105*v*v)+.067*v*v*sin(2*i),v+.045*u*cos(i)-.083*max(0,v)**10)
+    edges=[]
+    n=64
+    for k in range(n):
+        a=2*pi*k/n
+        u,v=cos(a),sin(a)
+        dot=cx*u+cy*v
+        radius=sqrt(1-cx*cx-cy*cy+dot*dot)-dot
+        reach=min(radius,(trim-cx)/u if u<0 else 3,(across-cy)/v if v<0 else 3)
+        is_skin=reach>=radius-.001
+        if is_skin:reach*=1+.023*sin(3*a+1.4*i)+.014*cos(5*a+i)
+        s,t=cx+u*reach,cy+v*reach
+        edges.append((*shape(s,t),s,t,is_skin))
+    # Rescale to the actual size of this piece. Measure arc length along
+    # the outside so small fragments have just a handful of achenes.
+    def span(axis):
+        values=[p[axis] for p in edges]
+        return max(values)-min(values)
+    ox,oy=shape(cx,cy)
+    sx,sy=width/span(0),length/span(1)
+    rim=[((p[0]-ox)*sx,(p[1]-oy)*sy) for p in edges]
+    arc=[0.]
+    for k in range(n):arc.append(arc[-1]+math.dist(rim[k],rim[(k+1)%n]))
+    # Radius, height. A sloped cut has a narrow wet lip. Pieces cut from
+    # the outside of a berry can also land with the rounded skin uppermost.
+    profile=[(.46,0),(.75,.055),(.93,.24),(1,.61),(.992,.88),(.95,.981),
+             (.81,1),(.54,1),(.28,1),(.044,1)]
+    if skin_up:
+        profile=[(.65,0),(.94,.06),(1,.22),(.92,.47),(.74,.72),(.51,.89),(.27,.97),(.05,1)]
+    rows=[]
+    for j,(radius,rise) in enumerate(profile):
+        row=[]
+        for k,(_,_,s,t,curved) in enumerate(edges):
+            # Flat facets on the knife side, plumper under the skin.
+            r=radius if curved or skin_up else min(1,radius+.18*(1-radius))
+            dx,dy=rim[k][0]*r,rim[k][1]*r
+            xx=x+cos(turn)*dx-sin(turn)*dy
+            yy=y+sin(turn)*dx+cos(turn)*dy
+            z=23.03+slice_slope(xx,yy)+rise*(h+ax*dx+ay*dy)
+            coord=(cx+(s-cx)*r,cy+(t-cy)*r-.28*(1-rise))
+            skin=(curved and j<5) or skin_up
+            uv=(arc[k],rise*h+3*i)
+            if skin_up:uv=(34+dx,6+dy+2.5*i)
+            row.append((plated(xx,yy,z),coord,uv,skin))
+        rows.append(row)
+    strawberry_mesh('Fresh strawberry '+str(i+1),rows,'fruit',0 if skin_up else arc[-1])
+
+def whole_strawberry():
+    # Rest on one flank with the pointed end low and the crown turned up.
+    yaw=.56;pitch=.41
+    axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
+    across=V((-sin(yaw),cos(yaw),0))
+    up=axis.cross(across)
+    def place(a,r,z):
+        t=r*(1+.035*cos(3*a+.24)+.018*sin(5*a-.8)+.016*sin(a+z*.2))
+        return axis*z+across*(t*cos(a)+.006*z*z-.73)+up*(.95*t*sin(a)+.7*sin(.14*z))
+    profile=[(.45,-21),(3.3,-20.5),(6,-18.9),(8.1,-16.4),(11,-11.4),
+             (13.7,-6.3),(15.7,-1),(16.4,3.6),(16.3,7.3),(15.4,10.5),
+             (13.9,13.2),(11.4,15.3),(8.6,16.4),(5.4,16.5),(2.3,15.5),(.46,15.1)]
+    n=64
+    rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
+    foot=min(p.z for row in rings for p in row)
+    def plate_point(p):return plated(31+p.x,-79+p.y,p.z-foot)
+    rows=[]
+    along=0
+    for j,row in enumerate(rings):
+        if j:along+=math.dist(profile[j-1],profile[j])
+        rows.append([(plate_point(p),(0,0),(96*i/n,along),True) for i,p in enumerate(row)])
+    strawberry_mesh('Ripe strawberry',rows,'garnish',96)
+    # A small star that follows the shoulder before the tips peel away.
+    key='garnish:strawberry'
+    for i,a in enumerate([.16,1.02,1.97,2.84,3.93,4.79,5.78]):
+        lines=[]
+        bend=.14*sin(3.4*i+.5)
+        for j,(r,z,w) in enumerate([(1,14.7,1),(4,16.7,2.4),(7,17.3,3.5),
+                                  (11,16.9,2.7),(14,15.4,1.6),(16.5,14.2,.1)]):
+            t=j/5
+            direction=a+bend*t*t
+            side=-across*sin(direction)+up*cos(direction)
+            lines.append([plate_point(place(direction,r+t*t*1.55*cos(1.9*i),
+                            z+t*t*2.3*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
+                          for v in [-1,-.36,0,.38,1]])
+        option(sheet('Strawberry calyx',lines,'calyxTip' if i%3==1 else 'calyx',.32),key)
+    option(tube('Strawberry calyx stem',[plate_point(axis*z+up*u+across*v)
+           for z,u,v in [(14,0,0),(17,.2,0),(20,1,.5),(22,2.1,1.4),(23,3.8,2.3)]],
+           [1.85,1.72,1.35,1.13,.92],'calyx',n=10),key)
+
+alternative('fruit:strawberry')
+# Centre, direction, width, length, depth, cut slopes, two trims, skin side.
+for i,args in enumerate([
+    (-70,-14,-.64,21,29,10,.13,.22,-.64,-1),
+    (-51,  7, .34,17,20,14,-.19,-.14,-.09,-.12,True),
+    (-40,-19,1.24,17,24, 8,.22,-.09,-.04,-.18),
+    (-25,  7,-.47,27,33,13,-.26,.23,-.88,-1),
+    ( -9,-22,-1.1,19,26,12,.32,.07,-.16,-.53,True),
+    ( -2,  2, .21,14,21, 9,.14,.28,.03,-.13),
+    ( 22,-13, .78,25,31,15,.27,-.11,-.29,-1),
+    ( 43,-22,-.45,12,14, 7,-.13,.22,.12,.08),
+    ( 55,  2,-.81,21,29,13,.13,.24,-.58,-.54),
+    ( 74,-13, .31,14,19,11,-.32,.12,-.27,-.1,True)
+]):morsel(i,*args)
+alternative('garnish:strawberry')
+whole_strawberry()

@@ -40,20 +40,14 @@ def fruit_mesh(kind,rows,layer):
     ob=mesh('Cut '+kind,vertices,faces,kind,smooth=True,uv=uv)
     return option(ob,layer+':'+kind)
 
-def cut_fruit(kind,index,x,y,yaw,w,d,height,slope,side=False):
-    # Flatten the bottom and ease the rim into the flesh. Shoulders, the
-    # hollow by the stem and a bent tip distinguish a strawberry length cut.
-    bottom=0 if side else 23.25+slice_slope(x,y)
+def cut_fruit(kind,index,x,y,yaw,w,d,height,slope):
+    bottom=23.25+slice_slope(x,y)
     half=kind=='kiwi' and index!=1
     def point(a,r,h,cap):
         u,v=cos(a),sin(a)
         lobes=1+.012*sin(5*a+index*2)+.014*cos(3*a-index)
         z=height*h
-        if kind=='strawberry':
-            xx=u*w*(1+.4*v-.19*v*v)*r*lobes+2*r*r*v
-            yy=d*v*r*(1-.23*max(0,v)**18+.051*sin(3*a+index))
-            z+=h*(.57*sin(3*a+index)*r-.38*r*cos(7*a))
-        elif kind=='kiwi':
+        if kind=='kiwi':
             # Ray from a point inside the half-disc to the curved skin or
             # to the straight knife cut. Re-use the whole slice's seed UVs.
             if half:
@@ -80,7 +74,7 @@ def cut_fruit(kind,index,x,y,yaw,w,d,height,slope,side=False):
     profile=[(.52,0),(.84,.035),(.96,.18),(1,.74),(.995,.91),(.952,.99),
              (.82,1.01),(.59,1.02),(.34,1.01),(.14,1.),(.035,1.)]
     return fruit_mesh(kind,[[point(2*pi*i/48,r,h,j>=4) for i in range(48)]
-                            for j,(r,h) in enumerate(profile)],'garnish' if side else 'fruit')
+                            for j,(r,h) in enumerate(profile)],'fruit')
 
 def berry(i,x,y,r,side=False):
     # A recessed blossom scar in a five-point collar. Turn each scar on
@@ -106,9 +100,8 @@ def berry(i,x,y,r,side=False):
                       'garnish' if side else 'fruit')
 
 # Each arrangement leaves a pocket for a sprig around (22,16).
+include('strawberry.py')
 cuts={
- 'strawberry':[(-68,-12,-.63,15,20,9,-.17),(-28,10,-.27,20,24,12,.24),
-               (6,-15,.78,15,18,9,-.2),(49,-8,1.06,19,26,11,.22)],
  'kiwi':[(-69,-7,1.32,25,26,10,-.11),(-23,2,-.69,25,27,11,.14),(25,-18,3.28,21,23,9,.17),(66,-5,-1.36,24,25,12,.14)],
  'banana':[(-67,-11,-.61,13,19,9,.18),(-39,12,.52,16,18,11,-.14),
            (-25,-19,-.11,13,14,8,.14),(-6,16,-.12,12,15,9,-.18),
@@ -126,8 +119,6 @@ for a,L,w,ma,h in [(-.68,23,7,'fresh',1.1),(.47,22,7,'tip',2.9),(2.93,17,5,'fres
 alternative('garnish:blueberry')
 for i,xyz in enumerate([(18,-76,8.7),(41,-72,10.2),(35,-91,7.2)]):
     berry(12+i,*xyz,True)
-alternative('garnish:strawberry')
-cut_fruit('strawberry',4,32,-78,1.04,15,21,10,-.18,True)
 alternative('garnish:fig')
 fresh_fig(5,29,-79,-1.09,15,22,13,.16,True)
 
@@ -146,8 +137,14 @@ def verify_toppings():
         triangles=[tuple(t.vertices) for t in node.data.loop_triangles]
         tree=BVHTree.FromPolygons(vertices,triangles,all_triangles=True)
         solids.setdefault(layer,[]).append((obj.name,tree))
-        if layer.startswith('garnish:'):
+        if obj.name.startswith('Strawberry calyx'):
+            assert min(p.z for p in vertices)>910,obj.name
+        elif layer.startswith('garnish:'):
             assert abs(min(p.z for p in vertices)-910)<.3,obj.name
+    whole=dict(solids['garnish:strawberry'])
+    for name,part in whole.items():
+        if name.startswith('Strawberry calyx'):
+            assert part.overlap(whole['Ripe strawberry']),name
     spreads=[k for k in solids if k.startswith('spread:')]
     fruits=[k for k in solids if k.startswith('fruit:')]
     assert len(spreads)==8 and len(fruits)==5
