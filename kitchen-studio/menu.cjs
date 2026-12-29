@@ -1,7 +1,7 @@
 // Keep game ingredient ids in URLs and in the Blender "topping" property.
 const choices={
  spread:{pistachioCream:'开心果酱',jam:'草莓果酱',chocolate:'巧克力酱',sesame:'黑芝麻酱',cheese:'奶油奶酪',lemon:'柠檬凝乳',peanut:'花生酱',preserve:'蓝莓果酱'},
- fruit:{fig:'无花果',strawberry:'鲜草莓切块',kiwi:'猕猴桃',banana:'香蕉',blueberry:'蓝莓',none:'不放水果'},
+ fruit:{fig:'无花果',strawberry:'鲜草莓半果',kiwi:'猕猴桃',banana:'香蕉',blueberry:'蓝莓',none:'不放水果'},
  garnish:{none:'不加装饰',mint:'薄荷',blueberry:'蓝莓',strawberry:'带蒂草莓',fig:'无花果'},
  herb:{mint:'薄荷',none:'无'}
 }

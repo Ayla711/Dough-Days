@@ -80,18 +80,20 @@ export const fruitFlesh=`
    float raylets=sin(47.*angle+2.*sin(angle*6.)+3.*r+.53*dust);
    edge=.64;
    #ifdef STRAWBERRY
-     // The pale vascular column tapers towards the tip. A cut off
-     // centre only grazes the column. No seeds on the wet knife planes.
+     // A tapered, pale pith runs from the stem hollow down the cut.
+     // Fibres fan out towards the skin and disappear in the wet outer rim.
      float pulp=bloom(.128*p);
-     float axis=abs(uv.x+.085*sin(3.2*uv.y+.42)+.048*dust);
-     float core=1.-smoothstep(.025,.28,axis+.34*abs(uv.y-.26)+.047*grain);
-     float veil=1.-smoothstep(.51,.99,r+.075*dust+.065*pulp);
-     float strand=cos(44.*uv.y-26.*axis+9.*grain+7.*dust);
-     float membrane=smoothstep(.54,.98,strand)*smoothstep(.31,.75,pulp)*veil;
-     col=mix(vec3(.66,.011,.025),vec3(1.08,.096,.051),veil)*tint;
-     col*=.81+.27*pulp+.11*grain;
-     col+=vec3(.135,.058,.034)*membrane;
-     col=mix(col,vec3(1.24,.55,.282)*tint,.89*core);
+     float axis=abs(uv.x+.044*sin(uv.y*4.3+.56)+.054*dust);
+     float width=.051+.271*smoothstep(-.58,.69,uv.y);
+     float core=(1.-smoothstep(.24*width,1.21*width,axis+.063*(pulp-.51)))
+              *smoothstep(-.55,.1,uv.y)*(1.-smoothstep(.66,.88,r));
+     float strand=sin(atan(uv.y-.19,axis+.028)*26.+1.4*grain+2.9*dust+2.*r);
+     float veil=1.-smoothstep(.48,.95,r+.046*dust+.04*strand);
+     float membrane=smoothstep(.35,.94,strand)*smoothstep(.16,.72,pulp)*veil;
+     col=mix(vec3(.64,.01,.021),vec3(1.15,.115,.068),veil)*tint;
+     col*=.83+.26*pulp+.085*grain;
+     col+=vec3(.17,.108,.066)*membrane;
+     col=mix(col,vec3(1.19,.645,.408)*tint,.85*core);
      // Break the window into a short band on the wet lip and a few
      // white accents where juice beads on the edge of the cut.
      float lip=stripe(r-.856+.04*pulp,.044,soft)*smoothstep(.45,.69,grain);
