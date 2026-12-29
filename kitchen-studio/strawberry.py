@@ -1,7 +1,7 @@
 """Strawberries in the plate frame. The flesh uses the coordinates of the
 uncut fruit. Only the curved outer wall carries seeds, in rows around the skin.
 """
-pal.update(berrySkin='de1929',calyx='598233',calyxTip='799539')
+pal.update(berrySkin='c63222',calyx='6a703b',calyxTip='899052')
 
 def strawberry_mesh(label,rows,layer,perimeter):
     # Use a separate UV on either side of a knife edge. Each vertex stores
@@ -118,23 +118,26 @@ def fresh_strawberry(i,x,y,turn,width,length,h,ax,ay,*,half=None,cuts=None,skin_
     strawberry_mesh(label+str(i+1),rows,'fruit',0 if skin_up else arc[-1])
 
 def whole_strawberry():
-    # Rest on one flank with the pointed end low and the crown turned up.
-    # The long axis points away from the diner, opening the window-lit
-    # shoulder to the camera. One flank fills out sooner than the other.
-    yaw=2.56;pitch=.47
+    # Broad collar with a slight lobed crown. The taper is fuller on
+    # one cheek and breaks into a short, blunt tip on the other.
+    yaw=1.91;pitch=.63
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
+    profile=[(.24,-22.7),(1.53,-22.35),(4.35,-20.5),(7.9,-17.45),
+             (11.62,-13.7),(13.95,-10.1),(15.24,-6.2),(16.15,-1.55),
+             (16.22,3.35),(15.66,7.5),(14.2,10.7),(12.12,13.08),
+             (9.45,14.77),(6.28,15.18),(3.3,14.4),(.3,13.37)]
     def place(a,r,z):
-        t=r*(1+.035*cos(3*a+.24)+.018*sin(5*a-.8)+.016*sin(a+z*.2))
-        return axis*z+across*(t*cos(a)+.006*z*z-.73)+up*(.95*t*sin(a)+.7*sin(.14*z))
-    profile=[(.4,-24.6),(2.3,-24.3),(5.4,-22.3),(8.5,-18.9),(12.6,-13.2),
-             (15.5,-7.6),(17.45,-1.8),(18.1,3.4),(17.8,7.6),(16.6,10.9),
-             (14.65,13.7),(11.4,15.9),(8.6,16.7),(5.4,16.45),(2.3,15.5),(.46,15.1)]
+        w=max(0.,min(1.,(z+22.7)/37.))
+        t=r*(1+.018*sin(3*a+.5)+.023*cos(4*a-1.1)+.015*sin(a+.12*z))
+        return (axis*(z+.065*r*cos(a-.66)*w+.036*r*cos(3*a)*w)
+                + across*(t*cos(a)-1.85*(1-w)**3+.81*sin(5*w))
+                + up*(.944*t*sin(a)+.52*sin(6*w)))
     n=64
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
     foot=min(p.z for row in rings for p in row)
-    cx,cy=4,-104.5
+    cx,cy=0,-104.8
     def plate_point(p):return plated(cx+p.x,cy+p.y,p.z-foot)
     # Check the outside of the berry against the rise from the flat well
     # to the first two rings of the china relief (serving.py).
@@ -148,27 +151,33 @@ def whole_strawberry():
         if j:along+=math.dist(profile[j-1],profile[j])
         rows.append([(plate_point(p),(0,0),(96*i/n,along),True) for i,p in enumerate(row)])
     strawberry_mesh('Ripe strawberry',rows,'garnish',96)
-    # A small star that follows the shoulder before the tips peel away.
+    # Each sepal has its own bent midrib in the frame of the fruit.
+    # Offset the sides along the fold so the blades present different
+    # planes of olive green, even when viewed edge-on at breakfast.
     key='garnish:strawberry'
-    for i,a in enumerate([.16,1.02,1.97,2.84,3.93,4.79,5.78]):
+    def stalk(x,y,z):
+        return axis*z+across*x+up*y
+    # Two control points, tip, half-width, twist and colour of each blade.
+    blades=[
+        ((7,-1,19),(13, 3,15),(20.3, 2,11),3.30,-.28,'calyx'),
+        ((4, 1,16),(10, 6,18),(14.6,4,23.5),4.35, .68,'calyxTip'),
+        ((2, 6,17),( 2,10,21),( 3,15.4,19.6),3.28, .36,'calyx'),
+        ((-5,4,19),(-7,10,16),(-12,10.7,15),3.40,-.38,'calyxTip'),
+        ((-5,-3,17),(-10,-8,18),(-14.7,-10,14.6),2.78,-.18,'calyx'),
+        ((2,-4,18),( 5,-9,16),( 8,-15.7,14),3.24, .48,'calyxTip')]
+    for c,d,tip,width,twist,material in blades:
         lines=[]
-        bend=.23*sin(3.4*i+.5)
-        for j,(r,z,w) in enumerate([(1,14.7,1),(4,16.7,2.7),(7,17.65,4.1),
-                                  (11,17.45,4.05),(15,15.5,2.55),(18.4,12.4,.08)]):
-            t=j/5
-            direction=a+bend*t*t
-            side=-across*sin(direction)+up*cos(direction)
-            # Curl the upper sepal back over the shoulder. At the
-            # serving angle its tip must clear the loaf's lower edge.
-            reach=r+t*t*2.7*cos(1.9*i)
-            if i==3:reach-=4.6*t**3
-            lines.append([plate_point(place(direction,reach,
-                            z+t*t*2.7*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
-                          for v in [-1,-.36,0,.38,1]])
-        option(sheet('Strawberry calyx',lines,'calyxTip' if i%3==1 else 'calyx',.32),key)
-    option(tube('Strawberry calyx stem',[plate_point(axis*z+up*u+across*v)
-           for z,u,v in [(14,0,0),(17,.2,0),(20,1,.5),(22,2.1,1.4),(23,3.8,2.3)]],
-           [1.85,1.72,1.35,1.13,.92],'calyx',n=10),key)
+        side=(-tip[1]*across+tip[0]*up).normalized()
+        for t,w in [(0,.21),(.16,.54),(.37,.93),(.51,1),(.69,.58),(.86,.22),(1,.012)]:
+            mid=bez(stalk(0,0,12.9),stalk(*c),stalk(*d),stalk(*tip),t)
+            ridge=axis*(.19+.16*sin(pi*t))
+            cross=side+axis*(twist*(t+.24))
+            lines.append([plate_point(mid+w*width*(cross*q-ridge*abs(q)))
+                          for q in (-1,0,.88)])
+        option(sheet('Strawberry calyx',lines,material,.165),key)
+    option(tube('Strawberry calyx stem',[plate_point(stalk(*p)) for p in
+        [(0,0,12),(0,0,15),(-.2,.4,17.1),(-.4,1.2,18.6),(-.4,2.3,19.8)]],
+        [1.33,1.23,1.04,.81,.65],'calyx',n=9),key)
 
 alternative('fruit:strawberry')
 # The two long cuts sit at different depths and face different directions.
