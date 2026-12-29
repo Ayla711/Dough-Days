@@ -165,20 +165,21 @@ def whole_strawberry():
         return axis*z+across*x+up*y
     # Two control points, tip, half-width, twist and colour of each blade.
     blades=[
-        ((7,4,18.8),(16,6,17.3),(20.6,8.8,9.2),4.6, .97,'calyx'),
-        ((4,3,17),(11, 7,18),(14.6,4,22.9),4.4,-.38,'calyxTip'),
-        ((1,8,20),(4,14,21.5),(2,18.2,19.6),3.85, .65,'calyx'),
-        ((-6,7,19.6),(-7,14,13.8),(-14.8,14.5,12.3),4.57,-.85,'calyxTip'),
+        ((7,9,21),(18,14,11),(25.4,7.4,10.4),3.45,-.69,'calyx'),
+        ((3,2,19.5),(10,6,16),(13.9,3,22.45),5.06,.55,'calyxTip'),
+        ((1,7,18.5),(5,14,19.7),(.1,18.5,18.65),3.7,.43,'calyx'),
+        ((-4,6,19.7),(-10,12,13.7),(-14.4,13.5,14.5),3.52,-.8,'calyxTip'),
         ((-5,-3,16),(-9,-7,16),(-13,-9,12),3,-.2,'calyx'),
-        ((1,-5,20),(3,-8,17),( 5,-14,13),3.1,.45,'calyxTip')]
+        ((1,-5,18),(3,-8,17),(5,-14,13),3.1,.45,'calyxTip'),
+        ((3.8,9,22),(9.2,16.4,15),(11.9,15.1,7.6),3.4,.27,'calyx')]
     for c,d,tip,width,twist,material in blades:
         lines=[]
         side=(-tip[1]*across+tip[0]*up).normalized()
-        for t,w in [(0,.21),(.16,.5),(.34,.78),(.49,1),(.58,.94),(.69,.61),(.79,.34),(.9,.136),(1,.012)]:
+        for t,w in [(0,.21),(.16,.5),(.34,.77),(.44,.95),(.51,1),(.58,.90),(.69,.61),(.79,.33),(.9,.13),(1,.012)]:
             mid=bez(stalk(0,0,12.15),stalk(*c),stalk(*d),stalk(*tip),t)
             ridge=axis*(.12+.096*sin(pi*t))
             cross=side+axis*(twist*(t+.24))
-            lines.append([plate_point(mid+w*width*(cross*q-ridge*abs(q)))
+            lines.append([plate_point(mid+w*width*(cross*q-ridge*abs(q)+axis*.1*q*sin(6*t)))
                           for q in (-1,0,.88)])
         option(sheet('Strawberry calyx',lines,material,.165),key)
     option(tube('Strawberry calyx stem',[plate_point(stalk(*p)) for p in
