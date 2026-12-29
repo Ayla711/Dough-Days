@@ -117,6 +117,7 @@ let dirty = true
 // The kitchen is drawn behind the dough, on a canvas of its own.
 const room = kitchen(
   document.querySelector<HTMLCanvasElement>('#room')!,
+  document.querySelector<HTMLCanvasElement>('#dough')!,
   document.querySelector<HTMLCanvasElement>('#held')!,
   () => (dirty = true),
 )
@@ -1463,9 +1464,34 @@ function animate(t: number) {
   }
   room.draw()
 }
+/** Which of the scene's doughs the player's is drawn as at each step,
+ *  and how far stretched out it is by then. */
+const skin: Partial<Record<Step, [string, number]>> = {
+  knead: ['Fresh', 0],
+  stretch: ['Sheet', 1],
+  fill: ['Sheet', 1],
+  fold: ['Fold', 0.6],
+  rise: ['Rise', 0],
+  shape: ['Round', 0],
+  proof: ['Round', 0],
+  score: ['Round', 0],
+}
+/** While the dough is raw the kitchen draws it, in the scene's own dough
+ *  and ink line, and the game draws only what lies on it; in the pot and
+ *  baked, it is the game's own again. */
+function inkDough() {
+  const as = potted || halved ? undefined : skin[stage],
+    u = dough.material.uniforms
+  u.inked.value = as ? 1 : 0
+  u.wash.value = recipe.flavour === 'plain' ? 0 : 0.5
+  if (!as) return room.mould()
+  loaf.updateMatrixWorld()
+  room.mould({ xyz: dough.pos.array, faces: dough.geo.index!, to: loaf.matrixWorld, like: as[0], stretch: as[1] })
+}
 /** Draws the dough's scene, then any props over it. */
 function draw() {
   room.view(camera, innerWidth, innerHeight)
+  inkDough()
   renderer.render(scene, camera)
   if (!kit || stage === 'bake' || halved) return
   renderer.autoClear = false
@@ -2797,6 +2823,7 @@ function snap() {
   draw()
   room.draw()
   ctx.drawImage(room.canvas, 0, 0, w, h)
+  ctx.drawImage(room.mid, 0, 0, w, h)
   ctx.drawImage(canvas, 0, 0)
   // What is in hand, and the pot the dough stands in, go over the dough.
   ctx.drawImage(room.over, 0, 0, w, h)

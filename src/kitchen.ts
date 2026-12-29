@@ -15,6 +15,12 @@ import { centre, metre, sun as lit } from './room.ts'
 // be drawn over the dough. So the kitchen is two pictures: the room as it
 // stands, copied to `canvas` under the dough, and whatever is in hand,
 // alone, on the scene's own canvas (`over`) above the dough.
+//
+// The player's dough is drawn here too, while it is raw: the game hands
+// over its mesh as it stands (`mould`), and it is drawn with the material
+// the scene gives its own dough and inked like everything else, alone, on
+// a third picture (`mid`) that lies over the room and under the game's own
+// canvas. The game then draws only what lies on the dough.
 
 /** The kitchen's sets of things for a step of the bake, as the scene names
  *  them: what lies beside the dough changes between them. */
@@ -42,10 +48,17 @@ async function model(url: string) {
  *  metres, and how far out its rim goes. */
 export type Mouth = { x: number; y: number; z: number; r: number; rim: number }
 
-/** Draws the kitchen on `canvas`, and what is in hand on `over`. Nothing
- *  shows until `ready`. */
-export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, changed: () => void) {
-  const still = canvas.getContext('2d')!
+/** The player's dough for the kitchen to draw: its points `xyz` in the
+ *  game's units, moved by `to`; its triangles; `like`, the dough of the
+ *  scene's whose material it is drawn with; and how far it has been
+ *  stretched out, 0 to 1. */
+export type Clay = { xyz: ArrayLike<number>; faces: T.BufferAttribute; to: T.Matrix4; like: string; stretch?: number }
+
+/** Draws the kitchen on `canvas`, the player's dough on `mid`, and what is
+ *  in hand on `over`. Nothing shows until `ready`. */
+export function kitchen(canvas: HTMLCanvasElement, mid: HTMLCanvasElement, over: HTMLCanvasElement, changed: () => void) {
+  const still = canvas.getContext('2d')!,
+    middle = mid.getContext('2d')!
   const renderer = new T.WebGLRenderer({
     canvas: over,
     alpha: true,
@@ -74,6 +87,11 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
     m.renderOrder = -1
     scene.add(m)
   }
+  // The player's dough, in the scene's metres where it stands.
+  let clay: T.Mesh<T.BufferGeometry, T.Material> | undefined,
+    moulded = false,
+    doughy = false
+  const skins = new Map<string, T.Material>()
   let cam: T.Camera = flat,
     // Metres to one of the game's units.
     unit = metre,
@@ -114,6 +132,73 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
       if (o instanceof T.Mesh) shape.add(new T.Mesh(o.geometry.clone().applyMatrix4(toGame)))
     })
     return shape
+  }
+
+  /** Hands the kitchen the player's dough as it stands now, to be drawn as
+   *  the scene draws its own; without it, no dough is drawn here. */
+  function mould(shape?: Clay) {
+    if (!shape || !made) {
+      if (doughy) {
+        doughy = false
+        middle.clearRect(0, 0, mid.width, mid.height)
+      }
+      return
+    }
+    const { xyz, faces, to, like } = shape,
+      n = xyz.length / 3
+    if (!clay || clay.geometry.getAttribute('position').count !== n) {
+      if (clay) scene.remove(clay)
+      const geo = new T.BufferGeometry(),
+        uv = new Float32Array(n * 2)
+      // The scene's dough shader takes the place of a point from where it
+      // is; its picture of the skin is laid on from above.
+      for (let i = 0; i < n; i++) {
+        uv[2 * i] = xyz[3 * i] * 0.23
+        uv[2 * i + 1] = xyz[3 * i + 2] * 0.23
+      }
+      geo.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3))
+      geo.setAttribute('uv', new T.BufferAttribute(uv, 2))
+      geo.setAttribute('fold', new T.BufferAttribute(new Float32Array(n * 2), 2))
+      geo.setIndex(faces)
+      clay = new T.Mesh(geo, new T.MeshBasicMaterial())
+      clay.frustumCulled = false
+      clay.visible = false
+      clay.receiveShadow = true
+      scene.add(clay)
+    }
+    if (!skins.has(like)) {
+      let skin: T.Material | undefined
+      made.look.groups[like]?.traverse((o) => {
+        const m = (o as T.Mesh).material as T.Material | undefined
+        if (m && (m.defines?.RAW !== undefined || !skin)) skin = m
+      })
+      if (!skin) throw new Error('The kitchen has no dough called ' + like)
+      skins.set(like, skin)
+    }
+    clay.material = skins.get(like)!
+    clay.userData.key = like
+    // The scene's dough carries how far each point was pinched in and
+    // stretched out; the player's is the same all over.
+    const fold = clay.geometry.getAttribute('fold') as T.BufferAttribute,
+      slack = 1 - (shape.stretch ?? 0)
+    if (fold.getY(0) !== slack) {
+      for (let i = 0; i < n; i++) fold.setY(i, slack)
+      fold.needsUpdate = true
+    }
+    const pos = clay.geometry.getAttribute('position') as T.BufferAttribute,
+      out = pos.array as Float32Array,
+      e = to.elements
+    for (let i = 0; i < n * 3; i += 3) {
+      const x = xyz[i],
+        y = xyz[i + 1],
+        z = xyz[i + 2]
+      out[i] = aim.x + unit * (e[0] * x + e[4] * y + e[8] * z + e[12])
+      out[i + 1] = aim.y + unit * (e[1] * x + e[5] * y + e[9] * z + e[13])
+      out[i + 2] = aim.z + unit * (e[2] * x + e[6] * y + e[10] * z + e[14])
+    }
+    pos.needsUpdate = true
+    clay.geometry.computeVertexNormals()
+    moulded = doughy = true
   }
 
   /** Picks a thing of the scene's up: it leaves the room's picture and is
@@ -253,10 +338,13 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
   function draw() {
     if (!made) return false
     const { parts, look, ink } = made,
-      was = stale || lifted
+      was = stale || lifted || moulded
+    if (clay) clay.visible = false
     if (stale) {
       stale = false
       lifted = true
+      // Seen from somewhere else, the dough is drawn again too.
+      moulded = doughy
       for (const [key, part] of Object.entries(parts)) {
         const group = look.groups[key]
         group.visible = out(key, part.stage) && !(held.has(key) && !held.get(key)!.mouth)
@@ -270,6 +358,18 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
       canvas.width = over.width
       canvas.height = over.height
       still.drawImage(over, 0, 0)
+    }
+    if (moulded && clay) {
+      moulded = false
+      lifted = true
+      // The player's dough, by itself.
+      for (const key of Object.keys(parts)) look.groups[key].visible = false
+      clay.visible = true
+      ink(scene, cam, aim, look.sunRay)
+      clay.visible = false
+      mid.width = over.width
+      mid.height = over.height
+      middle.drawImage(over, 0, 0)
     }
     if (lifted) {
       lifted = false
@@ -327,5 +427,5 @@ export function kitchen(canvas: HTMLCanvasElement, over: HTMLCanvasElement, chan
 
   /** Where the scene's light comes from, in the game's directions too. */
   const sun = ready.then(({ look }) => look.sunRay.clone())
-  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, over, part, hold, at, stands, sun }
+  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, mid, over, part, hold, mould, at, stands, sun }
 }

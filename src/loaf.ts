@@ -194,6 +194,13 @@ export function buildLoaf() {
       // a clear paste holds within.
       smearTone: { value: new T.Vector2(1, 0) },
       fenceShow: { value: 0 },
+      // `inked`: the dough itself is drawn by the kitchen, in the scene's
+      // own dough and ink line, on a picture under this one. This shader
+      // then draws only what lies on the dough (paste, powder, glaze, a
+      // scored slit, the shade things throw on it) and leaves the rest
+      // clear. `wash` is how strongly a flavour's colour is laid over it.
+      inked: { value: 0 },
+      wash: { value: 0 },
       // While the sheet is folded and rolled (folding.ts) the paste stays
       // where it was put: with `smearFlat` on, it is looked up by the `laid`
       // attribute (where each point lay on the flat sheet, and whether it is
@@ -302,6 +309,7 @@ export function buildLoaf() {
       uniform vec4 smearLook;
       uniform vec2 smearTone;
       uniform float fenceShow;
+      uniform float inked,wash;
       varying float inner;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -548,6 +556,8 @@ export function buildLoaf() {
         // thick as the spoon left it: its edge wanders, the side of it that
         // faces the window catches light and the far side is in its own
         // shade, with a little shadow on the dough beside it.
+        // What lies on the dough, and how much light is kept off it.
+        float mark=max(max(cover,coat.y*(1.-bake)),(1.-smoothstep(0.,.95,q))*raw01),dim=1.;
         if(smearLook.x+fenceShow>0.){
           vec2 spot=mix(W.xz,F.xy,smearFlat);
           vec2 at=(spot+vec2(3.4,2.6))/vec2(6.8,5.2);
@@ -585,6 +595,8 @@ export function buildLoaf() {
             c*=1.-contact*up*smoothstep(.38,.54,room);
             paste*=1.-.23*smoothstep(.05,.29,near-t);
             c=mix(c,paste,on);
+            mark=max(mark,on);
+            dim*=1.-contact*up*smoothstep(.38,.54,room)*(1.-on);
           }
           // (Folded, the paste keeps the light it had lying flat.)
           // The margin to keep clear, as faint dashes.
@@ -616,6 +628,7 @@ export function buildLoaf() {
           // The inside of a fold is closed in as its third comes down.
           over=max(over,F.z*.54*(step(F.x,flaps.x)*smoothstep(1.7,3.,flaps.z)+step(flaps.y,F.x)*smoothstep(1.7,3.,flaps.w)));
           c*=1.-over*smoothstep(-.2,.3,normal.y)*vec3(.8,.9,1.);
+          dim*=1.-.9*over*smoothstep(-.2,.3,normal.y);
         }
         // Down in a pot its walls keep the light off the dough's sides.
         c*=mix(vec3(1.),mix(mix(vec3(1.),vec3(.44,.34,.27),shade),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
@@ -628,6 +641,7 @@ export function buildLoaf() {
           float lost=smoothstep(.62,1.12,pow(pow(through.x,nook.w)+pow(through.y,nook.w),1./nook.w));
           float close=smoothstep(.6,1.,pow(pow(here.x,nook.w)+pow(here.y,nook.w),1./nook.w))*smoothstep(0.,.35,below);
           c*=mix(vec3(1.),vec3(.6,.49,.4),.7*lost)*mix(vec3(1.),vec3(.7,.58,.47),.75*close);
+          dim*=(1.-.35*lost)*(1.-.31*close);
         }
         // A rolling pin on the dough keeps the window's light off it: the
         // shadow worked out for the pin on the table, slid along the light
@@ -641,12 +655,20 @@ export function buildLoaf() {
           // shows on it, or the whole sheet in front would turn grey.
           float lost=pow(texture2D(pinShade,from,log2(1.+9.*below)).r,1.8)*edge.x*edge.y*pinAt.w/(1.+5.*below);
           c*=pow(vec3(.5,.41,.33),vec3(lost));
+          dim*=pow(.41,lost);
         }
         c*=glow;
         c+=fire*vec3(.13,.022,-.064);
         // Sheer dough glows a little with the light coming through it, and
         // lets the table behind it show.
         c=mix(c,c*vec3(1.07,1.02,.92)+vec3(.03,.018,0.),sheerness);
+        if(inked>.5){
+          // Clear where the bare dough is, so the kitchen's picture of it
+          // shows; a warm dark where something shades it.
+          float a=max(mark,wash*raw01);
+          gl_FragColor=vec4(c*a+vec3(.2,.11,.05)*(1.-a)*(1.-dim),a+(1.-a)*(1.-dim));
+          return;
+        }
         float solid=(1.-.42*sheerness)*(1.-gap);
         // In a hole the table is seen, a little shaded by the dough round it.
         float pit=.07*gap;

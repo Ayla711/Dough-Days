@@ -32,7 +32,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; background: #472a1e; overflow: hidden; }
 [hidden] { display: none !important; }
-#studio, #ui, #scene, #room, #held {
+#studio, #ui, #scene, #room, #dough, #held {
   position: absolute;
   inset: 0;
   width: 100%;
