@@ -119,20 +119,22 @@ def fresh_strawberry(i,x,y,turn,width,length,h,ax,ay,*,half=None,cuts=None,skin_
 
 def whole_strawberry():
     # Rest on one flank with the pointed end low and the crown turned up.
-    yaw=-.64;pitch=.43
+    # The long axis points away from the diner, opening the window-lit
+    # shoulder to the camera. One flank fills out sooner than the other.
+    yaw=2.015;pitch=.405
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
     def place(a,r,z):
         t=r*(1+.035*cos(3*a+.24)+.018*sin(5*a-.8)+.016*sin(a+z*.2))
         return axis*z+across*(t*cos(a)+.006*z*z-.73)+up*(.95*t*sin(a)+.7*sin(.14*z))
-    profile=[(.45,-21),(3.3,-20.5),(6,-18.9),(8.1,-16.4),(11,-11.4),
-             (13.7,-6.3),(15.7,-1),(16.4,3.6),(16.3,7.3),(15.4,10.5),
-             (13.9,13.2),(11.4,15.3),(8.6,16.4),(5.4,16.5),(2.3,15.5),(.46,15.1)]
+    profile=[(.4,-24.6),(2.3,-24.3),(5.4,-22.3),(8.5,-18.9),(12.6,-13.2),
+             (15.5,-7.6),(17.45,-1.8),(18.1,3.4),(17.8,7.6),(16.6,10.9),
+             (14.65,13.7),(11.4,15.9),(8.6,16.7),(5.4,16.45),(2.3,15.5),(.46,15.1)]
     n=64
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
     foot=min(p.z for row in rings for p in row)
-    def plate_point(p):return plated(15+p.x,-95+p.y,p.z-foot)
+    def plate_point(p):return plated(11+p.x,-89+p.y,p.z-foot)
     rows=[]
     along=0
     for j,row in enumerate(rings):
@@ -143,14 +145,14 @@ def whole_strawberry():
     key='garnish:strawberry'
     for i,a in enumerate([.16,1.02,1.97,2.84,3.93,4.79,5.78]):
         lines=[]
-        bend=.14*sin(3.4*i+.5)
-        for j,(r,z,w) in enumerate([(1,14.7,1),(4,16.7,2.4),(7,17.3,3.5),
-                                  (11,16.9,2.7),(14,15.4,1.6),(16.5,14.2,.1)]):
+        bend=.23*sin(3.4*i+.5)
+        for j,(r,z,w) in enumerate([(1,14.7,1),(4,16.7,2.7),(7,17.7,4.),
+                                  (11,17.4,3.25),(15,16.2,1.9),(19,14.6,.08)]):
             t=j/5
             direction=a+bend*t*t
             side=-across*sin(direction)+up*cos(direction)
-            lines.append([plate_point(place(direction,r+t*t*1.55*cos(1.9*i),
-                            z+t*t*2.3*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
+            lines.append([plate_point(place(direction,r+t*t*2.7*cos(1.9*i),
+                            z+t*t*3.5*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
                           for v in [-1,-.36,0,.38,1]])
         option(sheet('Strawberry calyx',lines,'calyxTip' if i%3==1 else 'calyx',.32),key)
     option(tube('Strawberry calyx stem',[plate_point(axis*z+up*u+across*v)
