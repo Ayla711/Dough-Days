@@ -124,11 +124,15 @@ async function start(){
    wide=q.ortho*(view==='A'?.84:1);tall=q.ortho/1.5
    if(view==='A'&&step==='slice'){aim.z=cam.position.z=.121;cam.position.z+=.00001;tall=.56;wide=.8}
    if(view==='A'&&step==='serve'){
-    aim.copy(dish).add(V(.017,0,-.089));cam.position.set(aim.x,2.26,aim.z+.00001);tall=.542;wide=.675
+    // Turn the overhead frame just enough to clear the knife handle.
+    aim.copy(dish).add(V(.017,0,-.087))
+    cam.position.set(0,1.36,.00001).applyAxisAngle(cam.up,-4*Math.PI/180).add(aim)
+    tall=.526;wide=.675
    }
    if(view==='B'&&step==='serve'){
-    cam.position.sub(aim).multiplyScalar(.90)
-    aim.copy(dish).add(V(-.002,.049,-.044));cam.position.add(aim)
+    // Keep B's low sightline but move past the cabinet and sugar jar.
+    cam.position.sub(aim).setLength(.736).applyAxisAngle(cam.up,3*Math.PI/180)
+    aim.copy(dish).add(V(-.032,.046,-.078));cam.position.add(aim)
    }
    if(view==='all'){aim.y+=.04;cam.position.y+=.04;wide=4.66;tall=3.14}
   }

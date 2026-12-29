@@ -186,8 +186,8 @@ async function checkBouquet(){
         const ctx=document.createElement('canvas').getContext('2d')
         ctx.drawImage(image,663,299,61,54,0,0,61,54)
         const {data}=ctx.getImageData(0,0,61,54)
-        // Measure the ink relative to the median leaf colour. The same
-        // leaf on the new counter now sits under the window mullion.
+        // The window shadow scales both the ink brightness and the green
+        // channel differences. Compare both in the same sunlit exposure.
         const leaf=[]
         for(let i=0;i<data.length;i+=4)
           if(data[i+1]>data[i]+10 && data[i+1]>data[i+2]+25)leaf.push(data[i+1])
@@ -196,7 +196,7 @@ async function checkBouquet(){
         let dark=0,green=0
         for(let i=0;i<data.length;i+=4){
           if(data[i]<100*light && data[i+1]<72*light)dark++
-          if(data[i+1]>data[i]+18 && data[i+1]>data[i+2]+30)green++
+          if(data[i+1]>data[i]+18*light && data[i+1]>data[i+2]+30*light)green++
         }
         return {dark,green}
       }
