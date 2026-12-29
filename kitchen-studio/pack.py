@@ -92,6 +92,10 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     def interval(r,j):
         c,d=float(r[j]),.5*float(r[j+3])
         return c-d,c+d
+    # Keep the far fold of the serving linen clear of the salt jar.
+    for r in geometry.values():
+        if r[1]=='条纹餐巾':
+            assert interval(r,4)[1] < interval(geometry['Glass Salt'],4)[0]-.5
     assert interval(dish,3)[0]>27 and interval(dish,3)[1]<60 and interval(dish,4)[0]>-40
     assert min(float(r[-2]) for r in geometry.values() if r[0]=='serve' and r[1]=='擀面杖')==90
     for r in geometry.values():
