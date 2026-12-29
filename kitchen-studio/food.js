@@ -157,13 +157,18 @@ export const fruitFlesh=`
      float seed=1.-smoothstep(.092-aa,.108+aa,pip);
      col=mix(col,mix(vec3(.68,.196,.04),vec3(1.16,.72,.245),.31+.63*plane),seed*(.72+.26*jitter.y));
      float hook=stripe(pip-.211,.062,aa)*smoothstep(.052,.19,-local.y-.53*local.x);
-     float gap=smoothstep(.145,.306,pip+.026*dust);
-     float arc=stripe(yy+.052+.103*hollow,.065+.118*grain,aaPane)
+     // A dimple bends and interrupts the bright stroke. Let the red
+     // show through to one side of the seed, tapering out to a point.
+     float notch=length(vec2(local.x+.58*local.y,local.y*.62))+.08*local.y;
+     float gap=smoothstep(.145,.281,min(pip,notch)+.022*dust);
+     float arc=stripe(yy+.054+.106*hollow,.047+.107*grain,aaPane)
               *smoothstep(-.61,-.37,xx)*(1.-smoothstep(.24,.48,xx));
      float nick=stripe(yy-.185,.048,aaPane)*stripe(xx+.174,.21,.056);
      float dotLight=1.-smoothstep(.045,.098,length(vec2(xx-.32,yy-.135)));
      float curl=stripe(yy+.38+.12*xx,.04,aaPane)*stripe(xx+.09,.22,.07);
-     gleam=facet*gap*(arc+nick+dotLight+.83*curl)+.9*shoulder*smoothstep(.37,.57,grain);
+     float rimFlash=stripe(yy-.435+.19*xx,.046,aaPane)*stripe(xx+.14,.31,.08);
+     gleam=facet*gap*(arc+nick+dotLight+.83*curl+.85*rimFlash);
+     gleam+=.9*shoulder*smoothstep(.37,.57,grain);
      gleam+=hook*(.07+.24*plane+.87*facet)*smoothstep(.22,.61,jitter.x+.37*plane);
      gleam+=seed*facet*.34;
    #elif defined(KIWI)
@@ -191,7 +196,8 @@ export const fruitFlesh=`
      col+=vec3(.198,.178,.066)*pool;
      gleam=stripe(ring-.842,.058,soft)*dew*(.15+.85*wet);
      gleam+=.82*stripe(ring-.724,.032,soft)*dew*smoothstep(.48,.79,pulp);
-     gleam+=.94*smoothstep(.745,.821,grain+.12*fibre)*pool;
+     gleam+=.94*smoothstep(.705,.804,grain+.1*fibre)*pool*smoothstep(.47,.67,r);
+     gleam+=.82*stripe(ring-.774,.043,soft)*dew*smoothstep(.62,.86,fibre)*wet;
      gleam+=.86*smoothstep(.935,.973,spec)*wet*smoothstep(.85,.96,r);
    #elif defined(BANANA)
      float vein=cos(3.*angle+.53*r+.25*dust);
