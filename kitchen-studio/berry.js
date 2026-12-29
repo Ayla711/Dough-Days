@@ -1,6 +1,6 @@
 // Fruit surface coordinates in mm, measured from the tip of the mesh.
 // Unroll the shoulder to draw points and knife-thin shapes between its
-// seed beds. The two maps share a seam down the unlit side.
+// seed beds. The two maps wrap at the same meridian.
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
 
 const glints=[
@@ -59,18 +59,24 @@ function seed(c,light,[x,y,k,tilt,gold]){
  for(const layer of [c,light]){
   layer.save()
   layer.translate(x,y)
-  layer.rotate(tilt)
-  layer.scale(k,k)
+  layer.rotate(tilt-.25+.24*Math.cos(x*.8+y))
+  layer.scale(.88*k,(.7+.13*Math.sin(y+2*x))*k)
  }
  // A bevel of translucent pulp, a tapered dark upper lip and a warm pip.
+ c.globalAlpha=.48+.41*gold+.09*Math.sin(x)
  fill(c,'#e7643a99','M-.76 -.18 Q-.85 1.25 .18 1.39 Q1.32 .42 .41 -1.41 L-.64 -1.35Z')
  fill(c,'#952017','M-.21 -1.38 Q-1.36 -.04 -.25 1.12 Q.26 1.55 .73 .54 Q1.03 -.61 -.21 -1.38Z')
- fill(c,'#651919','M-.11 1.11 Q-.92 .35 -.46 -.44 L.42 .18 L.46 .92Z')
- fill(c,'#ed9b49','M-.22 -.64 Q-.78 -.18 -.13 .64 Q.06 .87 .39 .36 Q.51 -.3 -.22 -.64Z')
- fill(c,'#ffe6a0','M-.28 -.31 Q-.47 .26 .04 .62 Q.55 .32 .12 -.17Z')
+ fill(c,'#601718','M-.11 1.11 Q-.92 .35 -.46 -.44 L.42 .18 L.46 .92Z')
+ c.globalAlpha=.27+.64*gold+.09*Math.cos(y*1.85)
+ fill(c,'#efa64c','M-.22 -.64 Q-.78 -.18 -.13 .64 Q.06 .87 .39 .36 Q.51 -.3 -.22 -.64Z')
+ fill(c,'#ffd689','M-.28 -.31 Q-.47 .26 .04 .62 Q.55 .32 .12 -.17Z')
  if(gold>0){
   light.globalAlpha=gold
-  fill(light,'white','M-1.06 -.45 Q-.54 -1.72 .52 -1.17 L.96 -.94 Q.43 -1.99 -.37 -1.57Z')
+  const crescent=x%3
+  fill(light,'white',crescent<1?
+   'M-1.12 -.24 Q-.91 -1.86 .11 -1.45 L1.48 -.93 Q.2 -2.24 -.6 -1.97Z':
+   crescent<2?'M-.85 -.97 L-.92 -1.92 L.88 -1.42 Q-.33 -1.42 -.85 -.97Z':
+   'M-1.39 -.69 Q-.97 -1.68 .02 -1.49 L1.06 -1.21 Q.13 -1.93 -.68 -1.79Z')
   light.globalAlpha=gold*.36
   fill(light,'white','M-.2 -.26 Q-.46 .38 .04 .59 Q.31 .38 .12 .04Z')
  }
@@ -87,11 +93,18 @@ export function strawberryPaint(){
  fill(c,'#d83120','M4 8 L11 10 L22 1 L38 9 L41 35 L27 51 L12 47 L7 33 L9 28 L4 23Z')
  fill(c,'#df3723','M14 31 L18 19 L27 16 L27 20 L35 27 Q43 37 29 47 L17 46Z')
  fill(c,'#ee533581','M29 40 Q34 30 28 19 L34 25 L38 36 L32 44Z')
- fill(c,'#a31d19a0','M3 31 L8 35 L11 34 L9 28 L13 26 L8 24 L9 19 L4 21 L1 20Z')
- fill(c,'#9b191b78','M4 14 L11 18 L8 19 L4 18 L1 19 L3 16Z')
- fill(c,'#f4795a6a','M1 25 L4 29 L6 26 L3 27 L1 23Z')
+ fill(c,'#a31d1954','M3 31 L8 35 L11 34 L9 28 L13 26 L8 24 L9 19 L4 21 L1 20Z')
+ fill(c,'#9b191b4d','M4 14 L11 18 L8 19 L4 18 L1 19 L3 16Z')
+ fill(c,'#f4795a4a','M1 25 L4 29 L6 26 L3 27 L1 23Z')
  for(const stroke of glints)fill(light,'#fff',stroke)
+ // Fine flecks between the larger broken reflections.
+ for(const [u,v,r] of [[18.8,39.2,.28],[22.2,36,.23],[26.3,30,.31],
+     [29.3,34,.21],[26.1,25,.17],[10.1,35.1,.22],[29,27,.3],[28.7,18,.23]]){
+  light.beginPath();light.ellipse(u,v,r,r*1.4,.38,0,2*Math.PI);light.fill()
+ }
  for(const pit of pits)seed(c,light,pit)
+ // The well crossing the wrapping meridian continues into the other side.
+ seed(c,light,[96.38,33.63,.68,.12,0])
  // Smaller kernels beyond the turning edge and around the underside.
  for(let row=0;row<6;row++){
   const count=row<1?5:8
