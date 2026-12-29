@@ -87,7 +87,7 @@ def morsel(i,x,y,turn,width,length,h,ax,ay,trim,across,skin_up=False):
 
 def whole_strawberry():
     # Rest on one flank with the pointed end low and the crown turned up.
-    yaw=.56;pitch=.41
+    yaw=-.64;pitch=.43
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
@@ -100,7 +100,7 @@ def whole_strawberry():
     n=64
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
     foot=min(p.z for row in rings for p in row)
-    def plate_point(p):return plated(31+p.x,-79+p.y,p.z-foot)
+    def plate_point(p):return plated(23+p.x,-86+p.y,p.z-foot)
     rows=[]
     along=0
     for j,row in enumerate(rings):
