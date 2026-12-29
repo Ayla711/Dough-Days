@@ -86,16 +86,20 @@ export const fruitFlesh=`
      float axis=abs(uv.x+.085*sin(3.2*uv.y+.42)+.048*dust);
      float core=1.-smoothstep(.025,.28,axis+.34*abs(uv.y-.26)+.047*grain);
      float veil=1.-smoothstep(.51,.99,r+.075*dust+.065*pulp);
-     float strand=cos(21.*uv.y-10.*axis+5.*grain+2.*sin(uv.y*8.));
-     float membrane=smoothstep(.76,.99,strand)*smoothstep(.15,.62,pulp)*veil;
+     float strand=cos(44.*uv.y-26.*axis+9.*grain+7.*dust);
+     float membrane=smoothstep(.54,.98,strand)*smoothstep(.31,.75,pulp)*veil;
      col=mix(vec3(.66,.011,.025),vec3(1.08,.096,.051),veil)*tint;
      col*=.81+.27*pulp+.11*grain;
-     col+=vec3(.22,.11,.06)*membrane;
-     col=mix(col,vec3(1.09,.50,.245)*tint,.82*core);
+     col+=vec3(.135,.058,.034)*membrane;
+     col=mix(col,vec3(1.24,.55,.282)*tint,.89*core);
      // Break the window into a short band on the wet lip and a few
      // white accents where juice beads on the edge of the cut.
      float lip=stripe(r-.856+.04*pulp,.044,soft)*smoothstep(.45,.69,grain);
-     gleam=.39*lip+.54*smoothstep(.81,.90,grain)*smoothstep(.28,.51,pulp);
+     float drop=smoothstep(.733,.805,grain+.11*dust)*smoothstep(.28,.51,pulp);
+     float film=smoothstep(.66,.83,cos(10.*axis+2.4*pulp))*smoothstep(.43,.69,grain);
+     sun=.62+.38*light;
+     col+=vec3(.16,.02,.008)*(.31+grain);
+     gleam=.54*lip+.73*drop+.16*film;
      gleam+=.36*smoothstep(.911,.95,spec)*smoothstep(.53,.63,pulp+.12*dust);
      gleam+=.65*smoothstep(.946,.982,spec)*smoothstep(.54,.75,grain);
    #elif defined(BERRYSKIN)
@@ -116,8 +120,12 @@ export const fruitFlesh=`
      col+=vec3(.16,.014,.004)*smoothstep(-.36,.73,ndl);
      col*=1.-.51*hollow;
      col+=vec3(.37,.099,.022)*stripe(pip-.211,.039,aa)*smoothstep(.05,.16,-local.y);
-     col=mix(col,vec3(.98,.47,.11)*tint,(.71+.28*jitter.y)*(1.-smoothstep(.083-aa,.108+aa,pip)));
-     gleam=.14*flicker+.7*smoothstep(.962,.984,spec+.04*grain)*smoothstep(.09,.25,pip);
+     col=mix(col,vec3(1.,.54,.13)*tint,(.74+.25*jitter.y)*(1.-smoothstep(.083-aa,.108+aa,pip)));
+     // A broad reflection of the bright window breaks at the seed wells.
+     float glazeBand=spec+.044*grain;
+     sun=.67+.33*light;
+     col+=vec3(.097,.005,.001)*grain;
+     gleam=(.095*flicker+.80*smoothstep(.958,.974,glazeBand))*smoothstep(.09,.249,pip);
      gleam+=.5*flicker*stripe(pip-.262,.036,aa)*smoothstep(.05,.21,local.y);
    #elif defined(KIWI)
      float rad=length(uv*vec2(1.15,.92));
