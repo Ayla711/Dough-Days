@@ -408,7 +408,8 @@ export function paint(gltf,meta,scene,renderer){
      #ifdef MAPLE
        // Normal blending with zero alpha preserves the underlying fruit's
        // shape, normals and ink. The syrup paints its own amber rim.
-       geom=vec4(0.);shape=vec4(0.);vessel=vec4(0.);
+       geom=vec4(0.);shape=vec4(0.);
+       vessel=vec4(0.,0.,1.,diffuseColor.a);
      #endif
      #ifdef CLEAR_WALL
        // Cylindrical, view-relative window reflections. Back glass stays transparent.
