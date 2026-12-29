@@ -90,7 +90,7 @@ export const fruitFlesh=`
      // The near edge of the wide window is also visible in the
      // strawberry's skin, just below the leaves.
      #ifdef BERRYSKIN
-       vec3 reflection=normalize(hv+.193*V-.021*right);
+       vec3 reflection=normalize(hv+.16*V+.053*right+.126*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));
      #else
        vec3 reflection=hv;
      #endif
@@ -151,7 +151,7 @@ export const fruitFlesh=`
          vec2 shift=vec2(saltGrain(id+14.),saltGrain(id+39.))-.5;
          vec2 d=vec2(fract(turn)-.5,latitude-row-.5)+shift*vec2(.46,.51);
          d.x+=d.y*(.33*shift.y-.104);
-         d*=vec2(1.55,.82)/(.84+.41*size);
+         d*=vec2(1.6,.89)/(.84+.41*size);
          if(dot(d,d)<dot(local,local)){local=d;variation=size;}
        }
      #else
@@ -172,30 +172,31 @@ export const fruitFlesh=`
      float tone=.72*ndl+.28*N.y+.21*(pulp-.5)+.067*(grain-.5)-.093*hollow;
      float lightSide=smoothstep(.12,.27,tone);
      float rose=(1.-lightSide)*smoothstep(.22,.86,bounce+.42*(pulp-.5));
-     col=mix(vec3(.445,.022,.013),vec3(.723,.037,.021),lightSide);
+     col=mix(vec3(.478,.022,.014),vec3(.709,.032,.02),lightSide);
      col=mix(col,vec3(.856,.049,.028),smoothstep(.57,.68,tone));
-     col+=vec3(.245,.064,.072)*rose+vec3(.106,.016,.022)*facet;
+     col+=vec3(.25,.06,.06)*rose+vec3(.028,.013,.019)*facet;
      col*=mix(.8,1.,ddLight)*(.9+.152*pulp+.044*grain+.044*dust);
      col*=1.-(.17+.52*lightSide)*hollow;
      float seed=1.-smoothstep(.088-aa,.109+aa,pip);
-     float show=mix(.28,1.,lightSide)*(.49+.51*variation);
+     float show=mix(.24,.89,lightSide)*(.48+.52*variation);
      vec3 pipColor=mix(vec3(.67,.214,.056),vec3(1.13,.717,.225),smoothstep(-.052,.066,local.y));
      col=mix(col,pipColor,show*seed);
      float hook=stripe(pip-.201,.055,aa)*smoothstep(.03,.17,-local.y-.69*local.x);
      // Rather than a single specular spot, split the window into tapered,
      // slanted strokes. The red cuts back into the white at each pit.
-     float notch=length(vec2(local.x+.51*local.y,local.y*.57))+.09*local.y;
-     float gap=smoothstep(.138,.268,min(pip,notch)+.026*dust);
-     float ridge=yy+.23*xx+.056*(grain-.5)+.125*hollow;
-     float paneCut=1.-stripe(xx-.37*yy+.067,.034,.037);
-     float flash=stripe(ridge-.026,.041+.078*grain,aaPane)*paneCut
+     float notch=length(vec2(local.x+.37*local.y,local.y*.67))+.081*local.y;
+     float gap=smoothstep(.158,.297,min(pip,notch)+.026*dust);
+     float ridge=yy+.23*xx+.098*(grain-.5)+.145*hollow;
+     float paneCut=1.-stripe(xx-.37*yy+.067,.056,.037);
+     float flash=stripe(ridge-.026,.026+.061*grain,aaPane)*paneCut
                   *smoothstep(-.56,-.28,xx)*(1.-smoothstep(.21,.46,xx));
-     float gliss=stripe(yy+.247+.24*xx,.05+.044*xx,aaPane)*stripe(xx-.082,.34,.10);
-     float slash=stripe(yy-.277+.2*xx,.043,aaPane)*stripe(xx+.18,.27,.11);
+     float gliss=stripe(yy+.262+.17*xx,.029+.033*grain,aaPane)
+                  *stripe(xx-.023,.29,.083)*smoothstep(.22,.48,grain);
+     float slash=stripe(yy-.254+.2*xx,.034,aaPane)*stripe(xx+.18,.27,.11);
      float pin=1.-smoothstep(.049,.097,length(vec2(xx-.325,yy-.11)));
      gleam=facet*gap*(flash+.94*gliss+slash+pin);
-     gleam+=.93*shoulder*smoothstep(.42,.63,grain);
-     gleam+=hook*(.06+.27*lightSide+.83*facet)*(.44+.64*variation);
+     gleam+=.79*shoulder*smoothstep(.47,.71,grain);
+     gleam+=hook*(.04+.23*lightSide+.89*facet)*(.44+.64*variation);
      gleam+=seed*facet*.33;
    #elif defined(KIWI)
      float rad=length(uv*vec2(1.15,.92));
