@@ -121,7 +121,7 @@ def whole_strawberry():
     # Rest on one flank with the pointed end low and the crown turned up.
     # The long axis points away from the diner, opening the window-lit
     # shoulder to the camera. One flank fills out sooner than the other.
-    yaw=2.27;pitch=.49
+    yaw=2.56;pitch=.47
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
@@ -134,12 +134,13 @@ def whole_strawberry():
     n=64
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
     foot=min(p.z for row in rings for p in row)
-    def plate_point(p):return plated(5+p.x,-97.5+p.y,p.z-foot)
+    cx,cy=4,-104.5
+    def plate_point(p):return plated(cx+p.x,cy+p.y,p.z-foot)
     # Check the outside of the berry against the rise from the flat well
     # to the first two rings of the china relief (serving.py).
     for row in rings:
         for v in row:
-            radius=math.hypot(5+v.x,-97.5+v.y)
+            radius=math.hypot(cx+v.x,cy+v.y)
             assert radius<124 and v.z-foot>=max(0.,(radius-116)*.125,(radius-120)*.325+.5),radius
     rows=[]
     along=0
@@ -152,13 +153,13 @@ def whole_strawberry():
     for i,a in enumerate([.16,1.02,1.97,2.84,3.93,4.79,5.78]):
         lines=[]
         bend=.23*sin(3.4*i+.5)
-        for j,(r,z,w) in enumerate([(1,14.7,1),(4,16.7,2.7),(7,17.7,4.),
-                                  (11,17.4,3.25),(15,16.2,1.9),(19,14.6,.08)]):
+        for j,(r,z,w) in enumerate([(1,14.7,1),(4,16.7,2.7),(7,17.65,4.1),
+                                  (11,17.45,4.05),(15,15.5,2.55),(18.4,12.4,.08)]):
             t=j/5
             direction=a+bend*t*t
             side=-across*sin(direction)+up*cos(direction)
             lines.append([plate_point(place(direction,r+t*t*2.7*cos(1.9*i),
-                            z+t*t*3.5*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
+                            z+t*t*2.7*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
                           for v in [-1,-.36,0,.38,1]])
         option(sheet('Strawberry calyx',lines,'calyxTip' if i%3==1 else 'calyx',.32),key)
     option(tube('Strawberry calyx stem',[plate_point(axis*z+up*u+across*v)
