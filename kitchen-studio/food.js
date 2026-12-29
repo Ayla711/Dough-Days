@@ -148,7 +148,8 @@ export const fruitFlesh=`
      // golden kernels and their dark wells attached even in shade.
      vec2 st=uv/vec2(96.,60.);
      vec3 paint=texture2D(berryColour,st).rgb;
-     float ink=texture2D(berryLight,st).r;
+     vec2 daub=st+vec2(pulp-.5,grain-.5)*vec2(.005,.004);
+     float ink=texture2D(berryLight,daub).r;
      float tilt=ndl+.23*(pulp-.48)+.115*(grain-.45);
      float shade=1.-smoothstep(.19,.37,tilt);
      float blush=1.-smoothstep(.15,.54,facing);
@@ -157,10 +158,11 @@ export const fruitFlesh=`
      col+=vec3(.24,.058,.056)*blush*shade*smoothstep(.18,.46,pulp);
      col+=vec3(.055,.018,.012)*smoothstep(.63,.8,tilt);
      float glass=smoothstep(.39,.86,spec+.05*(grain-.48));
-     float white=smoothstep(.01,.91,ink)*mix(.26,1.,glass)*(.39+.61*sun);
-     float haze=textureLod(berryLight,st,4.1).r;
-     col+=vec3(.33,.19,.15)*haze*glass;
-     col=mix(col,vec3(1.18,1.1,1.04),white);
+     float white=smoothstep(.008,.965,ink)*mix(.26,1.,glass)*(.39+.61*sun);
+     float haze=textureLod(berryLight,daub,3.9).r;
+     white=mix(white,textureLod(berryLight,daub,2.25).r*glass,.16);
+     col+=vec3(.40,.22,.184)*haze*glass;
+     col=mix(col,vec3(1.12,1.025,.981),white);
      // A thin second reflection follows the turning edge of the fruit.
      gleam=.53*shoulder*smoothstep(.47,.65,grain)*smoothstep(.52,.8,pulp);
      edge=.35;
