@@ -63,7 +63,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[012345678])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0-9])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -144,7 +144,13 @@ async function checkBouquet(){
    const pos=doc.accessors[prim.attributes.POSITION]
    assert(pos.count>1000 && pos.min.every((x,i)=>x<pos.max[i]))
    assert.equal(pos.count,doc.accessors[prim.attributes.NORMAL].count)
-   assert.equal(doc.materials[prim.material].name,n.extras.finish)
+   const mat=doc.materials[prim.material]
+   assert.equal(mat.name,n.extras.finish)
+   const alpha=mat.pbrMetallicRoughness.baseColorFactor[3]
+   if(mat.name==='maple'){
+     assert.equal(mat.alphaMode,'BLEND')
+     assert(alpha>0 && alpha<1)
+   }else assert.equal(alpha,1)
  }
  await p.uncheck('#maple');await finishes('powder')
  await p.selectOption('#recipe','Cheese')
@@ -275,7 +281,7 @@ async function checkBouquet(){
  }
  await p.click('#compare')
  for(const id of ['Jam','Preserve','Peanut','Lemon','C']){
-  const shot=id+'-serve',version=id==='C'?'1516':['Peanut','Lemon'].includes(id)?'1518':'1517'
+  const shot=id+'-serve',version=id==='C'?'1516':id==='Peanut'?'1519':id==='Lemon'?'1518':'1517'
   await p.selectOption('#jump',shot)
   await p.waitForSelector('a#model[href$="stage=serve&view=C'+(id==='C'?'':'&recipe='+id)+'"]')
   assert.equal(await p.innerText('#compare'),'对比 15.'+version.slice(2))
@@ -293,7 +299,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.18 comparisons with 15.19, keyboard and mobile OK')
+ console.log('14.6 to 15.19 comparisons with 15.20, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

@@ -74,7 +74,7 @@ function drizzle({height,point}){
    const slope=Math.abs(tangent.y)
    const pool=1-T.MathUtils.smoothstep(bed[i]-.04*x,26,31)
    const flow=drop?1:1+.076*Math.sin(i*.103)+.036*Math.sin(i*.27+.3)
-   const width=drop?1.22:(.91+.36*pool)*(1-.31*slope)
+   const width=drop?1.46:(1.28+.24*pool)*(1-.39*slope)
    const radius=.001*z*flow*width
    const flat=.69-.23*pool+.29*slope
    if(i)phase+=1000*centre[i].distanceTo(centre[i-1])
