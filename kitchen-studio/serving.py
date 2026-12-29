@@ -2,8 +2,8 @@
 pal.update(porcelain='ffefce',figSkin='673449',pith='ffddb0',paste='a9b44e',crumbGold='c8803e',
            shell='80492d',nut='bdd15c',kernel='e3dd80',fresh='599045',tip='8aa545',rib='bcc960')
 # Dry stretch of maple between the cutting board and the coffee saucer.
-setting=(424,-140,900)
-turn=rad(17)
+setting=(425,-103,900)
+turn=rad(82)
 group('Plate','花口陶盘',setting,'serve',desc='奶白釉下的青绿叶纹，口沿随十二道浅花瓣起伏。')
 root.rotation_euler.z=turn
 def plate():

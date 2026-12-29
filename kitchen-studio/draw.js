@@ -92,7 +92,7 @@ export function paint(gltf,meta,scene,renderer){
    if(joint&&key==='Room')defs.GLAZE_TILE=1
    if(key==='Camomile')defs.BLOOMS=1
    if(key==='Butter')defs.BUTTER=1
-   if(key==='Linen'||key==='Napkin'||name==='tex_kneading')defs.GROUND=1
+   if(key==='Linen'||name==='tex_kneading')defs.GROUND=1
    if(name==='tex_kneading'||name==='tex_maple')defs.COUNTER=1
    if(name==='tex_maple')defs.SIDE=1
    if(key==='Vista')defs.SKY=1

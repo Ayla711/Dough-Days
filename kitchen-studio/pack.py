@@ -26,7 +26,7 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
     assert len(scene['cameras']) == 6 and 'View C' in names
     assert ('Pin' in names) == (filename!='Dough-Days-Serve.glb')
     assert ('PinServe' in names) == ('Remainder' in required)
-    assert ('Napkin' in names) == ('Remainder' in required)
+    assert 'Napkin' not in names
     assert 'Drying towel' not in names and 'Case' not in names
     for key,count in [('S hook',6),('Hanging linen',2),('Grate finger',16),('Burner cover',4),('Pull',10)]:
         assert sum(n.split('.')[0]==key for n in names)==count, key
@@ -92,10 +92,6 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     def interval(r,j):
         c,d=float(r[j]),.5*float(r[j+3])
         return c-d,c+d
-    # Keep the far fold of the serving linen clear of the salt jar.
-    for r in geometry.values():
-        if r[1]=='条纹餐巾':
-            assert interval(r,4)[1] < interval(geometry['Glass Salt'],4)[0]-.5
     assert interval(dish,3)[0]>27 and interval(dish,3)[1]<60 and interval(dish,4)[0]>-40
     assert min(float(r[-2]) for r in geometry.values() if r[0]=='serve' and r[1]=='擀面杖')==90
     for r in geometry.values():

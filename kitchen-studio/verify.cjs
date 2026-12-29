@@ -42,7 +42,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[012])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0123])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -90,10 +90,10 @@ async function checkBouquet(){
  for(const part of ['Camomile','Butter']){await p.click('[data-part="'+part+'"]');await frame('all','rise',part)}
  await p.selectOption('#objects','Rim');await p.click('#inspect');await frame('all','rise','Rim')
  await p.click('[data-step=serve]');await frame('C','serve')
- assert.equal(await p.innerText('#angle'),'俯角 44°')
+ assert.equal(await p.innerText('#angle'),'俯角 35°')
  const shot=await p.locator('#display').boundingBox()
  assert(Math.abs(shot.width/shot.height-1.5)<.005)
- assert.equal(await p.locator('#objects option[value=Napkin]').count(),1)
+ assert.equal(await p.locator('#objects option[value=Napkin]').count(),0)
  assert.equal(await p.locator('#objects option[value=PinServe]').count(),1)
  assert.equal(await p.locator('#objects option[value=Pin]').count(),0)
  await p.click('[data-view=B]');await frame('B','serve')
@@ -211,9 +211,9 @@ async function checkBouquet(){
  await p.click('#compare')
  await p.selectOption('#jump','C-serve')
  await p.waitForSelector('a#model[href$="stage=serve&view=C"]')
- assert.equal(await p.innerText('#compare'),'对比 15.12')
+ assert.equal(await p.innerText('#compare'),'对比 15.13')
  await p.click('#compare')
- await p.locator('#old[src$="1512-C-serve.jpg"]').evaluate(img=>img.decode())
+ await p.locator('#old[src$="1513-C-serve.jpg"]').evaluate(img=>img.decode())
  await fit()
  await p.click('#compare')
  for(const k of shapes){
@@ -225,7 +225,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.12 comparisons with 15.13, keyboard and mobile OK')
+ console.log('14.6 to 15.13 comparisons with 15.14, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
