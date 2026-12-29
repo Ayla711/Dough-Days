@@ -132,7 +132,7 @@ export const decorate = `
    float trail=smoothstep(.73,.94,cos(swipe*.39+.44*dust))*(.6+.4*sin(x*.17));
    col*=vec3(1.02,1.06,.82)*(.93+.22*dust+.085*sin(swipe*1.84));
    col+=vec3(.224,.179,.056)*(trail+.76*smoothstep(.91,.971,spec))*max(.08,light);
-   col*=.64+.36*smoothstep(20.,24.,p.z);
+   col*=.64+.36*smoothstep(20.,24.,p.z-.020*x);
    col*=1.-.47*smoothstep(.32,.4,dust);
    edge=.44;
   #endif
