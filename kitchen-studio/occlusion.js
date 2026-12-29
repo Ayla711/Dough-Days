@@ -59,7 +59,7 @@ export function bouquetOcclusion(groups,bounds,sun){
 }
 
 // Reuse the exact triangle projection for small contact shadows at breakfast.
-function projector(meshes,left,back,y0,w,pitch){
+export function projector(meshes,left,back,y0,w,pitch){
  return function raster(scale,dx,dz,low,high){
   const density=scale/pitch
   for(const {geometry:g} of meshes){
@@ -119,7 +119,7 @@ export function servingOcclusion(toast,plate,sun){
   // Each receiver has its own height. A garnish projects onto porcelain,
   // fruit onto the spread, and the spread onto the open crumb.
   for(const [channel,above,pattern] of [[0,.010,/^garnish:/],[1,.035,/^(fruit|herb):/],[2,.031,/^spread:/]]){
-   const meshes=visible.filter(m=>pattern.test(m.userData.topping))
+   const meshes=visible.filter(m=>m.userData.flake ? channel===0 : pattern.test(m.userData.topping))
    if(!meshes.length)continue
    const cast=projector(meshes,left,back,plate.min.y+above,w,pitch)
    for(const [oblique,radius,weight] of [[0,2,.64],[1,1,.36]]){

@@ -16,6 +16,8 @@ const recipes={
  Peanut:plate('peanut','banana','fig'),
  Preserve:plate('preserve','strawberry','mint')
 }
+const finishes={maple:'枫糖浆',powder:'糖粉'}
+const defaults={Peanut:['maple'],Lemon:['powder']}
 const title=recipe=>choices.spread[recipe.spread]+' · '+choices.fruit[recipe.fruit]
-const captions=Object.fromEntries(Object.entries(recipes).map(([key,recipe])=>[key,title(recipe)]))
-module.exports={choices,recipes,title,captions}
+const captions=Object.fromEntries(Object.entries(recipes).map(([key,recipe])=>[key,[title(recipe),...(defaults[key]||[]).map(id=>finishes[id])].join(' · ')]))
+module.exports={choices,recipes,title,captions,finishes,defaults}

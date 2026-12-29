@@ -36,9 +36,9 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1518').then(r=>r.json()),data||fetch('stages.glb?v=1518').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1519').then(r=>r.json()),data||fetch('stages.glb?v=1519').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
- const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
  const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[95,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
@@ -60,6 +60,7 @@ async function start(){
    const a=cam.position.clone().sub(ctrl.target).normalize()
    $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
    canvas.dataset.recipe=menu.id
+   canvas.dataset.finishes=menu.decorations.map(m=>m.userData.finish).join(',')
    canvas.dataset.part=part||'';canvas.dataset.ready=view+'-'+step
    $('#status').hidden=true;$('#tags').replaceChildren()
    if($('#labels').checked)for(const id of ['Camomile','Butter','Salt','Pot','Tea',step==='serve'?'PinServe':'Pin',stageKey[step]]){
@@ -98,6 +99,7 @@ async function start(){
   $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
  }
  function updatePlate(){
+  dress(menu.finishes)
   const obj=meta.parts.Tartine
   obj.title=menu.label;obj.info=menu.info
   const label=select.querySelector('option[value="Tartine"]')
@@ -106,10 +108,10 @@ async function start(){
   for(const child of groups.Tartine.children)if(child.visible)dims.expandByObject(child)
  }
  $('#glb').addEventListener('click',event=>{
-  if(step!=='serve'||menu.id==='C')return
+  if(step!=='serve'||(menu.id==='C'&&!menu.decorations.length))return
   event.preventDefault()
   const link=document.createElement('a')
-  link.href=URL.createObjectURL(servingModel(source,menu.selection))
+  link.href=URL.createObjectURL(servingModel(source,menu.selection,menu.decorations))
   link.download='Dough-Days-'+menu.id+'.glb';link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  })

@@ -4,10 +4,15 @@
 @media(max-width:850px){header{height:56px;gap:10px;padding:0 12px}header a{font-size:12px}header span{display:none}h1{font-size:22px}.dl{padding:7px 9px}main{display:block}aside{border-top:1px solid var(--rule);padding:12px 18px;gap:10px}aside h2{margin:0}.tools button{padding:6px}#display{height:clamp(240px,70vw,65vh);min-height:0}#views{font-size:13px;margin:9px auto}nav button{padding:6px 9px}footer{padding:6px 14px;font-size:11px}footer button{padding:4px 9px}#detail{min-height:0}}
 #breakfast{padding-bottom:10px;border-bottom:1px solid var(--rule)}
 #breakfast label{font-size:13px;color:#755438;display:flex;align-items:center;gap:9px}
-#breakfast label+label{margin-top:6px}
+#breakfast>label+label{margin-top:6px}
 #breakfast select{width:0;flex:1;padding:5px 7px;border-radius:9px;color:var(--ink)}
-#breakfast input{accent-color:var(--sage);margin-left:36px}
-#breakfast label:last-child{min-height:26px}
+#finishes{display:flex;gap:5px;margin-top:10px}
+#finishes label{cursor:pointer;justify-content:center;flex:1 0 auto;border-radius:9px;gap:4px;font-size:12px;min-height:34px;border:1px solid #e1d4c2;background:#fffaf3;transition:background .14s}
+#finishes label:hover{border-color:#9e927b}
+#finishes label:has(:checked){background:#e7eddf;border-color:#acb99e;color:var(--sage)}
+#finishes label:has(:focus-visible){outline:2px solid var(--sage);outline-offset:1px}
+#finishes input{accent-color:var(--sage);margin:0;width:13px;height:13px;cursor:pointer}
+@media(max-width:850px){#finishes label{min-height:40px;font-size:13px}}
 @media(min-width:851px){body:has(#breakfast:not([hidden])) main{height:max(610px,calc(100svh - 70px))}
 body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}}
 /* Match the 3:2 Blender frame even on ultrawide screens. */

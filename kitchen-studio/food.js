@@ -178,3 +178,46 @@ export const fruitFlesh=`
  }
 #endif
 `
+
+// Liquid picks up narrow window reflections. The thin side of the bead
+// transmits gold, while its rolled shadow edge stays burnt caramel.
+export const lastTouches=`
+#ifdef MAPLE
+ {
+  float rim=1.-smoothstep(.11,.52,facing);
+  float lit=smoothstep(.08,.48,ndl+.067*dust);
+  float pool=smoothstep(.2,.77,N.y);
+  vec3 body=mix(vec3(.32,.062,.007),vec3(.76,.224,.018),lit);
+  body+=vec3(.14,.038,.001)*pool+vec3(.13,.063,.007)*rim;
+  col=body*tint*(.98+.12*dust);
+  float flick=smoothstep(.77,.82,spec)*smoothstep(.26,.57,bloom(.216*p));
+  float slash=smoothstep(.933,.97,spec+.07*dust);
+  col+=vec3(1.,.91,.65)*(.56+.44*light)*(.17*flick+.86*slash);
+  col+=vec3(.39,.17,.019)*smoothstep(.69,.83,ndl)*rim;
+  edge=.31;
+ }
+#endif
+#ifdef ICING
+ col=mix(vec3(.765,.639,.54),vec3(1.22,1.15,1.06),smoothstep(-.05,.40,N.y));
+ col*=.88+.12*light;
+ edge=.004;
+#endif
+#if defined(DUSTABLE)
+ if(powdered>.5 && N.y>.14){
+   vec2 xy=mat2(.9934,.11475,-.11475,.9934)*p.xy;
+   vec2 st=xy*vec2(.019,.036);
+   float patch=max(max(1.-length(st-vec2(-1.,-.29)),1.-length(st-vec2(.56,-.61))),
+                   max(.91-length(st-vec2(-.24,.71)),.86-length(st-vec2(1.24,.1))));
+   float flour=bloom(p*.167);
+   float scatter=bloom(p*1.17);
+   float specks=saltGrain(floor(p*2.3));
+   float field=patch+.84*flour+.22*dust;
+   float drift=smoothstep(.51,1.38,field);
+   float clump=smoothstep(1.46,1.63,field+.68*scatter+.32*specks);
+   float grains=smoothstep(.72,.92,scatter+.21*specks);
+   float cover=drift*(.115+.74*clump+.68*grains);
+   vec3 white=mix(vec3(.79,.71,.67),vec3(1.25,1.18,1.07),.37+.63*light);
+   col=mix(col,white,clamp(cover*smoothstep(.18,.84,N.y),0.,.98));
+ }
+#endif
+`

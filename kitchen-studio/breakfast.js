@@ -1,4 +1,4 @@
-import {freshCuts,spreads,fruitFlesh,preserves} from './food.js'
+import {freshCuts,spreads,fruitFlesh,preserves,lastTouches} from './food.js'
 // Glazes, painted borders and fillings share one window. Form coordinates
 // live in millimetres; only edge widths and antialiasing use the viewport.
 export function breakfast(key,name,slot,defs){
@@ -12,6 +12,9 @@ export function breakfast(key,name,slot,defs){
  }
  if(key==='Tartine'){
   defs.PLATED=1
+  if(name==='maple')defs.MAPLE=1
+  if(name==='powder')defs.ICING=1
+  if(['crumbRusk','crumbFlake','crumbSoft'].includes(name))defs.NUT=1
   if(freshCuts.includes(name))defs.CUT_FRUIT=defs[name.toUpperCase()]=1
   if(spreads.includes(name)){
    defs.SPREAD=spreads.indexOf(name)+1
@@ -165,6 +168,7 @@ export const decorate = `
    #endif
    col+=vec3(.78,.53,.3)*glaze;
   #endif
+  ${lastTouches}
  }
 #endif
 `

@@ -1,3 +1,4 @@
+import {finishing} from './finishing.js'
 import {freshCuts} from './food.js'
 import {breakfast,decorate} from './breakfast.js'
 import {millwork} from './kitchenFinish.js'
@@ -67,8 +68,13 @@ export function paint(gltf,meta,scene,renderer){
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
   })
-  for(const {src,items,joint,topping,slot} of by.values()){
-   const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
+  if(key==='Tartine'){
+   for(const [slot,color] of [['maple',0xc46a13],['powder',0xfff9ed]]){
+    by.set(slot,{src:{name:slot,color:new T.Color(color),userData:{}},slot,finish:slot})
+   }
+  }
+  for(const {src,items,joint,topping,slot,finish} of by.values()){
+   const geo=finish?new T.BufferGeometry():mergeGeometries(items),name=src.name,glass=name==='glass'
    const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
    if(mat.map)mat.map.anisotropy=4
    mat.shadowSide=key==='Camomile'||key==='Room'?T.DoubleSide:T.BackSide
@@ -78,6 +84,9 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    breakfast(key,name,slot,defs)
+   const flake=['crumbRusk','crumbFlake','crumbSoft'].includes(name)
+   if(key==='Tartine'&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
+      /^(fruit|spread):/.test(topping)))defs.DUSTABLE=1
    if(joint)defs.JOINERY=1
    if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
     defs.CUPBOARD=1
@@ -173,6 +182,7 @@ export function paint(gltf,meta,scene,renderer){
       uniform vec4 inkArea;
       uniform mat4 toObject;
       #if defined(DINNER) || defined(PLATED)
+       uniform float powdered;
        uniform sampler2D tabletop;
        uniform vec4 plateArea;
       #endif
@@ -373,7 +383,7 @@ export function paint(gltf,meta,scene,renderer){
      // Separate per-jar coverage keeps the transparent shoulder and the
      // overlapping jars independent of the opaque depth behind the glass.
      shape=inkArea;
-     #ifdef NUT
+     #if defined(NUT) || defined(ICING)
        // The fine scatter picks up only a fraction of the pen pressure.
        if(pos.y<.92)shape=vec4(.0,1.,.0,.0);
      #endif
@@ -454,11 +464,19 @@ export function paint(gltf,meta,scene,renderer){
    }
    const mesh=new T.Mesh(geo,mat)
    if(topping)mesh.userData.topping=topping
+   if(flake)mesh.userData.flake=true
+   if(finish){mesh.userData.finish=finish;mesh.visible=false}
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
+ }
+ const regenerate=finishing(groups.Tartine,bounds.Plate)
+ u.powdered={value:0}
+ function dress(options){
+  u.powdered.value=Number(options.powder)
+  regenerate(options)
  }
  const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)
  u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
@@ -476,5 +494,5 @@ export function paint(gltf,meta,scene,renderer){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
 }
