@@ -66,76 +66,107 @@ export const preserves=`
 #endif
 `
 
+// Fruit pigments and window reflections. Keep the sharp white marks
+// separate from the larger, paler light planes under them.
 export const fruitFlesh=`
 #ifdef CUT_FRUIT
  {
    vec2 uv=cutUv;
    float angle=atan(uv.y,uv.x);
    float r=length(uv);
-   float ring=r+.014*sin(7.*angle)+.026*dust;
+   float ring=r+.014*sin(7.*angle)+.018*dust;
    float soft=clamp(.48*length(fwidth(uv)),.008,.072);
-   float sun=.16+.84*light;
-   float gleam=.19*smoothstep(.88,.91,spec)+.46*smoothstep(.966,.98,spec);
    float grain=bloom(.24*p);
-   float raylets=sin(47.*angle+2.*sin(angle*6.)+3.*r+.53*dust);
+   float pulp=bloom(.117*p);
+   float sun=.46+.54*ddLight;
+   float gleam=0.;
+   float plane=smoothstep(.11,.22,ndl+.11*(pulp-.5));
+   float bounce=1.-smoothstep(.14,.53,facing);
    edge=.64;
+   #if defined(BERRYSKIN) || defined(BLUEBERRY)
+     // An irregular, curved pair of panes, in half-vector space. The
+     // highlight rolls with the camera but stays on the lit shoulder.
+     vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+     vec3 vertical=normalize(cross(hv,right));
+     vec2 pane=vec2(dot(N,cross(vertical,hv)),dot(N,vertical));
+     float xx=pane.x+.085*(pulp-.5);
+     float yy=pane.y+.55*xx*xx-.29*xx+.09*(grain-.5)+.022*dust;
+     float aaPane=clamp(.44*fwidth(yy),.011,.062);
+     float facet=smoothstep(.776,.83,spec+.09*(pulp-.5));
+     float shoulder=smoothstep(.27,.63,ndl)*bounce;
+   #else
+     // On knife cuts the window stretches into crescents of juice on
+     // the lip. Project the window direction into each cut's own UVs.
+     vec2 windowDir=(viewMatrix*vec4(ray,0.)).xy;
+     vec2 toward=normalize(dFdx(uv)*windowDir.x+dFdy(uv)*windowDir.y+vec2(.00001));
+     float front=dot(uv,toward)/max(.012,r);
+     float glisten=spec+.095*(pulp-.5);
+     float wet=smoothstep(.44,.62,grain+.14*dust);
+     float raylets=sin(47.*angle+2.*sin(angle*6.)+3.*r+.53*dust);
+   #endif
    #ifdef STRAWBERRY
-     // A tapered, pale pith runs from the stem hollow down the cut.
-     // Fibres fan out towards the skin and disappear in the wet outer rim.
-     float pulp=bloom(.128*p);
-     float axis=abs(uv.x+.044*sin(uv.y*4.3+.56)+.054*dust);
+     // The cream pith fans out into fine pink fibres. Save paper-white
+     // for the edge of the cut and patches of juice on the red flesh.
+     float axis=abs(uv.x+.044*sin(uv.y*4.3+.56)+.038*dust);
      float width=.051+.271*smoothstep(-.58,.69,uv.y);
      float core=(1.-smoothstep(.24*width,1.21*width,axis+.063*(pulp-.51)))
               *smoothstep(-.55,.1,uv.y)*(1.-smoothstep(.66,.88,r));
      float strand=sin(atan(uv.y-.19,axis+.028)*26.+1.4*grain+2.9*dust+2.*r);
-     float veil=1.-smoothstep(.48,.95,r+.046*dust+.04*strand);
+     float veil=1.-smoothstep(.48,.94,r+.046*dust+.04*strand);
      float membrane=smoothstep(.35,.94,strand)*smoothstep(.16,.72,pulp)*veil;
-     col=mix(vec3(.64,.01,.021),vec3(1.15,.115,.068),veil)*tint;
-     col*=.83+.26*pulp+.085*grain;
-     col+=vec3(.17,.108,.066)*membrane;
-     col=mix(col,vec3(1.19,.645,.408)*tint,.85*core);
-     // Break the window into a short band on the wet lip and a few
-     // white accents where juice beads on the edge of the cut.
-     float lip=stripe(r-.856+.04*pulp,.044,soft)*smoothstep(.45,.69,grain);
-     float drop=smoothstep(.733,.805,grain+.11*dust)*smoothstep(.28,.51,pulp);
-     float film=smoothstep(.66,.83,cos(10.*axis+2.4*pulp))*smoothstep(.43,.69,grain);
-     sun=.62+.38*light;
-     col+=vec3(.16,.02,.008)*(.31+grain);
-     gleam=.5*lip+.64*drop+.093*film;
-     gleam+=.25*smoothstep(.933,.971,spec)*smoothstep(.53,.63,pulp+.12*dust);
-     gleam+=.58*smoothstep(.954,.987,spec)*smoothstep(.59,.78,grain);
+     col=mix(vec3(.61,.008,.017),vec3(1.07,.093,.052),veil);
+     col*=.83+.23*pulp+.045*grain;
+     col+=vec3(.18,.092,.052)*membrane;
+     col=mix(col,vec3(1.15,.68,.45),.86*core);
+     col*=mix(vec3(.66,.44,.55),vec3(1.,.98,.95),plane)*mix(.76,1.,ddLight);
+     float lip=stripe(r-.85+.034*pulp,.045,soft)*smoothstep(.25,.69,front+.35*grain);
+     float shine=smoothstep(.46,.63,grain+.15*strand)*smoothstep(.26,.59,pulp);
+     float film=smoothstep(.84,.93,glisten)*smoothstep(.26,.44,front+.37*grain);
+     col+=vec3(.21,.056,.034)*film;
+     float slash=stripe(r-.69+.045*strand,.056,soft)*shine;
+     float juice=smoothstep(.73,.81,grain+.12*dust)*smoothstep(.29,.56,pulp);
+     gleam=.98*lip*(.18+.82*wet)+.74*slash+juice*.83;
+     gleam+=.74*smoothstep(.91,.98,glisten)*shine*smoothstep(.39,.8,r);
    #elif defined(BERRYSKIN)
-     // Staggered dimples on a curved skin, with the light catching the
-     // lower rim of each seed well. UV distances are in millimetres.
-     vec2 field=uv/vec2(4.8,4.18);
+     // Fewer, more legible seed wells. Each seed breaks the window
+     // streak, with a dark socket and a short reflected hook opposite.
+     vec2 field=uv/vec2(6.,5.27);
      field.x+=.5*mod(floor(field.y),2.);
      vec2 cell=floor(field);
      vec2 jitter=fract(sin(vec2(dot(cell,vec2(7.37,5.73)),dot(cell,vec2(3.43,9.31))))*911.32);
-     vec2 local=fract(field)-.5+.23*(jitter-.5);
-     local.x+=local.y*(jitter.x-.5)*.52;
-     local*=vec2(1.19,.74);
+     vec2 local=fract(field)-.5+.27*(jitter-.5);
+     local.x+=local.y*(jitter.x-.5)*.65;
+     local*=vec2(1.2,.85);
      float pip=length(local);
-     float aa=clamp(fwidth(pip)*.5,.026,.094);
-     float hollow=1.-smoothstep(.09,.285,pip);
-     float flicker=smoothstep(.77,.95,spec+.1*grain);
-     col*=.79+.31*grain+.09*dust;
-     col+=vec3(.16,.014,.004)*smoothstep(-.36,.73,ndl);
-     col*=1.-.51*hollow;
-     col+=vec3(.37,.099,.022)*stripe(pip-.211,.039,aa)*smoothstep(.05,.16,-local.y);
-     col=mix(col,vec3(1.,.54,.13)*tint,(.74+.25*jitter.y)*(1.-smoothstep(.083-aa,.108+aa,pip)));
-     // A broad reflection of the bright window breaks at the seed wells.
-     float glazeBand=spec+.044*grain;
-     sun=.67+.33*light;
-     col+=vec3(.097,.005,.001)*grain;
-     gleam=(.069*flicker+.74*smoothstep(.971,.99,glazeBand))*smoothstep(.09,.249,pip);
-     gleam+=.5*flicker*stripe(pip-.262,.036,aa)*smoothstep(.05,.21,local.y);
+     float aa=clamp(fwidth(pip)*.45,.022,.086);
+     float hollow=1.-smoothstep(.12,.245+aa,pip);
+     float glow=smoothstep(.56,.66,ndl+.18*(pulp-.5));
+     col=mix(vec3(.42,.008,.015),vec3(.79,.024,.018),plane);
+     col=mix(col,vec3(.99,.052,.026),glow*.87);
+     col+=vec3(.19,.043,.052)*facet;
+     col+=vec3(.21,.026,.046)*bounce*(1.-plane);
+     col*=mix(.74,.99,ddLight)*(.91+.15*pulp+.05*grain);
+     col*=1.-.59*hollow;
+     float seed=1.-smoothstep(.092-aa,.108+aa,pip);
+     col=mix(col,mix(vec3(.68,.196,.04),vec3(1.16,.72,.245),.31+.63*plane),seed*(.72+.26*jitter.y));
+     float hook=stripe(pip-.218,.047,aa)*smoothstep(.052,.19,-local.y-.53*local.x);
+     float gap=smoothstep(.143,.283,pip+.018*dust);
+     float arc=stripe(yy+.039+.075*hollow,.083+.04*grain,aaPane)*smoothstep(-.47,-.28,xx)*(1.-smoothstep(.245,.42,xx));
+     float nick=stripe(yy-.182,.049,aaPane)*stripe(xx+.119,.172,.06);
+     float dotLight=1.-smoothstep(.057,.098,length(vec2(xx-.34,yy-.118)));
+     gleam=facet*gap*(arc+nick+dotLight)+.88*shoulder*smoothstep(.41,.59,grain);
+     gleam+=hook*(.16+.85*facet)*smoothstep(.18,.58,jitter.x+.4*plane);
+     gleam+=seed*facet*.34;
    #elif defined(KIWI)
      float rad=length(uv*vec2(1.15,.92));
      float fibre=.57+.25*raylets+.18*sin(83.*angle+r*4.);
-     float pale=1.-smoothstep(.16,.65,rad-.21*fibre);
-     col*=.83+.23*fibre+.17*dust;
-     col=mix(col,vec3(.91,.94,.43)*tint,.87*pale);
-     col=mix(col,vec3(.994,.973,.68)*tint,1.-smoothstep(.23,.29,rad+.045*dust));
+     float pale=1.-smoothstep(.17,.64,rad-.21*fibre);
+     float cut=smoothstep(.28,.74,N.y);
+     col=mix(vec3(.109,.23,.028),vec3(.43,.68,.043),.34*plane+.66*cut);
+     col*=.76+.35*fibre+.12*grain;
+     col=mix(col,vec3(.88,.968,.235),.82*pale);
+     col=mix(col,vec3(.985,.958,.61),1.-smoothstep(.22,.28,rad+.035*dust));
+     col*=mix(vec3(.72,.73,.51),vec3(.995,.98,.93),.57*plane+.43*ddLight);
      // Offset double row of tear-shaped seeds, with lighter sheaths.
      for(int j=0;j<2;j++){
       float n=float(j);
@@ -143,38 +174,51 @@ export const fruitFlesh=`
       float rr=rad-.435-n*.126-.044*sin(floor(theta)*5.39+n);
       float seed=length(vec2((fract(theta)-.5)*(.18+.44*rr),rr*.51));
       col=mix(col,vec3(.909,.925,.36)*tint,.57*(1.-smoothstep(.031,.056+soft,seed)));
-      col=mix(col,vec3(.033,.022,.013),1.-smoothstep(.017,.024+.57*soft,seed));
+      col=mix(col,vec3(.036,.022,.013),1.-smoothstep(.017,.024+.57*soft,seed));
      }
-     col=mix(col,vec3(.24,.34,.027)*tint,.57*smoothstep(.87,.99,ring));
-     col+=vec3(.19,.18,.06)*smoothstep(.30,.42,dust);
-     gleam*=.42;
+     col=mix(col,vec3(.144,.29,.019)*tint,.68*smoothstep(.89,1.07,ring));
+     float dew=smoothstep(.55,.81,front+.29*grain);
+     float pool=smoothstep(.78,.9,glisten)*smoothstep(.4,.51,grain+.16*fibre);
+     col+=vec3(.198,.178,.066)*pool;
+     gleam=stripe(ring-.842,.043,soft)*dew*(.15+.85*wet);
+     gleam+=.82*stripe(ring-.724,.032,soft)*dew*smoothstep(.48,.79,pulp);
+     gleam+=.94*smoothstep(.745,.821,grain+.12*fibre)*pool;
+     gleam+=.86*smoothstep(.935,.973,spec)*wet*smoothstep(.85,.96,r);
    #elif defined(BANANA)
      float vein=cos(3.*angle+.53*r+.25*dust);
      float centre=1.-smoothstep(.16,.58,ring-.16*vein);
-     col*=vec3(1.03,1.02,.98)*(.98+.076*dust+.045*raylets*(1.-smoothstep(.87,1.,r)));
-     col=mix(col,vec3(.88,.51,.143)*tint,.69*centre);
+     float cut=smoothstep(.48,.71,N.y+.035*dust);
+     col=mix(vec3(.645,.358,.12),vec3(.99,.798,.403),cut);
+     col=mix(col,vec3(.77,.344,.049),.62*centre);
      col*=1.-.25*centre*smoothstep(.69,.98,vein);
-     col*=1.-.16*stripe(r-.76,.034,soft)*(.53+.47*sin(7.*angle));
-     float ticks=length(vec2(.32*sin(1.5*angle+.1+.24*dust),r-.225-.05*sin(5.*angle)));
-     col=mix(col,vec3(.33,.121,.034),.79*(1.-smoothstep(.042,.074+soft,ticks)));
-     col*=mix(vec3(1.),vec3(.893,.746,.613),smoothstep(.92,1.12,ring));
-     col+=vec3(.08,.06,.025)*smoothstep(.49,.70,grain);
-     col+=vec3(.16,.121,.062)*sun*smoothstep(.52,.89,cos(5.*angle-.78*r))*(1.-smoothstep(.5,1.,r));
-     gleam*=.17;
+     col*=.98+.05*raylets+.046*dust;
+     col*=1.-.15*stripe(r-.76,.034,soft)*(.53+.47*sin(7.*angle));
+     float ticks=length(vec2(.32*sin(1.5*angle+.1+.21*dust),r-.225-.05*sin(5.*angle)));
+     col=mix(col,vec3(.27,.097,.013),.82*(1.-smoothstep(.045,.076+soft,ticks)));
+     col*=mix(vec3(.756,.672,.58),vec3(1.,.982,.89),.69*plane+.31*ddLight);
+     float petal=smoothstep(.23,.66,cos(5.*angle-.78*r)+.45*pulp)*smoothstep(.34,.45,r);
+     col+=vec3(.135,.117,.065)*petal*(1.-smoothstep(.59,.8,r));
+     float silk=stripe(ring-.835,.061,soft)*smoothstep(.27,.66,front+.16*pulp);
+     float shine=smoothstep(.893,.955,glisten)*smoothstep(.39,.63,grain);
+     gleam=.69*silk*(.13+.87*wet)+.59*shine*smoothstep(.77,.94,r);
+     gleam+=.35*stripe(ring-.61,.042,soft)*petal*wet;
    #else
-     // Dusty bloom over indigo skin. Colour breaks to near black inside
-     // the recessed calyx and to a pale blue half-tone under the window.
-     float bloomSide=smoothstep(.12,.39,N.y+grain*.31-.11);
-     col=col*vec3(.9,.99,1.31)*(.79+.43*grain)+vec3(.063,.091,.134)*bloomSide*(.59+.64*dust);
-     col+=vec3(.065,.075,.102)*(1.-facing);
-     float topCalyx=1.-smoothstep(.19,.34,cutUv.x);
-     col*=.84+.34*cutUv.y;
-     col=mix(col,vec3(.022,.009,.024),topCalyx*.92);
-     col*=.69+.31*smoothstep(-.51,.63,N.y);
-     col+=vec3(.077,.105,.19)*smoothstep(.89,.936,dot(N,normalize(vec3(.73,.82,-.25))))*sun;
-     gleam*=.52;
+     // A matte blue bloom surrounds the smaller, cool window flecks.
+     float crown=1.-smoothstep(.19,.34,cutUv.x);
+     float bloomSide=smoothstep(.16,.32,N.y+.28*(grain-.5));
+     col=mix(vec3(.025,.021,.077),vec3(.068,.111,.247),bloomSide);
+     col+=vec3(.056,.075,.13)*plane+vec3(.11,.15,.21)*facet;
+     col+=vec3(.047,.048,.094)*bounce;
+     col*=.78+.24*pulp+.16*cutUv.y;
+     col=mix(col,vec3(.017,.008,.034),.94*crown);
+     float rim=stripe(cutUv.x-.293,.045,.044)*smoothstep(.12,.71,ndl);
+     float mark=stripe(xx+.073,.192,.062)*stripe(yy+.027,.083,aaPane);
+     float bead=1.-smoothstep(.039,.119,length(vec2(xx-.231,yy-.039)));
+     gleam=(.74*mark+.81*bead)*facet*(1.-crown)+.32*rim+.26*shoulder;
+     col+=vec3(.63,.79,1.04)*gleam*sun;
+     gleam=0.;
    #endif
-   col+=vec3(1.,.89,.73)*gleam*sun;
+   col+=vec3(1.11,1.,.93)*gleam*sun;
  }
 #endif
 `
