@@ -43,7 +43,7 @@ async function start() {
     draw()
   }
 
-  let shot = shots[0], time = 0, lighted = false, playing = false, clock = 0, whole = false
+  let shot = shots[0], time = 0, lighted = null, playing = false, clock = 0, whole = false
   function draw() {
     // What the kitchen's own viewer shows for a stage: the fixed room, the stage's own things, the
     // working rolling pin except with the finished plate, and the knife on its rest while the dough
@@ -54,9 +54,13 @@ async function start() {
         : key === 'RestKnead' || key === 'KnifeKnead' ? worked
         : part.stage === 'fixed' || part.stage === shot.stage
     }
-    if (!lighted) {
+    // The kitchen works its shadows out only when asked (`relight`), from what is showing then. So
+    // ask again whenever the stage changes: otherwise every shot keeps the shadow of the first
+    // one's dough, and a dough of another shape seems to hover over a shadow that is not its own.
+    // The square stays the same one, so nothing else shifts.
+    if (lighted !== shot.stage) {
       relight(world(lit.aim), lit.reach)
-      lighted = true
+      lighted = shot.stage
     }
     const at = pose(shot, time)
     const cam = lens
