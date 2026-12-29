@@ -40,6 +40,9 @@ async function checkBouquet(){
   const root=doc.nodes.find(node=>node.name==='Tartine')
   const active=root.children.map(index=>doc.nodes[index].extras?.topping).filter(Boolean)
   assert.deepEqual(new Set(active),selected)
+  const flakes=doc.nodes.filter(n=>n.extras?.plateCrumb)
+  if(state.spread==='pistachioCream')assert.equal(flakes.length,0)
+  else assert(flakes.length>=9 && flakes.every(n=>n.extras.topping==='spread:'+state.spread))
   assert(doc.nodes.every(n=>!n.extras?.stage||['fixed','serve'].includes(n.extras.stage)))
   assert(doc.scenes[0].nodes.some(i=>doc.nodes[i].name==='Plate'))
  }
@@ -121,7 +124,32 @@ async function checkBouquet(){
    const values=await p.locator('#'+layer+' option').evaluateAll(items=>items.map(e=>e.value))
    assert.deepEqual(values,Object.keys(choices[layer]))
  }
+ // Exercise all four finish states and check that the downloaded file
+ // contains real surfaces, not just the base ingredients.
+ const finishes=ids=>p.waitForSelector('canvas[data-ready="C-serve"][data-finishes="'+ids+'"]')
+ await finishes('')
+ await p.check('#maple');await finishes('maple')
+ assert(p.url().endsWith('view=C&maple=1'))
+ await p.check('#powder');await finishes('maple,powder')
+ assert(p.url().endsWith('view=C&maple=1&powder=1'))
+ const [file]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
+ const out=fs.readFileSync(await file.path()),end=20+out.readUInt32LE(12)
+ assert.equal(out.readUInt32LE(8),out.length)
+ const doc=JSON.parse(out.subarray(20,end))
+ assert.equal(doc.buffers[0].byteLength+end+8,out.length)
+ const extras=doc.scenes[doc.scene||0].nodes.map(i=>doc.nodes[i]).filter(n=>n.extras?.finish)
+ assert.deepEqual(extras.map(n=>n.extras.finish),['maple','powder'])
+ for(const n of extras){
+   const prim=doc.meshes[n.mesh].primitives[0]
+   const pos=doc.accessors[prim.attributes.POSITION]
+   assert(pos.count>1000 && pos.min.every((x,i)=>x<pos.max[i]))
+   assert.equal(pos.count,doc.accessors[prim.attributes.NORMAL].count)
+   assert.equal(doc.materials[prim.material].name,n.extras.finish)
+ }
+ await p.uncheck('#maple');await finishes('powder')
  await p.selectOption('#recipe','Cheese')
+ await finishes('')
+ console.log('Finish controls, URL, recipe reset and GLB export checked')
  await p.waitForSelector('canvas[data-recipe="Cheese"]')
  assert.equal(await p.inputValue('#fruit'),'kiwi')
  assert.equal(await p.inputValue('#garnish'),'blueberry')
