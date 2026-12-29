@@ -1,3 +1,4 @@
+import {strawberryPaint} from './berry.js'
 import {finishing} from './finishing.js'
 import {freshCuts} from './food.js'
 import {breakfast,decorate} from './breakfast.js'
@@ -87,7 +88,10 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    breakfast(key,name,slot,defs)
-   if(name==='berrySkin'&&topping==='garnish:strawberry')defs.WHOLE_BERRY=1
+   const fullBerry=topping==='garnish:strawberry'
+   const painted=fullBerry&&name==='berrySkin'?strawberryPaint():null
+   if(painted)defs.WHOLE_BERRY=1
+   if(fullBerry&&/^calyx/.test(name))defs.SEPAL=1
    const flake=['crumbRusk','crumbFlake','crumbSoft'].includes(name)
    if(key==='Tartine'&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
       /^(fruit|spread):/.test(topping)))defs.DUSTABLE=1
@@ -140,7 +144,7 @@ export function paint(gltf,meta,scene,renderer){
    const profile=defs.CAST?null:structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,painted,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef MAPLE
     attribute vec4 section;attribute vec3 pourAxis;
@@ -203,6 +207,9 @@ export function paint(gltf,meta,scene,renderer){
       #endif
       #ifdef CUT_FRUIT
       varying vec2 cutUv;
+      #endif
+      #ifdef WHOLE_BERRY
+       uniform sampler2D berryColour,berryLight;
       #endif
       uniform float sheetScale;
       #ifdef JOINERY

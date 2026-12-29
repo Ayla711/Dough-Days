@@ -1,0 +1,106 @@
+// Fruit surface coordinates in mm, measured from the tip of the mesh.
+// Unroll the shoulder to draw points and knife-thin shapes between its
+// seed beds. The two maps share a seam down the unlit side.
+import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
+
+const glints=[
+  'M21 46 Q24.5 45.8 25.21 44.65 L24.81 45.48 Q23.8 46.3 21 46 Z',
+  'M27.42 46.6 Q27.6 42.85 24.68 38.84 L24.13 41.31 Q25.26 40.48 27.42 46.6 Z',
+  'M29.43 43.19 Q30.97 40.42 29.89 38.71 L27.88 40.61 Z',
+  'M31.65 37.95 Q32.39 36.96 31.24 35.02 L30.92 35.95 Z',
+  'M16 46 Q15.35 44.31 19.37 40.45 L16.3 42.98 Z',
+  'M20.2 41.31 C20.67 38.94 22.87 37.36 24.14 37.21 L25.4 39.28 Q25.58 37.79 24.78 34.2 L23.64 35.71 L22.04 36.81 Q22.06 37.79 21.37 38.15 L20.42 38.11 Z',
+  'M26.73 38.06 Q26.31 36.3 28.15 35.21 L28.67 36.5 Q29.96 35.75 28.09 30.07 L27.18 31.97 L27.63 34.15 Q26.09 35.38 26.73 38.06 Z',
+  'M29.52 31.3 L30.17 28.5 L29.2 29.82 Z',
+  'M26.54 30.57 Q27.11 28.76 29.6 28.02 L30.09 25.3 Q29.36 27.41 27.06 28.47 Z',
+  'M36.5 33.4 Q36.8 31 35.2 29 L34.8 30 Z',
+  'M36.8 27.3 Q37.7 25.2 36.35 23.47 L34.9 24.1 Z',
+  'M18.43 37.75 L19.11 36.74 L18.52 36.76 Z',
+  'M19.38 36.04 Q20.71 35.38 20.66 34.25 L19.7 35.14 Z',
+  'M20.98 33.0 Q21.26 32.03 22.29 31.83 L22.15 30.88 Z',
+  'M22.81 28.36 L23.3 27.48 L24.0 27.11 L24.0 26.53 Z',
+  'M29.05 25.14 L29.52 23.79 L28.81 24.35 Z',
+  'M29.87 22.98 Q30.64 21.05 28.9 20.09 Z',
+  'M31.86 19.1 Q32.86 17.28 32.06 16.42 L30.66 15.75 Z',
+  'M27.06 14.79 Q28.16 13.15 27.13 12.46 Z',
+]
+
+// Azimuth, distance up skin, size, rotation, reflected light below seed.
+// Some pits sit in deep red with only a hint of the golden centre.
+const pits=[
+ [18.5,44.7,.86,-.19,.12],[23.45,40.55,1.1,-.03,.72],[28.21,37.56,.93,-.28,.71],
+ [31.91,32.95,1,.01,.14],[12.1,42.51,.69,.21,.01],[16.04,36.08,1.16,-.12,.95],
+ [21.29,34.23,1.09,.12,.12],[24.53,29.27,1.23,-.21,.84],[31.78,28.98,.87,-.35,.54],
+ [7.22,37.46,.78,.33,0],[15.06,30.49,.92,.13,.55],[19.75,29.03,.94,-.16,.94],
+ [25.97,23.26,.91,-.09,.78],[8.9,30,.62,.11,0],[14.92,25.52,.9,.1,.02],
+ [21.13,22.6,1.03,.03,.86],[25.42,16.89,.98,-.32,.41],[16.5,19.24,.84,-.24,0],
+ [20.09,12.97,.97,.13,.38],[16.44,8.56,.89,.04,.28],[8.5,20.2,.71,.26,0],
+ [3.99,27.14,.8,.37,0],[.38,33.63,.68,.12,0],[8.08,14.61,.87,-.34,0]
+]
+function paint(){
+ const canvas=document.createElement('canvas')
+ canvas.width=1536;canvas.height=960
+ const c=canvas.getContext('2d')
+ c.scale(16,16)
+ return c
+}
+function texture(c){
+ const map=new CanvasTexture(c.canvas)
+ map.flipY=false
+ map.wrapS=RepeatWrapping
+ map.anisotropy=4
+ return map
+}
+function fill(c,color,d){
+ c.fillStyle=color
+ c.fill(new Path2D(d))
+}
+function seed(c,light,[x,y,k,tilt,gold]){
+ for(const layer of [c,light]){
+  layer.save()
+  layer.translate(x,y)
+  layer.rotate(tilt)
+  layer.scale(k,k)
+ }
+ // A bevel of translucent pulp, a tapered dark upper lip and a warm pip.
+ fill(c,'#e7643a99','M-.76 -.18 Q-.85 1.25 .18 1.39 Q1.32 .42 .41 -1.41 L-.64 -1.35Z')
+ fill(c,'#952017','M-.21 -1.38 Q-1.36 -.04 -.25 1.12 Q.26 1.55 .73 .54 Q1.03 -.61 -.21 -1.38Z')
+ fill(c,'#651919','M-.11 1.11 Q-.92 .35 -.46 -.44 L.42 .18 L.46 .92Z')
+ fill(c,'#ed9b49','M-.22 -.64 Q-.78 -.18 -.13 .64 Q.06 .87 .39 .36 Q.51 -.3 -.22 -.64Z')
+ fill(c,'#ffe6a0','M-.28 -.31 Q-.47 .26 .04 .62 Q.55 .32 .12 -.17Z')
+ if(gold>0){
+  light.globalAlpha=gold
+  fill(light,'white','M-1.06 -.45 Q-.54 -1.72 .52 -1.17 L.96 -.94 Q.43 -1.99 -.37 -1.57Z')
+  light.globalAlpha=gold*.36
+  fill(light,'white','M-.2 -.26 Q-.46 .38 .04 .59 Q.31 .38 .12 .04Z')
+ }
+ c.restore();light.restore()
+}
+export function strawberryPaint(){
+ const c=paint(),light=paint()
+ c.fillStyle='#bb2b1c'
+ c.fillRect(0,0,96,60)
+ light.fillStyle='black'
+ light.fillRect(0,0,96,60)
+ // Short washes run down the flatter, darker cheek. A few angular
+ // scarlet shapes carry colour through the reflected window.
+ fill(c,'#d83120','M4 8 L11 10 L22 1 L38 9 L41 35 L27 51 L12 47 L7 33 L9 28 L4 23Z')
+ fill(c,'#df3723','M14 31 L18 19 L27 16 L27 20 L35 27 Q43 37 29 47 L17 46Z')
+ fill(c,'#ee533581','M29 40 Q34 30 28 19 L34 25 L38 36 L32 44Z')
+ fill(c,'#a31d19a0','M3 31 L8 35 L11 34 L9 28 L13 26 L8 24 L9 19 L4 21 L1 20Z')
+ fill(c,'#9b191b78','M4 14 L11 18 L8 19 L4 18 L1 19 L3 16Z')
+ fill(c,'#f4795a6a','M1 25 L4 29 L6 26 L3 27 L1 23Z')
+ for(const stroke of glints)fill(light,'#fff',stroke)
+ for(const pit of pits)seed(c,light,pit)
+ // Smaller kernels beyond the turning edge and around the underside.
+ for(let row=0;row<6;row++){
+  const count=row<1?5:8
+  for(let j=0;j<count;j++){
+   const v=Math.sin(2.87*j+row*5)
+   seed(c,light,[38+(j+.6+.24*v)*56/count,9+6.9*row+1.73*v,.86+.16*v,.34*v,.085])
+  }
+ }
+ const skin=texture(c)
+ skin.colorSpace=SRGBColorSpace
+ return {berryColour:{value:skin},berryLight:{value:texture(light)}}
+}

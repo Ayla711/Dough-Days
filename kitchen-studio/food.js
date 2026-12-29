@@ -69,6 +69,14 @@ export const preserves=`
 // Fruit pigments and window reflections. Keep the sharp white marks
 // separate from the larger, paler light planes under them.
 export const fruitFlesh=`
+#ifdef SEPAL
+ {
+   float bend=smoothstep(.1,.2,ndl+.06*dust);
+   col=mix(vec3(.112,.119,.045),vec3(.269,.263,.114),bend);
+   col*=.78+.26*ddLight+.08*dust;
+   edge=.36;
+ }
+#endif
 #ifdef CUT_FRUIT
  {
    vec2 uv=cutUv;
@@ -134,27 +142,27 @@ export const fruitFlesh=`
      float juice=smoothstep(.73,.81,grain+.12*dust)*smoothstep(.29,.56,pulp);
      gleam=.98*lip*(.18+.82*wet)+.74*slash+juice*.83;
      gleam+=.74*smoothstep(.91,.98,glisten)*shine*smoothstep(.39,.8,r);
+   #elif defined(WHOLE_BERRY)
+     // Small, hand-cut gaps and narrow slivers share the skin's unwrap.
+     // Let the window response fade over the turning cheek, keeping
+     // golden kernels and their dark wells attached even in shade.
+     vec2 st=uv/vec2(96.,60.);
+     vec3 paint=texture2D(berryColour,st).rgb;
+     float ink=texture2D(berryLight,st).r;
+     float tilt=ndl+.23*(pulp-.48)+.115*(grain-.45);
+     float shade=1.-smoothstep(.19,.37,tilt);
+     float blush=1.-smoothstep(.15,.54,facing);
+     col=paint*mix(vec3(1.,1.,.98),vec3(.708,.562,.637),shade);
+     col*=mix(.81,1.,ddLight)*(.92+.11*grain+.065*pulp+.079*dust);
+     col+=vec3(.22,.058,.07)*blush*shade*smoothstep(.18,.46,pulp);
+     col+=vec3(.055,.018,.012)*smoothstep(.63,.8,tilt);
+     float glass=smoothstep(.39,.86,spec+.05*(grain-.48));
+     float white=smoothstep(.01,.91,ink)*mix(.26,1.,glass)*(.39+.61*sun);
+     col=mix(col,vec3(1.32,1.23,1.18),white);
+     // A thin second reflection follows the turning edge of the fruit.
+     gleam=.53*shoulder*smoothstep(.47,.65,grain)*smoothstep(.52,.8,pulp);
+     edge=.35;
    #elif defined(BERRYSKIN)
-     // Achenes grow along the skin, with fewer, smaller ones near the
-     // tip. Look across course boundaries to keep each socket whole.
-     #ifdef WHOLE_BERRY
-       vec2 local=vec2(2.);
-       float variation=.5;
-       float latitude=uv.y/6.32+.13*sin(uv.x*.1309+uv.y*.18);
-       for(int offset=-1;offset<=1;offset++){
-         float row=floor(latitude)+float(offset);
-         if(row<.5||row>7.5)continue;
-         float count=floor(4.4+6.8*smoothstep(.35,4.6,row));
-         float turn=uv.x*count/96.+row*.414+.15*sin(1.7*row);
-         vec3 id=vec3(mod(floor(turn),count),row,3.);
-         float size=saltGrain(id);
-         vec2 shift=vec2(saltGrain(id+14.),saltGrain(id+39.))-.5;
-         vec2 d=vec2(fract(turn)-.5,latitude-row-.5)+shift*vec2(.46,.51);
-         d.x+=d.y*(.33*shift.y-.104);
-         d*=vec2(1.6,.89)/(.84+.41*size);
-         if(dot(d,d)<dot(local,local)){local=d;variation=size;}
-       }
-     #else
        vec2 field=uv/vec2(6.86,5.85);
        field.x+=.5*mod(floor(field.y),2.);
        vec3 id=vec3(floor(field),8.);
@@ -162,7 +170,6 @@ export const fruitFlesh=`
        vec2 local=fract(field)-.5+.3*(vec2(variation,saltGrain(id+14.))-.5);
        local.x+=local.y*(variation-.5)*.65;
        local*=vec2(1.2,.85);
-     #endif
      float pip=length(local);
      float aa=clamp(fwidth(pip)*.39,.018,.082);
      float hollow=1.-smoothstep(.085,.236+aa,pip);
