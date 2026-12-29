@@ -87,6 +87,7 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    breakfast(key,name,slot,defs)
+   if(name==='berrySkin'&&topping==='garnish:strawberry')defs.WHOLE_BERRY=1
    const flake=['crumbRusk','crumbFlake','crumbSoft'].includes(name)
    if(key==='Tartine'&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
       /^(fruit|spread):/.test(topping)))defs.DUSTABLE=1

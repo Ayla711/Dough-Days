@@ -90,7 +90,7 @@ export const fruitFlesh=`
      // The near edge of the wide window is also visible in the
      // strawberry's skin, just below the leaves.
      #ifdef BERRYSKIN
-       vec3 reflection=normalize(hv+.32*V-.235*right);
+       vec3 reflection=normalize(hv+.193*V-.021*right);
      #else
        vec3 reflection=hv;
      #endif
@@ -135,42 +135,68 @@ export const fruitFlesh=`
      gleam=.98*lip*(.18+.82*wet)+.74*slash+juice*.83;
      gleam+=.74*smoothstep(.91,.98,glisten)*shine*smoothstep(.39,.8,r);
    #elif defined(BERRYSKIN)
-     // Fewer, more legible seed wells. Each seed breaks the window
-     // streak, with a dark socket and a short reflected hook opposite.
-     vec2 field=uv/vec2(6.86,5.85);
-     field.x+=.5*mod(floor(field.y),2.);
-     vec2 cell=floor(field);
-     vec2 jitter=fract(sin(vec2(dot(cell,vec2(7.37,5.73)),dot(cell,vec2(3.43,9.31))))*911.32);
-     vec2 local=fract(field)-.5+.27*(jitter-.5);
-     local.x+=local.y*(jitter.x-.5)*.65;
-     local*=vec2(1.2,.85);
+     // Achenes grow along the skin, with fewer, smaller ones near the
+     // tip. Look across course boundaries to keep each socket whole.
+     #ifdef WHOLE_BERRY
+       vec2 local=vec2(2.);
+       float variation=.5;
+       float latitude=uv.y/6.32+.13*sin(uv.x*.1309+uv.y*.18);
+       for(int offset=-1;offset<=1;offset++){
+         float row=floor(latitude)+float(offset);
+         if(row<.5||row>7.5)continue;
+         float count=floor(4.4+6.8*smoothstep(.35,4.6,row));
+         float turn=uv.x*count/96.+row*.414+.15*sin(1.7*row);
+         vec3 id=vec3(mod(floor(turn),count),row,3.);
+         float size=saltGrain(id);
+         vec2 shift=vec2(saltGrain(id+14.),saltGrain(id+39.))-.5;
+         vec2 d=vec2(fract(turn)-.5,latitude-row-.5)+shift*vec2(.46,.51);
+         d.x+=d.y*(.33*shift.y-.104);
+         d*=vec2(1.55,.82)/(.84+.41*size);
+         if(dot(d,d)<dot(local,local)){local=d;variation=size;}
+       }
+     #else
+       vec2 field=uv/vec2(6.86,5.85);
+       field.x+=.5*mod(floor(field.y),2.);
+       vec3 id=vec3(floor(field),8.);
+       float variation=saltGrain(id);
+       vec2 local=fract(field)-.5+.3*(vec2(variation,saltGrain(id+14.))-.5);
+       local.x+=local.y*(variation-.5)*.65;
+       local*=vec2(1.2,.85);
+     #endif
      float pip=length(local);
-     float aa=clamp(fwidth(pip)*.45,.022,.086);
-     float hollow=1.-smoothstep(.12,.245+aa,pip);
-     float glow=smoothstep(.56,.66,ndl+.18*(pulp-.5));
-     col=mix(vec3(.474,.009,.012),vec3(.79,.024,.018),plane);
-     col=mix(col,vec3(.99,.052,.026),glow*.87);
-     col+=vec3(.137,.029,.021)*facet;
-     col+=vec3(.255,.033,.037)*bounce*(1.-plane);
-     col*=mix(.74,.99,ddLight)*(.91+.15*pulp+.05*grain);
-     col*=1.-.59*hollow;
-     float seed=1.-smoothstep(.092-aa,.108+aa,pip);
-     col=mix(col,mix(vec3(.68,.196,.04),vec3(1.16,.72,.245),.31+.63*plane),seed*(.72+.26*jitter.y));
-     float hook=stripe(pip-.211,.062,aa)*smoothstep(.052,.19,-local.y-.53*local.x);
-     // A dimple bends and interrupts the bright stroke. Let the red
-     // show through to one side of the seed, tapering out to a point.
-     float notch=length(vec2(local.x+.58*local.y,local.y*.62))+.08*local.y;
-     float gap=smoothstep(.145,.281,min(pip,notch)+.022*dust);
-     float arc=stripe(yy+.054+.106*hollow,.047+.107*grain,aaPane)
-              *smoothstep(-.61,-.37,xx)*(1.-smoothstep(.24,.48,xx));
-     float nick=stripe(yy-.185,.048,aaPane)*stripe(xx+.174,.21,.056);
-     float dotLight=1.-smoothstep(.045,.098,length(vec2(xx-.32,yy-.135)));
-     float curl=stripe(yy+.38+.12*xx,.04,aaPane)*stripe(xx+.09,.22,.07);
-     float rimFlash=stripe(yy-.435+.19*xx,.046,aaPane)*stripe(xx+.14,.31,.08);
-     gleam=facet*gap*(arc+nick+dotLight+.83*curl+.85*rimFlash);
-     gleam+=.9*shoulder*smoothstep(.37,.57,grain);
-     gleam+=hook*(.07+.24*plane+.87*facet)*smoothstep(.22,.61,jitter.x+.37*plane);
-     gleam+=seed*facet*.34;
+     float aa=clamp(fwidth(pip)*.39,.018,.082);
+     float hollow=1.-smoothstep(.085,.236+aa,pip);
+     // Broad vermilion glaze, a soft-edged coral return on the underside,
+     // and warmer red half-tones between the two. Keep the seeds quiet
+     // on the shadow side, where only a few glints catch the light.
+     float tone=.72*ndl+.28*N.y+.21*(pulp-.5)+.067*(grain-.5)-.093*hollow;
+     float lightSide=smoothstep(.12,.27,tone);
+     float rose=(1.-lightSide)*smoothstep(.22,.86,bounce+.42*(pulp-.5));
+     col=mix(vec3(.445,.022,.013),vec3(.723,.037,.021),lightSide);
+     col=mix(col,vec3(.856,.049,.028),smoothstep(.57,.68,tone));
+     col+=vec3(.245,.064,.072)*rose+vec3(.106,.016,.022)*facet;
+     col*=mix(.8,1.,ddLight)*(.9+.152*pulp+.044*grain+.044*dust);
+     col*=1.-(.17+.52*lightSide)*hollow;
+     float seed=1.-smoothstep(.088-aa,.109+aa,pip);
+     float show=mix(.28,1.,lightSide)*(.49+.51*variation);
+     vec3 pipColor=mix(vec3(.67,.214,.056),vec3(1.13,.717,.225),smoothstep(-.052,.066,local.y));
+     col=mix(col,pipColor,show*seed);
+     float hook=stripe(pip-.201,.055,aa)*smoothstep(.03,.17,-local.y-.69*local.x);
+     // Rather than a single specular spot, split the window into tapered,
+     // slanted strokes. The red cuts back into the white at each pit.
+     float notch=length(vec2(local.x+.51*local.y,local.y*.57))+.09*local.y;
+     float gap=smoothstep(.138,.268,min(pip,notch)+.026*dust);
+     float ridge=yy+.23*xx+.056*(grain-.5)+.125*hollow;
+     float paneCut=1.-stripe(xx-.37*yy+.067,.034,.037);
+     float flash=stripe(ridge-.026,.041+.078*grain,aaPane)*paneCut
+                  *smoothstep(-.56,-.28,xx)*(1.-smoothstep(.21,.46,xx));
+     float gliss=stripe(yy+.247+.24*xx,.05+.044*xx,aaPane)*stripe(xx-.082,.34,.10);
+     float slash=stripe(yy-.277+.2*xx,.043,aaPane)*stripe(xx+.18,.27,.11);
+     float pin=1.-smoothstep(.049,.097,length(vec2(xx-.325,yy-.11)));
+     gleam=facet*gap*(flash+.94*gliss+slash+pin);
+     gleam+=.93*shoulder*smoothstep(.42,.63,grain);
+     gleam+=hook*(.06+.27*lightSide+.83*facet)*(.44+.64*variation);
+     gleam+=seed*facet*.33;
    #elif defined(KIWI)
      float rad=length(uv*vec2(1.15,.92));
      float fibre=.53+.27*raylets+.2*sin(83.*angle+r*4.);
