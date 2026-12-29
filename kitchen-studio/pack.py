@@ -59,6 +59,12 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         for i in range(4):
             assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
         assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
+        toppings={n.get('extras',{}).get('topping') for n in scene['nodes']}-{None}
+        classic={'spread:pistachioCream','fruit:fig','herb:mint'}
+        if filename=='stages.glb':
+            assert toppings==classic|{'spread:'+name for name in ('chocolate','jam','lemon','peanut','preserve','sesame','cheese')}|{'fruit:'+name for name in ('banana','kiwi','blueberry','strawberry')}|{'garnish:'+name for name in ('blueberry','strawberry','mint','fig')}
+        else:
+            assert toppings==classic
         nodes={n['name']:n for n in scene['nodes']}
         rest=[nodes['Left slice '+str(i)] for i in (2,3,4)]
         lean=[n['extras']['pitch_degrees'] for n in rest]
