@@ -121,12 +121,12 @@ def whole_strawberry():
     # Radial profile from the off-centre nose to the recessed calyx.
     # The third coordinate pins the painted rows to each anatomical
     # landmark, independently of the width or height of either cheek.
-    yaw=1.78;pitch=.57
+    yaw=1.87;pitch=.605
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
-    guides=[(.22,-24.6,0),(1.66,-23.95,1.34),(4.13,-21.4,4.71),(7.1,-17.5,9.39),
-            (10.13,-13.4,14.67),(12.62,-9.75,18.96),(14.67,-5.6,23.07),
+    guides=[(.28,-21.85,0),(2.59,-21.52,1.34),(5.26,-20.02,4.71),(8.22,-16.92,9.39),
+            (10.95,-13.06,14.67),(13.17,-9.4,18.96),(14.67,-5.6,23.07),
             (15.9,-1.12,27.81),(16.37,3.46,32.71),(16.05,7.85,36.89),
             (14.93,11.52,40.41),(12.7,14.16,43.57),(9.91,15.75,46.73),
             (6.6,16.21,49.93),(3.44,14.85,53.01),(.24,12.77,56.18)]
@@ -140,51 +140,60 @@ def whole_strawberry():
         w=max(0.,min(1.,(z+24.6)/40.))
         t=r*(1+.029*sin(3*a+.35)+.024*cos(4*a-1.2)+.022*sin(a+.12*z))
         lobe=(.085*cos(2*a-.3)+.046*cos(3*a-.53)+.106*cos(a-.85))*w*w
-        return (axis*(z+r*lobe)+across*(t*cos(a)-1.66*(1-w)**3+.85*sin(5*w))
+        return (axis*(z+r*lobe)+across*(t*cos(a)-1.16*(1-w)**3+.85*sin(5*w))
                 +up*(.951*t*sin(a)+.7*sin(6*w)))
     n=48
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z,_ in profile]
     foot=min(p.z for row in rings for p in row)
-    cx,cy=-3,-102.3
-    def plate_point(p):return plated(cx+p.x,cy+p.y,p.z-foot)
+    cx,cy,scale=2,-95,.847
+    def plate_point(p):return plated(cx+p.x*scale,cy+p.y*scale,(p.z-foot)*scale)
     # Check the outside of the berry against the rise from the flat well
     # to the first two rings of the china relief (serving.py).
     for row in rings:
         for v in row:
-            radius=math.hypot(cx+v.x,cy+v.y)
-            assert radius<124 and v.z-foot>=max(0.,(radius-116)*.125,(radius-120)*.325+.5),radius
+            radius=math.hypot(cx+v.x*scale,cy+v.y*scale)
+            assert radius<124 and (v.z-foot)*scale>=max(0.,(radius-116)*.125,(radius-120)*.325+.5),radius
     rows=[]
     for row,(_,_,v) in zip(rings,profile):
         rows.append([(plate_point(p),(0,0),(96*i/n,v),True) for i,p in enumerate(row)])
     strawberry_mesh('Ripe strawberry',rows,'garnish',96)
-    # Each sepal has its own bent midrib in the frame of the fruit.
-    # Offset the sides along the fold so the blades present different
-    # planes of olive green, even when viewed edge-on at breakfast.
+    # Only the stem enters the fruit. Each blade grows from a separate
+    # sector of the collar and bends around the actual crown below it.
     key='garnish:strawberry'
-    def stalk(x,y,z):
-        return axis*z+across*x+up*y
-    # Two control points, tip, half-width, twist and colour of each blade.
-    blades=[
-        ((7,9,21),(18,14,11),(25.4,7.4,10.4),3.45,-.69,'calyx'),
-        ((3,2,19.5),(10,6,16),(13.9,3,22.45),5.06,.55,'calyxTip'),
-        ((1,7,18.5),(5,14,19.7),(.1,18.5,18.65),3.7,.43,'calyx'),
-        ((-4,6,19.7),(-10,12,13.7),(-14.4,13.5,14.5),3.52,-.8,'calyxTip'),
-        ((-5,-3,16),(-9,-7,16),(-13,-9,12),3,-.2,'calyx'),
-        ((1,-5,18),(3,-8,17),(5,-14,13),3.1,.45,'calyxTip'),
-        ((3.8,9,22),(9.2,16.4,15),(11.9,15.1,7.6),3.4,.27,'calyx')]
-    for c,d,tip,width,twist,material in blades:
-        lines=[]
-        side=(-tip[1]*across+tip[0]*up).normalized()
-        for t,w in [(0,.21),(.16,.5),(.34,.77),(.44,.95),(.51,1),(.58,.90),(.69,.61),(.79,.33),(.9,.13),(1,.012)]:
-            mid=bez(stalk(0,0,12.15),stalk(*c),stalk(*d),stalk(*tip),t)
-            ridge=axis*(.12+.096*sin(pi*t))
-            cross=side+axis*(twist*(t+.24))
-            lines.append([plate_point(mid+w*width*(cross*q-ridge*abs(q)+axis*.1*q*sin(6*t)))
-                          for q in (-1,0,.88)])
-        option(sheet('Strawberry calyx',lines,material,.165),key)
-    option(tube('Strawberry calyx stem',[plate_point(stalk(*p)) for p in
-        [(0,0,12),(0,0,15),(-.2,.4,17.1),(-.4,1.2,18.6),(-.4,2.3,19.8)]],
-        [1.33,1.23,1.04,.81,.65],'calyx',n=9),key)
+    def neck(a,r,z):
+        return axis*z+(across*cos(a)+up*sin(a))*r
+    length=len(rings)
+    surface=BVHTree.FromPolygons([v for row in rings for v in row],
+        [(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i)
+         for j in range(length-1) for i in range(n)])
+    # Angle, length, terminal height, curl, width, twist and lift.
+    blades=[(.19,20.6,11.5,.02,3.98,-.63,2.7),
+            (.98,16.6,10.7,.14,3.33,.38,1.78),
+            (1.82,17.7,21.6,-.16,3.41,.62,1.15),
+            (2.73,17.9,16.8,-.09,3.79,-.46,1.12),
+            (3.69,14.1,12.4,.1,3.12,.17,1.34),
+            (4.64,13.6,14.8,-.09,3.41,-.49,1.6),
+            (5.58,15.8,23.2,-.08,3.74,.56,.67)]
+    for i,(angle,reach,tip,curl,width,twist,lift) in enumerate(blades):
+        rows=[]
+        for j in range(17):
+            t=j/16
+            a=angle+curl*t*t+.045*sin(pi*t*2+i)*t
+            r=1.64+(reach-1.64)*t
+            w=min(.281*r,.41*(1-t)+width*(sin(pi*t)**1.25)*(1.25-.72*t))+.024
+            mid=17.25+lift*sin(pi*t)+1.3*sin(pi*t*2)*t+(tip-17.25)*t**3
+            row=[]
+            for q in (-1,-.13,1):
+                v=neck(a+q*w/r,r,0)
+                floor=surface.ray_cast(v+axis*28,-axis,30)[0]
+                height=mid+w*(twist*q*(t+.23)-.157*abs(q))
+                if floor is not None:height=max(height,axis.dot(floor)+.53+.18*w*(1-abs(q)))
+                row.append(plate_point(v+axis*height))
+            rows.append(row)
+        option(sheet('Strawberry calyx',rows,'calyxTip' if i%2 else 'calyx',.17*scale),key)
+    option(tube('Strawberry calyx stem',[plate_point(axis*z+up*v) for z,v in
+        [(12,0),(16,0),(17.4,0),(18.35,0),(20.4,.55),(21.4,1.3)]],
+        [scale*r for r in (1.24,1.87,2.17,1.21,.87,.71)],'calyx',n=12),key)
 
 alternative('fruit:strawberry')
 # The two long cuts sit at different depths and face different directions.

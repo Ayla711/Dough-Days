@@ -154,9 +154,16 @@ def verify_toppings():
                 for label,fruit in group_items:assert not tree.overlap(fruit),(name,label)
     print('Checked',len(crumbs_on_plate),'plate crumbs against all side garnishes')
     whole=dict(solids['garnish:strawberry'])
-    for name,part in whole.items():
-        if name.startswith('Strawberry calyx'):
-            assert part.overlap(whole['Ripe strawberry']),name
+    stem=whole['Strawberry calyx stem']
+    flesh=whole['Ripe strawberry']
+    leaves=[(name,part) for name,part in whole.items() if part not in (stem,flesh)]
+    assert stem.overlap(flesh) and len(leaves)==7
+    for name,part in leaves:
+        assert part.overlap(stem),('Detached sepal',name)
+        assert not part.overlap(flesh),('Sepal in fruit',name)
+    for (name,part),(other,blade) in itertools.combinations(leaves,2):
+        assert not part.overlap(blade),('Crossed sepals',name,other)
+    print('Checked 7 sepal roots, skin clearance and 21 leaf pairs')
     spreads=[k for k in solids if k.startswith('spread:')]
     fruits=[k for k in solids if k.startswith('fruit:')]
     assert len(spreads)==8 and len(fruits)==5
