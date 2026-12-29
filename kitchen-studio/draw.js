@@ -1,3 +1,4 @@
+import {freshCuts} from './food.js'
 import {breakfast,decorate} from './breakfast.js'
 import {millwork} from './kitchenFinish.js'
 import {surfaceTools,rawDough,casserole} from './finish.js'
@@ -33,6 +34,7 @@ export function paint(gltf,meta,scene,renderer){
    const mat=o.material,slot=key==='Tea'&&mat.name==='milk'&&o.parent.name.startsWith('Teacup')?'inner':basin?'basin':handle?'loop':mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
+   if(key==='Tartine'&&freshCuts.includes(slot))g.setAttribute('foodUV',g.attributes.uv)
    if(!mat.map)g.deleteAttribute('uv')
    if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
    if(key==='Butter'){
@@ -58,12 +60,14 @@ export function paint(gltf,meta,scene,renderer){
    const joint=prepareEdges(T,g,o)
    const rail=joint&&['sage','recess','stone'].includes(slot)&&g.attributes.edgeSize.getX(0)>g.attributes.edgeSize.getY(0)
    const batchId=rail?slot+'-cross':joint?slot+'-joinery':slot
-   if(!by.has(batchId))by.set(batchId,{src:mat,items:[],joint})
-   const batch=by.get(batchId)
+   const topping=o.userData.topping||o.parent.userData.topping
+   const bucket=topping?batchId+'|'+topping:batchId
+   if(!by.has(bucket))by.set(bucket,{src:mat,items:[],joint,topping,slot:batchId})
+   const batch=by.get(bucket)
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
   })
-  for(const [slot,{src,items,joint}] of by){
+  for(const {src,items,joint,topping,slot} of by.values()){
    const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
    const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
    if(mat.map)mat.map.anisotropy=4
@@ -125,6 +129,9 @@ export function paint(gltf,meta,scene,renderer){
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef CUT_FRUIT
+    attribute vec2 foodUV;varying vec2 cutUv;
+    #endif
     #ifdef RAW
     attribute vec2 fold;varying vec2 tuck;
     #endif
@@ -139,6 +146,12 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef CUT_FRUIT
+    cutUv=vec2(foodUV.x-.5,.5-foodUV.y)*2.94117647;
+    #ifndef BLUEBERRY
+     cutUv*=1.0625;
+    #endif
+    #endif
     #ifdef RAW
     tuck=vec2(fold.x,1.-fold.y);
     #endif
@@ -157,6 +170,9 @@ export function paint(gltf,meta,scene,renderer){
       uniform vec4 inkArea;
       uniform mat4 toObject;
       varying vec3 pos;
+      #ifdef CUT_FRUIT
+      varying vec2 cutUv;
+      #endif
       uniform float sheetScale;
       #ifdef JOINERY
       varying vec4 corner,extent;
@@ -420,6 +436,7 @@ export function paint(gltf,meta,scene,renderer){
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
+   if(topping)mesh.userData.topping=topping
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)

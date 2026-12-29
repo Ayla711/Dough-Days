@@ -11,7 +11,7 @@ temp = src / 'Dough-Days-kit.zip.partial'
 sha = lambda data: hashlib.sha256(data).hexdigest()
 shots = (src / 'views.txt').read_text().split()
 states = {'Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval'}
-assert len(shots) == len(set(shots)) == 47
+assert len(shots) == len(set(shots)) == 54
 assert {k+'-'+k.lower() for k in states} <= set(shots)
 fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pot'}
 for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'}),

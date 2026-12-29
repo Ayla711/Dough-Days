@@ -42,7 +42,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0123])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[01234])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -147,7 +147,7 @@ async function checkBouquet(){
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),47)
+ assert.equal(await p.locator('#roll a').count(),54)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -211,9 +211,9 @@ async function checkBouquet(){
  await p.click('#compare')
  await p.selectOption('#jump','C-serve')
  await p.waitForSelector('a#model[href$="stage=serve&view=C"]')
- assert.equal(await p.innerText('#compare'),'对比 15.13')
+ assert.equal(await p.innerText('#compare'),'对比 15.14')
  await p.click('#compare')
- await p.locator('#old[src$="1513-C-serve.jpg"]').evaluate(img=>img.decode())
+ await p.locator('#old[src$="1514-C-serve.jpg"]').evaluate(img=>img.decode())
  await fit()
  await p.click('#compare')
  for(const k of shapes){
@@ -225,7 +225,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.13 comparisons with 15.14, keyboard and mobile OK')
+ console.log('14.6 to 15.14 comparisons with 15.15, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
@@ -236,6 +236,6 @@ async function checkBouquet(){
  await p.waitForSelector('#single:not([hidden])')
  assert.equal(await p.inputValue('#jump'),'Fold-fold')
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 47 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 54 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
