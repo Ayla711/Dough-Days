@@ -149,6 +149,8 @@ export function paint(gltf,meta,scene,renderer){
     #ifdef CUT_FRUIT
     #ifdef BLUEBERRY
      cutUv=foodUV;
+    #elif defined(STRAWBERRY) || defined(BERRYSKIN)
+     cutUv=vec2(foodUV.x,1.-foodUV.y);
     #else
      cutUv=vec2(foodUV.x-.5,.5-foodUV.y)/.32;
     #endif

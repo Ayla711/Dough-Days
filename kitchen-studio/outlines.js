@@ -28,7 +28,7 @@ export function areas(key, name) {
   case 'Tartine':
    // The toast (R) and plate (G) are exclusive. Both bits together
    // identify mint, including the raised veins, without another target.
-   if(['fresh','tip','rib'].includes(name))return [1,1,0,0]
+   if(['fresh','tip','rib','calyx','calyxTip'].includes(name))return [1,1,0,0]
    if(name==='tex_country'||name==='paste'||spreads.includes(name))return body
    if(freshCuts.includes(name))return detail
    if(name==='figSkin')return detail

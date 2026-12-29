@@ -1,6 +1,6 @@
 // All cut coordinates are local to the fruit. Highlights use the same half
 // vector as the fig skin, and only break into glints in direct window light.
-export const freshCuts=['strawberry','blueberry','kiwi','banana']
+export const freshCuts=['berrySkin','strawberry','blueberry','kiwi','banana']
 export const spreads=['jam','preserve','lemon','chocolate','peanut','sesame','cheese']
 
 export const preserves=`
@@ -80,22 +80,45 @@ export const fruitFlesh=`
    float raylets=sin(47.*angle+2.*sin(angle*6.)+3.*r+.53*dust);
    edge=.64;
    #ifdef STRAWBERRY
-     float mid=abs(uv.x+.034*sin(uv.y*6.))+.24*abs(uv.y-.28)+.087*dust;
-     float heart=1.-smoothstep(.12,.33,mid+.045*raylets);
-     float inner=1.-smoothstep(.54,.79,ring-.057*raylets);
-     vec3 red=col*(.88+.25*dust+.32*grain);
-     col=mix(red,vec3(1.,.259,.151)*tint,.79*inner);
-     col=mix(col,vec3(1.06,.79,.46)*tint,.9*heart*inner);
-     col+=vec3(.19,.10,.052)*sun*smoothstep(.48,.98,raylets)*inner*(1.-heart);
-     col*=.9+.1*grain+.096*smoothstep(.63,.85,ring);
-     float lane=floor((r-.74)*5.);
-     float stepper=angle*2.7056+lane*.38+grain*.43;
-     float pip=length(vec2((fract(stepper)-.5)*.51,r-.865-.2*lane-.042*sin(floor(stepper)*6.92)));
-     float mask=smoothstep(.74,.78,r);
-     col*=1.-.42*mask*(1.-smoothstep(.035,.067+soft,pip));
-     col=mix(col,vec3(1.,.72,.27)*tint,mask*(1.-smoothstep(.016,.024+soft,pip)));
-     gleam*=.34+.52*smoothstep(.76,.96,r);
-     gleam+=.22*smoothstep(.37,.45,dust);
+     // The pale vascular column tapers towards the tip. A cut off
+     // centre only grazes the column. No seeds on the wet knife planes.
+     float pulp=bloom(.128*p);
+     float axis=abs(uv.x+.085*sin(3.2*uv.y+.42)+.048*dust);
+     float core=1.-smoothstep(.025,.28,axis+.34*abs(uv.y-.26)+.047*grain);
+     float veil=1.-smoothstep(.51,.99,r+.075*dust+.065*pulp);
+     float strand=cos(21.*uv.y-10.*axis+5.*grain+2.*sin(uv.y*8.));
+     float membrane=smoothstep(.76,.99,strand)*smoothstep(.15,.62,pulp)*veil;
+     col=mix(vec3(.66,.011,.025),vec3(1.08,.096,.051),veil)*tint;
+     col*=.81+.27*pulp+.11*grain;
+     col+=vec3(.22,.11,.06)*membrane;
+     col=mix(col,vec3(1.09,.50,.245)*tint,.82*core);
+     // Break the window into a short band on the wet lip and a few
+     // white accents where juice beads on the edge of the cut.
+     float lip=stripe(r-.856+.04*pulp,.044,soft)*smoothstep(.45,.69,grain);
+     gleam=.39*lip+.54*smoothstep(.81,.90,grain)*smoothstep(.28,.51,pulp);
+     gleam+=.36*smoothstep(.911,.95,spec)*smoothstep(.53,.63,pulp+.12*dust);
+     gleam+=.65*smoothstep(.946,.982,spec)*smoothstep(.54,.75,grain);
+   #elif defined(BERRYSKIN)
+     // Staggered dimples on a curved skin, with the light catching the
+     // lower rim of each seed well. UV distances are in millimetres.
+     vec2 field=uv/vec2(4.8,4.18);
+     field.x+=.5*mod(floor(field.y),2.);
+     vec2 cell=floor(field);
+     vec2 jitter=fract(sin(vec2(dot(cell,vec2(7.37,5.73)),dot(cell,vec2(3.43,9.31))))*911.32);
+     vec2 local=fract(field)-.5+.23*(jitter-.5);
+     local.x+=local.y*(jitter.x-.5)*.52;
+     local*=vec2(1.19,.74);
+     float pip=length(local);
+     float aa=clamp(fwidth(pip)*.5,.026,.094);
+     float hollow=1.-smoothstep(.09,.285,pip);
+     float flicker=smoothstep(.77,.95,spec+.1*grain);
+     col*=.79+.31*grain+.09*dust;
+     col+=vec3(.16,.014,.004)*smoothstep(-.36,.73,ndl);
+     col*=1.-.51*hollow;
+     col+=vec3(.37,.099,.022)*stripe(pip-.211,.039,aa)*smoothstep(.05,.16,-local.y);
+     col=mix(col,vec3(.98,.47,.11)*tint,(.71+.28*jitter.y)*(1.-smoothstep(.083-aa,.108+aa,pip)));
+     gleam=.14*flicker+.7*smoothstep(.962,.984,spec+.04*grain)*smoothstep(.09,.25,pip);
+     gleam+=.5*flicker*stripe(pip-.262,.036,aa)*smoothstep(.05,.21,local.y);
    #elif defined(KIWI)
      float rad=length(uv*vec2(1.15,.92));
      float fibre=.57+.25*raylets+.18*sin(83.*angle+r*4.);
