@@ -54,6 +54,15 @@ for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.134),('
         rows.append(row)
     sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
 include('coffee.py')
+# Show only the loose, folded hem at the edge of the breakfast frame.
+group('Napkin','条纹餐巾',(770,-42,900),'serve',desc='折起一角的亚麻餐巾，和花束下的茶巾是同一套。')
+root.rotation_euler.z=rad(201)
+root.scale=(.96,.96,1)
+for original in groups['Linen'].children:
+    piece=original.copy()
+    piece.parent=root
+    coll.objects.link(piece)
+
 pin=(244,52,930)
 group('Pin','擀面杖',pin,'prep')
 roll=(0,pi/2,-.846)

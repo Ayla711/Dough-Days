@@ -1,5 +1,5 @@
 """Warm iron-red glaze over ivory stoneware, with a pulled loop and rolled lip."""
-tea=(502,35,900)
+tea=(482,109,900)
 pal.update(coffee='462115',oxblood='b34624')
 group('Tea','热咖啡与托碟',tea,desc='铁红釉、奶白瓷胎与浅金色收口。杯内的咖啡映着窗光。')
 lathe('Tea saucer',tea,[(31,0),(40,0),(43,.7),(44,2.5),(60,4.3),(76,8.5),(79,10),(80,12),(79,13),(76,13),(63,9),(48,6.4),(43,6),(28,6)],'milk',96)

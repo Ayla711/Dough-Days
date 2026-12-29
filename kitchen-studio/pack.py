@@ -26,6 +26,7 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
     assert len(scene['cameras']) == 6 and 'View C' in names
     assert ('Pin' in names) == (filename!='Dough-Days-Serve.glb')
     assert ('PinServe' in names) == ('Remainder' in required)
+    assert ('Napkin' in names) == ('Remainder' in required)
     assert 'Drying towel' not in names and 'Case' not in names
     for key,count in [('S hook',6),('Hanging linen',2),('Grate finger',16),('Burner cover',4),('Pull',10)]:
         assert sum(n.split('.')[0]==key for n in names)==count, key
