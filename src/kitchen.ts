@@ -275,6 +275,23 @@ export function kitchen(canvas: HTMLCanvasElement, mid: HTMLCanvasElement, over:
     return { box, floor: heights[0], mouth, inside: heights.slice(0, edge + 1), under }
   }
 
+  /** How high the scene stands under a point, in metres: the top of whatever
+   *  of it is out there (not what is in hand), looking down from above the
+   *  work. Checks that the dough stands on what is drawn under it. */
+  function below(x: number, z: number) {
+    if (!made) return undefined
+    const ray = new T.Raycaster(new T.Vector3(x, 1.25, z), new T.Vector3(0, -1, 0))
+    let top: number | undefined
+    for (const [key, part] of Object.entries(made.parts)) {
+      if (!out(key, part.stage) || (held.has(key) && !held.get(key)!.mouth)) continue
+      const group = made.look.groups[key]
+      group.updateMatrixWorld(true)
+      const hit = ray.intersectObject(group, true)[0]
+      if (hit && (top === undefined || hit.point.y > top)) top = hit.point.y
+    }
+    return top
+  }
+
   const out = (key: string, stage: string) =>
     (stage === 'fixed' || stage === setting) && !stood.includes(key) && !hidden.has(key)
   function arrange() {
@@ -427,5 +444,5 @@ export function kitchen(canvas: HTMLCanvasElement, mid: HTMLCanvasElement, over:
 
   /** Where the scene's light comes from, in the game's directions too. */
   const sun = ready.then(({ look }) => look.sunRay.clone())
-  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, mid, over, part, hold, mould, at, stands, sun }
+  return { ready: ready.then(() => {}), set, view, draw, picture, canvas, mid, over, part, hold, mould, at, stands, below, sun }
 }

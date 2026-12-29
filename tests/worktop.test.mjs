@@ -2,14 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pinSpace, pinRoom, handleEnd } from '../src/worktop.ts'
 import { pin } from '../src/sheet.ts'
-import { tableBack, tableFront, tableHalf } from '../src/room.ts'
+import { metre, served, tableBack, tableFront, tableHalf } from '../src/room.ts'
+const mm = 0.001 / metre
 import { arrangement, stylePlate } from '../src/plating.ts'
 import { Quaternion, Vector3 } from 'three'
 
 test('barrel and both handles stay on the worktop and clear of what stands at the back', () => {
   const at = pinSpace()
   for (let j = 0; j < 24; j++)
-    for (const [x, z] of [[-9, -8], [-2.45, -1.65], [0, -6.5], [2.45, 1.65], [9, -3], [0, 9], [3, -1.9]]) {
+    // Places all over the worktop and off it, a few centimetres apart.
+    for (const [x, z] of [[-9, -8], [-2.45, -1.65], [0, -6.5], [2.45, 1.65], [9, -3], [0, 9], [3, -1.9]].map((p) => p.map((v) => (v * served) / metre))) {
       const ax = Math.cos((j * Math.PI) / 24),
         az = Math.sin((j * Math.PI) / 24)
       const p = at(x, z, ax, az)
@@ -21,11 +23,11 @@ test('barrel and both handles stay on the worktop and clear of what stands at th
             Z = p.z + t * az - side * radius * ax
           const where = 'at ' + [X, Z]
           // Only a handle may reach past the front edge.
-          const front = tableFront + (Math.abs(t) > pin.half ? handleEnd - pin.half + 0.1 : 0)
-          assert.ok(X > -tableHalf && Z > -tableBack + 0.3 && Z < front, 'off the worktop ' + where)
+          const front = tableFront + (Math.abs(t) > pin.half ? handleEnd - pin.half + 6 * mm : 0)
+          assert.ok(X > -tableHalf && Z > -tableBack + 17 * mm && Z < front, 'off the worktop ' + where)
           // The flowers and their cloth, the cup and the jars.
-          assert.ok(!(Z < pinRoom.shelf - 0.05 && (X < pinRoom.from - 0.05 || X > pinRoom.to + 0.05)), 'on the props ' + where)
-          assert.ok(!(Z < pinRoom.cloth - 0.05 && X < pinRoom.hem - 0.05), 'on the cloth ' + where)
+          assert.ok(!(Z < pinRoom.shelf - 4 * mm && (X < pinRoom.from - 4 * mm || X > pinRoom.to + 4 * mm)), 'on the props ' + where)
+          assert.ok(!(Z < pinRoom.cloth - 4 * mm && X < pinRoom.hem - 4 * mm), 'on the cloth ' + where)
         }
       }
     }
@@ -33,7 +35,8 @@ test('barrel and both handles stay on the worktop and clear of what stands at th
 
 test('the pin fits where the kitchen keeps it and where the dough is rolled', () => {
   const at = pinSpace()
-  for (const [x, z, angle] of [[4.24, -2.67, 0.84], [0, 0, 0], [2.45, 1.65, 1.2], [0, -1.65, 0], [-2.45, 0.5, 2.4]]) {
+  // Where the scene lays it, and round the sheet of dough.
+  for (const [x, z, angle] of [[0.244 / metre, -0.154 / metre, 0.84], [0, 0, 0], [2.45, 1.65, 1.2], [0, -1.65, 0], [-2.45, 0.5, 2.4]]) {
     const p = at(x, z, Math.cos(angle), Math.sin(angle), 0)
     assert.ok(Math.abs(p.x - x) < 1e-9 && Math.abs(p.z - z) < 1e-9)
   }

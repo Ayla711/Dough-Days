@@ -50,7 +50,7 @@ Choose **Eat** and tap either end of a slice to start. Each tap takes a small bi
 
 ## Kitchen scene
 
-The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and everything the kitchen has is the kitchen's own model: the rolling pin (picked up from where it lies), the bowl the dough rises in, the Dutch oven on the hob, the cutting board and bread knife, and the plate. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself.
+The game is played in the 3D kitchen kept in `kitchen-studio/`: the dough sits on its worktop, lit by its window, and everything the kitchen has is the kitchen's own model: the rolling pin (picked up from where it lies), the bowl the dough rises in, the Dutch oven on the hob, the cutting board and bread knife, and the plate. While it is raw, the dough the player shapes is drawn with the kitchen's own dough material and ink line, at the size of the kitchen's own dough. `npm run dev` and `npm run build` unpack the kitchen's model from `kitchen-studio/Dough-Days-kit.zip` first, so a newer kit shows up by itself.
 
 The eye button in the header picks one of three views, and the choice is remembered: **From the side** (the kitchen's own showpiece angle, the default), **Standing** (a person standing at the worktop) and **Head down** (bent over the work). Each view leans in for the flat dough of Stretch, Fill and Fold & roll, looks into the bowl at Rise, and moves to the hob for the bake. Proof is always seen from the front, because the proofing baskets are still photographs.
 

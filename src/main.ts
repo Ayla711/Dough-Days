@@ -4,7 +4,7 @@ import { sharePhoto } from './share'
 import { arrangement, stylePlate, type Layout, type Placement } from './plating.ts'
 import './style.css'
 import { kitchen, type Mouth } from './kitchen'
-import { centre as stage0, metre } from './room.ts'
+import { centre as stage0, metre, served as breadUnit } from './room.ts'
 import { shotFor, views, lensFor, between, type Shot, type View } from './shot.ts'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
@@ -304,7 +304,18 @@ function onScreen(x: number, y: number, z: number) {
 }
 // While developing, a walk through the game by script asks where a point of
 // the table is in the window, whichever view is on.
-if (import.meta.env.DEV) Object.assign(window, { onScreen })
+// It also asks how the dough stands: its lowest point, in the kitchen's
+// metres, and how high the kitchen is under that point.
+function standing() {
+  loaf.updateMatrixWorld()
+  const p = new T.Vector3(),
+    low = new T.Vector3(0, Infinity, 0)
+  for (let i = 0; i < dough.pos.count; i++)
+    if (p.fromBufferAttribute(dough.pos, i).applyMatrix4(loaf.matrixWorld).y < low.y) low.copy(p)
+  const [x, y, z] = low.toArray().map((v, i) => ground.where[i] + v * ground.metre)
+  return { stage, low: y, under: room.below(x, z), table: ground.where[1] }
+}
+if (import.meta.env.DEV) Object.assign(window, { onScreen, standing })
 function resize() {
   dirty = true
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
@@ -352,10 +363,10 @@ room.stands('Board').then((b) => {
   while (back < 0.4 && row(-back - 0.005)) back += 0.005
   while (front < 0.4 && row(front + 0.005)) front += 0.005
   while (half < 0.5 && [-back, 0, front].every((z) => on(half + 0.005, z) && on(-half - 0.005, z))) half += 0.005
-  boardAt = { where: [x0, top, z0], metre, room: { half: half / metre, back: -back / metre, front: front / metre } }
-  plank.scale.x = half / metre
-  plank.scale.z = (back + front) / 2 / metre
-  plank.position.z = (front - back) / 2 / metre
+  boardAt = { where: [x0, top, z0], metre: breadUnit, room: { half: half / breadUnit, back: -back / breadUnit, front: front / breadUnit } }
+  plank.scale.x = half / breadUnit
+  plank.scale.z = (back + front) / 2 / breadUnit
+  plank.position.z = (front - back) / 2 / breadUnit
 })
 room.stands('Plate').then((p) => {
   plateAt = { where: [p.mouth.x, p.floor, p.mouth.z], metre: (p.box.max.x - p.box.min.x) / 2 / plateRadius }
