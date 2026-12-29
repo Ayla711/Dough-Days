@@ -122,12 +122,15 @@ for i,xyz in enumerate([(18,-76,8.7),(41,-72,10.2),(35,-91,7.2)]):
 alternative('garnish:fig')
 fresh_fig(5,29,-79,-1.09,15,22,13,.16,True)
 
+include('plate_crumbs.py')
+
 def verify_toppings():
     """Test actual cut surfaces, including the non-default pairings."""
     import itertools
     b.context.view_layer.update()
     deps=b.context.evaluated_depsgraph_get()
     solids={}
+    crumbs_on_plate=[]
     for obj in root.children:
         layer=obj.get('topping','')
         if not layer or obj.name.startswith(('Lateral vein','Midrib','Crushed nut')):
@@ -136,11 +139,20 @@ def verify_toppings():
         vertices=[node.matrix_world@v.co*1000 for v in node.data.vertices]
         triangles=[tuple(t.vertices) for t in node.data.loop_triangles]
         tree=BVHTree.FromPolygons(vertices,triangles,all_triangles=True)
+        if obj.get('plateCrumb'):
+            assert abs(min(p.z for p in vertices)-910)<.01,obj.name
+            crumbs_on_plate.append((obj.name,tree))
+            continue
         solids.setdefault(layer,[]).append((obj.name,tree))
         if obj.name.startswith('Strawberry calyx'):
             assert min(p.z for p in vertices)>910,obj.name
         elif layer.startswith('garnish:'):
             assert abs(min(p.z for p in vertices)-910)<.3,obj.name
+    for key,group_items in solids.items():
+        if key.startswith('garnish:'):
+            for name,tree in crumbs_on_plate:
+                for label,fruit in group_items:assert not tree.overlap(fruit),(name,label)
+    print('Checked',len(crumbs_on_plate),'plate crumbs against all side garnishes')
     whole=dict(solids['garnish:strawberry'])
     for name,part in whole.items():
         if name.startswith('Strawberry calyx'):
