@@ -43,7 +43,8 @@ def fruit_mesh(kind,rows,layer):
 def cut_fruit(kind,index,x,y,yaw,w,d,height,slope,side=False):
     # Flatten the bottom and ease the rim into the flesh. Shoulders, the
     # hollow by the stem and a bent tip distinguish a strawberry length cut.
-    bottom=0 if side else 23.12+slice_slope(x,y)
+    bottom=0 if side else 23.25+slice_slope(x,y)
+    half=kind=='kiwi' and index!=1
     def point(a,r,h,cap):
         u,v=cos(a),sin(a)
         lobes=1+.012*sin(5*a+index*2)+.014*cos(3*a-index)
@@ -53,8 +54,14 @@ def cut_fruit(kind,index,x,y,yaw,w,d,height,slope,side=False):
             yy=d*v*r*(1-.23*max(0,v)**18+.051*sin(3*a+index))
             z+=h*(.57*sin(3*a+index)*r-.38*r*cos(7*a))
         elif kind=='kiwi':
+            # Ray from a point inside the half-disc to the curved skin or
+            # to the straight knife cut. Re-use the whole slice's seed UVs.
+            if half:
+                extent=min(sqrt(.84+.16*v*v)-.4*v,-.45/v if v<0 else 2)
+                u*=extent
+                v*=extent
             xx=w*u*r*lobes
-            yy=d*v*r*(1+.04*u+.037*cos(4*a+index))
+            yy=d*v*r*(1+(.031*cos(4*a+index) if v>0 else 0))
             z+=h*.45*cos(6*a+index)*r
         else:
             xx=w*u*r*lobes*(1+.048*cos(5*a+index))
@@ -64,7 +71,12 @@ def cut_fruit(kind,index,x,y,yaw,w,d,height,slope,side=False):
         q=plated(x+xx*cos(yaw)-yy*sin(yaw),y+xx*sin(yaw)+yy*cos(yaw),bottom+z)
         # The side uses the outer annulus of the pigment field.
         t=r if cap else 1.01+.45*(1-h)
-        return q,(.5+.32*u*t,.5+.32*v*t)
+        if half:
+            t=r
+            if not cap:
+                norm=math.hypot(u,v+.4)
+                return q,(.5+.32*u/norm*1.14,.5+.32*(v+.4)/norm*1.14)
+        return q,(.5+.32*u*t,.5+.32*(v*t+(.4 if half else 0)))
     profile=[(.52,0),(.84,.035),(.96,.18),(1,.74),(.995,.91),(.952,.99),
              (.82,1.01),(.59,1.02),(.34,1.01),(.14,1.),(.035,1.)]
     return fruit_mesh(kind,[[point(2*pi*i/48,r,h,j>=4) for i in range(48)]
@@ -92,26 +104,58 @@ def berry(i,x,y,r,side=False):
 
 # Each arrangement leaves a pocket for a sprig around (22,16).
 cuts={
- 'strawberry':[(-65,-10,-.91,16,22,9,-.14),(-31,10,-.44,18,25,11,.21),
-               (4,-14,.46,17,21,10,-.14),(49,-8,1.06,19,26,11,.22)],
- 'kiwi':[(-58,-3,-.64,22,24,10,-.17),(-7,-7,.31,24,27,8,.08),(51,-11,1.32,21,25,11,.13)],
- 'banana':[(-67,-10,.04,13,16,10,.14),(-41,11,.52,15,17,11,-.13),
-           (-21,-15,-.31,14,14,9,.19),(-5,13,.46,14,15,9,-.13),
-           (15,-14,.7,13,16,10,-.08),(48,5,-.12,14,16,13,.21),(68,-19,.6,12,14,9,-.2)]}
+ 'strawberry':[(-68,-12,-.63,15,20,9,-.17),(-28,10,-.27,20,24,12,.24),
+               (6,-15,.78,15,18,9,-.2),(49,-8,1.06,19,26,11,.22)],
+ 'kiwi':[(-69,-7,1.32,25,26,10,-.11),(-23,2,-.69,25,27,11,.14),(25,-18,3.28,21,23,9,.17),(66,-5,-1.36,24,25,12,.14)],
+ 'banana':[(-67,-11,-.61,13,19,9,.18),(-39,12,.52,16,18,11,-.14),
+           (-25,-19,-.11,13,14,8,.14),(-6,16,-.12,12,15,9,-.18),
+           (15,-15,1.11,12,17,9,.19),(58,-6,-.82,16,22,12,.23)]}
 for kind,layout in cuts.items():
     alternative('fruit:'+kind)
     for i,args in enumerate(layout):cut_fruit(kind,i,*args)
 alternative('fruit:blueberry')
-for i,xyz in enumerate([(-69,-10,9),(-58,9,10.3),(-47,-12,8.8),(-28,3,11),(-9,16,9),
-                        (1,-14,10.5),(24,-11,9.3),(49,3,10.4),(59,-17,9),(70,6,8)]):
+for i,xyz in enumerate([(-75,-10,8),(-61,8,10.3),(-52,-13,9),(-28,11,11),(-7,16,8),
+                        (-16,-15,10.5),(20,-13,8.3),(40,-5,10.4),(56,-21,7.5),(64,5,11)]):
     berry(i,*xyz)
 alternative('garnish:mint')
 for a,L,w,ma,h in [(-.68,23,7,'fresh',1.1),(.47,22,7,'tip',2.9),(2.93,17,5,'fresh',1)]:
     leaf(28,-76,a,L,w,ma,h,True)
 alternative('garnish:blueberry')
-for i,xyz in enumerate([(17,-75,8.7),(36,-70,9.5),(31,-89,7.9)]):
+for i,xyz in enumerate([(18,-76,8.7),(41,-72,10.2),(35,-91,7.2)]):
     berry(12+i,*xyz,True)
 alternative('garnish:strawberry')
 cut_fruit('strawberry',4,32,-78,1.04,15,21,10,-.18,True)
 alternative('garnish:fig')
 fresh_fig(5,29,-79,-1.09,15,22,13,.16,True)
+
+def verify_toppings():
+    """Test actual cut surfaces, including the non-default pairings."""
+    import itertools
+    b.context.view_layer.update()
+    deps=b.context.evaluated_depsgraph_get()
+    solids={}
+    for obj in root.children:
+        layer=obj.get('topping','')
+        if not layer or obj.name.startswith(('Lateral vein','Midrib','Crushed nut')):
+            continue
+        node=obj.evaluated_get(deps)
+        vertices=[node.matrix_world@v.co*1000 for v in node.data.vertices]
+        triangles=[tuple(t.vertices) for t in node.data.loop_triangles]
+        tree=BVHTree.FromPolygons(vertices,triangles,all_triangles=True)
+        solids.setdefault(layer,[]).append((obj.name,tree))
+        if layer.startswith('garnish:'):
+            assert abs(min(p.z for p in vertices)-910)<.3,obj.name
+    spreads=[k for k in solids if k.startswith('spread:')]
+    fruits=[k for k in solids if k.startswith('fruit:')]
+    assert len(spreads)==8 and len(fruits)==5
+    for k in fruits:
+        for (a,u),(c,v) in itertools.combinations(solids[k],2):
+            assert not u.overlap(v),(a,c)
+        for name,fruit in solids[k]:
+            for flavour in spreads:
+                assert fruit.overlap(solids[flavour][0][1]),(name,flavour)
+            for label,blade in solids['herb:mint']:
+                assert not fruit.overlap(blade),(name,label)
+    print('Checked',len(spreads)*len(fruits),'fruit and spread combinations')
+
+verify_toppings()
