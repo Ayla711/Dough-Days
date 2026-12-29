@@ -9,7 +9,7 @@ import {areas,structure,crease} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {bouquetOcclusion} from './occlusion.js'
+import {bouquetOcclusion,servingOcclusion} from './occlusion.js'
 const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
@@ -169,6 +169,10 @@ export function paint(gltf,meta,scene,renderer){
       layout(location=3) out highp vec4 shape;
       uniform vec4 inkArea;
       uniform mat4 toObject;
+      #if defined(DINNER) || defined(PLATED)
+       uniform sampler2D tabletop;
+       uniform vec4 plateArea;
+      #endif
       varying vec3 pos;
       #ifdef CUT_FRUIT
       varying vec2 cutUv;
@@ -349,6 +353,16 @@ export function paint(gltf,meta,scene,renderer){
      ${casserole}
      ${millwork}
      ${decorate}
+     #if defined(DINNER) || defined(PLATED)
+      vec3 imprint=texture2D(tabletop,(pos.xz-plateArea.xy)/plateArea.zw).rgb;
+      #ifdef DINNER
+       col*=1.-vec3(.49,.57,.62)*imprint.r;
+      #elif defined(CREAM) || defined(SPREAD)
+       col*=1.-vec3(.51,.60,.64)*imprint.g;
+      #elif defined(CUT_BREAD)
+       col*=1.-vec3(.48,.57,.62)*max(imprint.b,imprint.g);
+      #endif
+     #endif
      ${windowTint}
      ${crease(profile)}
      ${joinery}
@@ -443,6 +457,8 @@ export function paint(gltf,meta,scene,renderer){
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
  }
+ const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)
+ u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
  const ao=bouquetOcclusion(groups,bounds,sunRay)
  u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
@@ -450,6 +466,7 @@ export function paint(gltf,meta,scene,renderer){
  sun.castShadow=true
  const shadow=sun.shadow;shadow.mapSize.set(2048,2048);shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
  function relight(p,r){
+  if(groups.Tartine.visible)contact.update()
   u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)
   Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:11})

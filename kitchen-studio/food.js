@@ -16,7 +16,9 @@ export const preserves=`
   float fine=bloom(vec3(q*.76,3.));
   float flick=smoothstep(.91,.93,spec+.035*dust);
   float hotspot=smoothstep(.974,.988,spec+.024*dust);
-  float stroke=sin(5.*s+body*3.)*.03+drag*.051+trail*.035;
+  float stroke=sin(5.*s+body*3.)*.033+drag*.065+trail*.045;
+  float ridge=smoothstep(.67,.91,drag+.42*body)*smoothstep(.15,.62,fine);
+  float blade=smoothstep(.90,.96,cos(2.8*s-.65*body+.19*dust))*smoothstep(.33,.75,body+.21*sin(x*.33));
   float sun=.17+.83*light;
   float relief=p.z+.021*x-.012*y-.75*sin(.05*x+.021*y-.8)-.45*sin(.096*x-.033*y+.7);
   float base=smoothstep(20.,24.,relief);
@@ -37,25 +39,25 @@ export const preserves=`
      col+=vec3(.14,.012,.041)*(.4*body+band*.66+(1.-base)*.61);
      col=mix(col,vec3(.043,.013,.054)*sun,.75*flesh);
     #endif
-    col+=vec3(1.,.79,.58)*sun*(.11*flick+.53*hotspot+.29*sheen*band+.16*fold*flesh);
+    col+=vec3(1.,.79,.58)*sun*(.14*flick+.59*hotspot+.37*sheen*band+.23*fold*flesh+.24*blade);
   #elif defined(LEMON)
     col=col*vec3(1.1,1.12,.91)*(.96+stroke)+vec3(.14,.066,.005)*base;
-    col+=sun*vec3(1.,.9,.52)*(.16*flick+.54*hotspot+.15*fold);
+    col+=sun*vec3(1.,.9,.52)*(.16*flick+.54*hotspot+.16*fold+.25*blade);
     col+=vec3(.22,.092,.008)*smoothstep(.7,.78,fine);
   #elif defined(CHOCOLATE)
     col*=.84+stroke*2.3+.11*body;
-    col+=sun*vec3(.58,.27,.15)*(.16*flick+.34*hotspot+.18*fold+.08*smoothstep(.90,.96,trail));
+    col+=sun*vec3(.58,.27,.15)*(.22*flick+.38*hotspot+.22*fold+.26*blade+.07*ridge);
     col+=sun*vec3(.24,.18,.11)*smoothstep(.991,.998,spec);
   #elif defined(PEANUT)
     col*=.93+.18*dust+stroke*1.7;
     col=mix(col,col*vec3(1.65,1.8,1.55)+.04,.7*smoothstep(.67,.78,body+.2*dust));
-    col+=sun*vec3(.28,.16,.061)*(.55*fold+.38*flick+.63*smoothstep(.81,.94,fine));
+    col+=sun*vec3(.28,.16,.061)*(.55*fold+.38*flick+.23*blade+.63*smoothstep(.81,.94,fine));
   #elif defined(SESAME)
     col*=.80+.46*dust+stroke*1.5+.24*body;
     col+=sun*vec3(.26,.213,.19)*(.11*flick+.17*fold+.69*smoothstep(.69,.87,fine));
     col*=1.-.57*smoothstep(.31,.46,dust);
   #else
-    col*=.98+.046*dust+.52*stroke;
+    col*=.95+.047*dust+1.12*stroke+.064*ridge;
     col+=vec3(1.,.94,.84)*(.072*fold+.06*flick)*sun;
     col*=1.-.14*smoothstep(.84,.95,fine);
   #endif
@@ -86,11 +88,11 @@ export const fruitFlesh=`
      col=mix(col,vec3(1.06,.79,.46)*tint,.9*heart*inner);
      col+=vec3(.31,.13,.064)*sun*smoothstep(.5,.96,raylets)*inner*(1.-heart);
      float lane=floor((r-.74)*5.);
-     float stepper=angle*3.1831+lane*.38;
-     float pip=length(vec2((fract(stepper)-.5)*.32,r-.855-.2*lane-.027*sin(floor(stepper)*6.92)));
+     float stepper=angle*2.7056+lane*.38+grain*.43;
+     float pip=length(vec2((fract(stepper)-.5)*.51,r-.865-.2*lane-.042*sin(floor(stepper)*6.92)));
      float mask=smoothstep(.74,.78,r);
      col*=1.-.42*mask*(1.-smoothstep(.035,.067+soft,pip));
-     col=mix(col,vec3(1.,.72,.27)*tint,mask*(1.-smoothstep(.023,.031+soft,pip)));
+     col=mix(col,vec3(1.,.72,.27)*tint,mask*(1.-smoothstep(.016,.024+soft,pip)));
      gleam*=.34+.52*smoothstep(.76,.96,r);
      gleam+=.22*smoothstep(.37,.45,dust);
    #elif defined(KIWI)
@@ -114,14 +116,15 @@ export const fruitFlesh=`
      gleam*=.42;
    #elif defined(BANANA)
      float vein=cos(3.*angle+.53*r+.25*dust);
-     float centre=1.-smoothstep(.19,.46,ring-.12*vein);
+     float centre=1.-smoothstep(.19,.52,ring-.18*vein);
      col*=vec3(1.03,1.02,.98)*(.98+.076*dust+.044*raylets);
-     col=mix(col,vec3(.88,.51,.143)*tint,.55*centre);
+     col=mix(col,vec3(.88,.51,.143)*tint,.69*centre);
      col*=1.-.18*centre*smoothstep(.69,.98,vein);
      float ticks=length(vec2(.32*sin(1.5*angle+.1+.24*dust),r-.225-.05*sin(5.*angle)));
-     col=mix(col,vec3(.33,.121,.034),.78*(1.-smoothstep(.021,.038+soft,ticks)));
+     col=mix(col,vec3(.33,.121,.034),.79*(1.-smoothstep(.033,.057+soft,ticks)));
      col*=mix(vec3(1.),vec3(.893,.746,.613),smoothstep(.92,1.12,ring));
      col+=vec3(.08,.06,.025)*smoothstep(.49,.70,grain);
+     col+=vec3(.16,.121,.062)*sun*smoothstep(.52,.89,cos(5.*angle-.78*r))*(1.-smoothstep(.5,1.,r));
      gleam*=.13;
    #else
      // Dusty bloom over indigo skin. Colour breaks to near black inside
@@ -131,7 +134,9 @@ export const fruitFlesh=`
      col+=vec3(.065,.075,.102)*(1.-facing);
      float topCalyx=(1.-smoothstep(.21,.32,r+.042*cos(angle*5.)));
      col=mix(col,vec3(.022,.009,.024),topCalyx*.92);
-     gleam*=.48;
+     col*=.69+.31*smoothstep(-.51,.63,N.y);
+     col+=vec3(.077,.105,.19)*smoothstep(.89,.936,dot(N,normalize(vec3(.73,.82,-.25))))*sun;
+     gleam*=.52;
    #endif
    col+=vec3(1.,.89,.73)*gleam*sun;
  }
