@@ -206,12 +206,12 @@ export const lastTouches=`
  if(powdered>.5 && N.y>.14){
    vec2 xy=mat2(.9934,.11475,-.11475,.9934)*p.xy;
    vec2 st=xy*vec2(.019,.036);
-   float patch=max(max(1.-length(st-vec2(-1.,-.29)),1.-length(st-vec2(.56,-.61))),
+   float reach=max(max(1.-length(st-vec2(-1.,-.29)),1.-length(st-vec2(.56,-.61))),
                    max(.91-length(st-vec2(-.24,.71)),.86-length(st-vec2(1.24,.1))));
    float flour=bloom(p*.167);
    float scatter=bloom(p*1.17);
    float specks=saltGrain(floor(p*2.3));
-   float field=patch+.84*flour+.22*dust;
+   float field=reach+.84*flour+.22*dust;
    float drift=smoothstep(.51,1.38,field);
    float clump=smoothstep(1.46,1.63,field+.68*scatter+.32*specks);
    float grains=smoothstep(.72,.92,scatter+.21*specks);

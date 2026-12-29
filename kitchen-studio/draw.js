@@ -70,7 +70,7 @@ export function paint(gltf,meta,scene,renderer){
   })
   if(key==='Tartine'){
    for(const [slot,color] of [['maple',0xc46a13],['powder',0xfff9ed]]){
-    by.set(slot,{src:{name:slot,color:new T.Color(color),userData:{}},slot,finish:slot})
+    by.set(slot,{src:{name:slot,color:new T.Color(color),map:null,userData:{}},slot,finish:slot})
    }
   }
   for(const {src,items,joint,topping,slot,finish} of by.values()){
