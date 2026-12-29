@@ -41,7 +41,7 @@ function solid(){
 // the thread drops over an edge. Sample along the path in mm, not pixels.
 function drizzle({height,point}){
  const g=solid()
- function pour(knots){
+ function pour(knots,drop=false){
   const curve=new T.CatmullRomCurve3(knots.map(p=>vec(...p)))
   const count=Math.ceil(curve.getLength()/.38)
   const samples=curve.getSpacedPoints(count)
@@ -58,9 +58,14 @@ function drizzle({height,point}){
    const tangent=centre[next].clone().sub(centre[prev]).normalize()
    const side=vec(-tangent.z,0,tangent.x).normalize()
    const up=side.clone().cross(tangent).normalize()
-   const weight=1+.055*Math.sin(i*.18)+.03*Math.sin(i*.41+.3)
-   const radius=samples[i].z*.001*weight
-   const flat=.61+.34*Math.abs(tangent.y)
+   // Let the stream thin on the sides of the fruit and pool on the
+   // spread. The slice rises 0.04 mm/mm from left to right (loaf.py).
+   const {x,y,z}=samples[i]
+   const slope=Math.abs(tangent.y)
+   const pool=1-T.MathUtils.smoothstep(height(x,y)-.04*x,26,31)
+   const flow=drop?1:1+.095*Math.sin(i*.103)+.045*Math.sin(i*.27+.3)
+   const radius=.001*z*flow*(1+.49*pool-.25*slope)
+   const flat=.63-.23*pool+.37*slope
    const row=[]
    for(let j=0;j<steps;j++){
     const t=2*Math.PI*j/steps
@@ -80,14 +85,14 @@ function drizzle({height,point}){
  }
  // Unequal turns and a short interruption in the pour. Avoid the mint
  // crown at the back of the slice. Small drops mark the start and finish.
- pour([[-87,-1,.18],[-85,-5,1.05],[-69,-29,1.55],[-63,-34,2.14],
-       [-58,-13,1.32],[-52,21,1.16],[-48,27,1.83],[-41,12,1.58],
-       [-26,-28,1.68],[-21,-33,2.11],[-14,5,1.53],[-10,21,.24]])
- pour([[-7,29,.16],[-4,24,1.16],[6,-7,1.38],[17,-34,1.86],
-       [23,-37,2.54],[31,-11,1.64],[39,10,1.2],[44,14,1.81],
-       [52,-5,1.32],[62,-26,1.78],[66,-26,1.51],[76,4,.33]])
- for(const [x,y,r] of [[-86,-9,1.36],[-89,-6,.86],[-9,26,1.13],[78,9,2.04],[81,13,.76],[67,-30,1.24]]){
-  pour([[x-r,y,.07],[x,y,r],[x+r,y+.18,.08]])
+ pour([[-88,-4,.17],[-83,-9,1.15],[-67,-31,1.45],[-60,-35,2.26],
+       [-58,-26,1.56],[-60,4,1.22],[-54,25,1.87],[-48,25,1.53],
+       [-33,-1,1.4],[-18,-25,1.86],[-13,-23,2.15],[-12,5,1.32],[-8,23,.17]])
+ pour([[-5,29,.12],[1,22,.91],[12,-3,1.26],[29,-33,1.95],
+       [36,-36,2.26],[37,-22,1.59],[34,9,1.16],[39,23,1.94],
+       [47,17,1.4],[63,-10,1.23],[73,-19,1.94],[77,-8,.16]])
+ for(const [x,y,r] of [[-88,-10,1.52],[-91,-8,.76],[-6,26,1.03],[77,-3,2.21],[75,2,.78],[27,-38,1.33]]){
+  pour([[x-r,y,.07],[x,y,r],[x+r,y+.18,.08]],true)
  }
  return g.mesh()
 }

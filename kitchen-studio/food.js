@@ -187,14 +187,14 @@ export const lastTouches=`
   float rim=1.-smoothstep(.11,.52,facing);
   float lit=smoothstep(.08,.48,ndl+.067*dust);
   float pool=smoothstep(.2,.77,N.y);
-  vec3 body=mix(vec3(.32,.062,.007),vec3(.76,.224,.018),lit);
+  vec3 body=mix(vec3(.37,.081,.006),vec3(.88,.278,.018),lit);
   body+=vec3(.14,.038,.001)*pool+vec3(.13,.063,.007)*rim;
   col=body*tint*(.98+.12*dust);
   float flick=smoothstep(.77,.82,spec)*smoothstep(.26,.57,bloom(.216*p));
   float slash=smoothstep(.933,.97,spec+.07*dust);
   col+=vec3(1.,.91,.65)*(.56+.44*light)*(.17*flick+.86*slash);
   col+=vec3(.39,.17,.019)*smoothstep(.69,.83,ndl)*rim;
-  edge=.31;
+  edge=.17;
  }
 #endif
 #ifdef ICING
