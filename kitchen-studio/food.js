@@ -179,22 +179,43 @@ export const fruitFlesh=`
 #endif
 `
 
-// Liquid picks up narrow window reflections. The thin side of the bead
-// transmits gold, while its rolled shadow edge stays burnt caramel.
+// Project the elliptical cross section into this view. Use a tapering
+// caramel stroke on the far flank, with a broken window streak opposite.
 export const lastTouches=`
 #ifdef MAPLE
  {
-  float rim=1.-smoothstep(.11,.52,facing);
-  float lit=smoothstep(.08,.48,ndl+.067*dust);
-  float pool=smoothstep(.2,.77,N.y);
-  vec3 body=mix(vec3(.37,.081,.006),vec3(.88,.278,.018),lit);
-  body+=vec3(.14,.038,.001)*pool+vec3(.13,.063,.007)*rim;
-  col=body*tint*(.98+.12*dust);
-  float flick=smoothstep(.77,.82,spec)*smoothstep(.26,.57,bloom(.216*p));
-  float slash=smoothstep(.933,.97,spec+.07*dust);
-  col+=vec3(1.,.91,.65)*(.56+.44*light)*(.17*flick+.86*slash);
-  col+=vec3(.39,.17,.019)*smoothstep(.69,.83,ndl)*rim;
-  edge=.17;
+  vec3 along=normalize(axis);
+  vec3 across=normalize(vec3(-along.z,0.,along.x));
+  vec3 crest=cross(across,along);
+  vec2 widthDir=normalize(vec2(dot(crest,V),-length(axis)*dot(across,V))+vec2(.00001));
+  float sideLight=dot(widthDir,vec2(dot(across,ray),length(axis)*dot(crest,ray)));
+  float u=dot(widthDir,stream.xy);
+  float flank=u*(sideLight<0.?-1.:1.);
+  float aa=clamp(.52*fwidth(u),.033,.36);
+  float t=stream.z;
+  float pool=smoothstep(.66,2.76,stream.w);
+  float flick=.58*sin(.287*t)+.28*sin(.64*t+1.8)+.34*sin(.13*t+1.);
+  float turn=smoothstep(.18,.57,abs(sideLight));
+  float pressure=.54+.25*flick+.21*pool;
+  float stroke=1.-smoothstep(-.84-aa,-.84+aa,flank-.11*pressure);
+  float line=stroke*(.64+.36*turn)*pressure;
+  float warmth=smoothstep(-.37,.25,flank+.09*flick);
+  vec3 amber=mix(vec3(.62,.131,.003),vec3(1.,.385,.012),warmth);
+  amber=mix(amber,vec3(.52,.087,.002),pool*.44);
+  // A slim transmitted line underneath the dark lip.
+  float gold=1.-smoothstep(.11-aa,.15+aa,abs(flank+.57-.049*flick));
+  amber=mix(amber,vec3(1.05,.48,.024),gold*.76);
+  amber=mix(amber,vec3(.292,.056,.007),line);
+  float alpha=.38+.20*pool+.12*abs(u)+.16*line;
+  float ribbon=.31+.23*turn+.073*sin(.16*t);
+  float dash=smoothstep(.02,.45,flick+.22*spec);
+  float secondary=smoothstep(.60,.91,-flick);
+  float gleam=1.-smoothstep(.11*dash-aa,.17*dash+aa,abs(flank-ribbon));
+  float spark=1.-smoothstep(.12-aa,.22+aa,abs(flank-.16));
+  float white=max(gleam*dash,.92*spark*secondary);
+  white=max(white,.78*smoothstep(.966,.999,spec)*pool)*(.55+.45*light);
+  col=mix(amber,vec3(1.24,1.06,.74),white);
+  diffuseColor.a=mix(alpha,.99,white);
  }
 #endif
 #ifdef ICING

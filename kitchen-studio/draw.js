@@ -75,7 +75,10 @@ export function paint(gltf,meta,scene,renderer){
   }
   for(const {src,items,joint,topping,slot,finish} of by.values()){
    const geo=finish?new T.BufferGeometry():mergeGeometries(items),name=src.name,glass=name==='glass'
-   const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
+   // Blend only the near wall of the syrup. Double-sided translucency
+   // paints the same liquid twice and darkens the thin hanging threads.
+   const clear=glass||finish==='maple'
+   const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:clear?T.FrontSide:T.DoubleSide,transparent:clear,depthWrite:!clear})
    if(mat.map)mat.map.anisotropy=4
    mat.shadowSide=key==='Camomile'||key==='Room'?T.DoubleSide:T.BackSide
    let weight=groupIds[key]||.56
@@ -138,6 +141,10 @@ export function paint(gltf,meta,scene,renderer){
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef MAPLE
+    attribute vec4 section;attribute vec3 pourAxis;
+    varying vec4 stream;varying vec3 axis;
+    #endif
     #ifdef CUT_FRUIT
     attribute vec2 foodUV;varying vec2 cutUv;
     #endif
@@ -155,6 +162,9 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef MAPLE
+    stream=section;axis=pourAxis;
+    #endif
     #ifdef CUT_FRUIT
     #ifdef BLUEBERRY
      cutUv=foodUV;
@@ -187,6 +197,9 @@ export function paint(gltf,meta,scene,renderer){
        uniform vec4 plateArea;
       #endif
       varying vec3 pos;
+      #ifdef MAPLE
+      varying vec4 stream;varying vec3 axis;
+      #endif
       #ifdef CUT_FRUIT
       varying vec2 cutUv;
       #endif
@@ -392,6 +405,11 @@ export function paint(gltf,meta,scene,renderer){
        vessel.rg=vec2(1.-salt,salt);
      #endif
      outgoingLight=col;
+     #ifdef MAPLE
+       // Normal blending with zero alpha preserves the underlying fruit's
+       // shape, normals and ink. The syrup paints its own amber rim.
+       geom=vec4(0.);shape=vec4(0.);vessel=vec4(0.);
+     #endif
      #ifdef CLEAR_WALL
        // Cylindrical, view-relative window reflections. Back glass stays transparent.
 
@@ -467,7 +485,7 @@ export function paint(gltf,meta,scene,renderer){
    if(flake)mesh.userData.flake=true
    if(finish){mesh.userData.finish=finish;mesh.visible=false}
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
-   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
+   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!clear&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)

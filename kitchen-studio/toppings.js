@@ -40,8 +40,9 @@ export function servingModel(buffer,chosen,decorations=[]){
     min:g.boundingBox.min.toArray(),max:g.boundingBox.max.toArray()}),
     NORMAL:accessor(g.attributes.normal.array,3)}
   const indices=accessor(new Uint32Array(g.index.array),1)
-  const material=json.materials.push({name,pbrMetallicRoughness:{
-    baseColorFactor:[...mat.color.toArray(),1],metallicFactor:0,roughnessFactor:name==='maple'?.19:.88}})-1
+  const liquid=name==='maple'
+  const material=json.materials.push({name,alphaMode:liquid?'BLEND':'OPAQUE',pbrMetallicRoughness:{
+    baseColorFactor:[...mat.color.toArray(),liquid?.48:1],metallicFactor:0,roughnessFactor:liquid?.12:.88}})-1
   const mesh=json.meshes.push({name,primitives:[{attributes,material,indices}]})-1
   scene.nodes.push(json.nodes.push({mesh,name,extras:{finish:name}})-1)
  }

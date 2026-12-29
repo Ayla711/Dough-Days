@@ -40,18 +40,28 @@ function solid(){
 // Cross sections are elliptical on a horizontal cut and rounder where
 // the thread drops over an edge. Sample along the path in mm, not pixels.
 function drizzle({height,point}){
- const g=solid()
+ const g=solid(),section=[],axes=[]
+ let phase=0
  function pour(knots,drop=false){
   const curve=new T.CatmullRomCurve3(knots.map(p=>vec(...p)))
   const count=Math.ceil(curve.getLength()/.38)
   const samples=curve.getSpacedPoints(count)
-  const centre=samples.map(({x,y,z})=>point(x,y,height(x,y)+z*.16))
-  // The stream rounds off over pores and bridges the step at a fruit edge.
-  for(let pass=0;pass<5;pass++){
+  const bed=samples.map(({x,y})=>height(x,y))
+  const centre=samples.map(({x,y,z},i)=>{
+   // Surface tension draws a short, fine bridge over the lip of a fruit.
+   // Support both shoulders, but let the centre of longer spans settle.
+   let h=bed[i]
+   if(!drop)for(let j=Math.max(0,i-15);j<=Math.min(count,i+15);j++){
+    const reach=Math.abs(i-j)*.38
+    h=Math.max(h,bed[j]-.39*reach*reach-.22*reach)
+   }
+   return point(x,y,h+z*.14)
+  })
+  for(let pass=0;pass<7;pass++){
    const ys=centre.map(p=>p.y)
    for(let i=1;i<count;i++)centre[i].y=.25*(ys[i-1]+ys[i+1])+.5*ys[i]
   }
-  const steps=12
+  const steps=16
   let last
   for(let i=0;i<=count;i++){
    const prev=Math.max(0,i-1),next=Math.min(count,i+1)
@@ -60,17 +70,22 @@ function drizzle({height,point}){
    const up=side.clone().cross(tangent).normalize()
    // Let the stream thin on the sides of the fruit and pool on the
    // spread. The slice rises 0.04 mm/mm from left to right (loaf.py).
-   const {x,y,z}=samples[i]
+   const {x,z}=samples[i]
    const slope=Math.abs(tangent.y)
-   const pool=1-T.MathUtils.smoothstep(height(x,y)-.04*x,26,31)
-   const flow=drop?1:1+.095*Math.sin(i*.103)+.045*Math.sin(i*.27+.3)
-   const radius=.001*z*flow*(1+.49*pool-.25*slope)
-   const flat=.63-.23*pool+.37*slope
+   const pool=1-T.MathUtils.smoothstep(bed[i]-.04*x,26,31)
+   const flow=drop?1:1+.076*Math.sin(i*.103)+.036*Math.sin(i*.27+.3)
+   const width=drop?1.22:(.91+.36*pool)*(1-.31*slope)
+   const radius=.001*z*flow*width
+   const flat=.69-.23*pool+.29*slope
+   if(i)phase+=1000*centre[i].distanceTo(centre[i-1])
    const row=[]
    for(let j=0;j<steps;j++){
     const t=2*Math.PI*j/steps
     const p=centre[i].clone().addScaledVector(side,radius*Math.cos(t))
                               .addScaledVector(up,flat*radius*Math.sin(t))
+    // The pigment follows the pour in millimetres, not screen pixels.
+    section.push(Math.cos(t),Math.sin(t),phase,radius*1000)
+    axes.push(tangent.x*flat,tangent.y*flat,tangent.z*flat)
     row.push(g.add(p))
    }
    if(last)for(let j=0;j<steps;j++){
@@ -85,16 +100,19 @@ function drizzle({height,point}){
  }
  // Unequal turns and a short interruption in the pour. Avoid the mint
  // crown at the back of the slice. Small drops mark the start and finish.
- pour([[-88,-4,.17],[-83,-9,1.15],[-67,-31,1.45],[-60,-35,2.26],
-       [-58,-26,1.56],[-60,4,1.22],[-54,25,1.87],[-48,25,1.53],
-       [-33,-1,1.4],[-18,-25,1.86],[-13,-23,2.15],[-12,5,1.32],[-8,23,.17]])
- pour([[-5,29,.12],[1,22,.91],[12,-3,1.26],[29,-33,1.95],
-       [36,-36,2.26],[37,-22,1.59],[34,9,1.16],[39,23,1.94],
-       [47,17,1.4],[63,-10,1.23],[73,-19,1.94],[77,-8,.16]])
- for(const [x,y,r] of [[-88,-10,1.52],[-91,-8,.76],[-6,26,1.03],[77,-3,2.21],[75,2,.78],[27,-38,1.33]]){
-  pour([[x-r,y,.07],[x,y,r],[x+r,y+.18,.08]],true)
+ pour([[-88,-4,.1],[-82,-9,.63],[-67,-31,1.29],[-60,-35,2.55],
+       [-57,-26,1.64],[-60,4,1.17],[-54,25,1.88],[-48,25,1.61],
+       [-33,-1,1.14],[-18,-25,1.84],[-13,-23,2.38],[-12,5,1.14],[-8,23,.12]])
+ pour([[-5,29,.09],[1,22,.66],[12,-3,1.08],[29,-33,1.92],
+       [36,-36,2.49],[37,-22,1.56],[34,9,1.1],[39,23,2.16],
+       [47,17,1.43],[63,-10,1.06],[73,-19,2.06],[77,-8,.65],[76,3,.1]])
+ for(const [x,y,r] of [[-88,-10,1.48],[-91,-8,.81],[-6,26,.96],[76,5,1.73],[74,10,.75],[27,-38,1.54]]){
+  pour([[x-1.24*r,y-.36*r,.05],[x,y,r],[x+1.24*r,y+.36*r,.05]],true)
  }
- return g.mesh()
+ const mesh=g.mesh()
+ mesh.setAttribute('section',new T.Float32BufferAttribute(section,4))
+ mesh.setAttribute('pourAxis',new T.Float32BufferAttribute(axes,3))
+ return mesh
 }
 
 // Broken sugar clumps at several sizes sit over a much finer shader dust.
