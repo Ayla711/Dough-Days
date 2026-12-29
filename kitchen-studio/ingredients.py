@@ -94,7 +94,10 @@ def berry(i,x,y,r,side=False):
             t*=1+tip*.25
             z+=tip*.14*r
         p=pitch @ V((t*cos(a),t*sin(a),z))
-        return p,(.5+.34*rad*cos(a),.5+.34*rad*sin(a)+(.33 if h<0 else 0))
+        # Use distance along the blossom instead of projecting both
+        # hemispheres through the same polar UV centre.
+        scar=rad+.04*cos(5*a+.3) if h>.69 else 1
+        return p,(scar,.5+.5*sin(i*2.1))
     profile=[(.19,-.96),(.46,-.9),(.74,-.68),(.93,-.4),(1,-.05),(.97,.31),(.82,.60),(.60,.78),
              (.38,.87),(.26,.94),(.19,.79),(.05,.72)]
     rows=[[point(2*pi*j/30,a,h) for j in range(30)]for a,h in profile]

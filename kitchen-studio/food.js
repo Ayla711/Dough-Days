@@ -19,7 +19,7 @@ export const preserves=`
   float stroke=sin(5.*s+body*3.)*.033+drag*.065+trail*.045;
   float ridge=smoothstep(.67,.91,drag+.42*body)*smoothstep(.15,.62,fine);
   float blade=smoothstep(.90,.96,cos(2.8*s-.65*body+.19*dust))*smoothstep(.33,.75,body+.21*sin(x*.33));
-  float sun=.17+.83*light;
+  float sun=(.17+.83*light)*(.24+.76*smoothstep(.03,.62,N.y));
   float relief=p.z+.021*x-.012*y-.75*sin(.05*x+.021*y-.8)-.45*sin(.096*x-.033*y+.7);
   float base=smoothstep(20.,24.,relief);
   edge=.43;
@@ -81,12 +81,13 @@ export const fruitFlesh=`
    edge=.64;
    #ifdef STRAWBERRY
      float mid=abs(uv.x+.034*sin(uv.y*6.))+.24*abs(uv.y-.28)+.087*dust;
-     float heart=1.-smoothstep(.17,.34,mid);
+     float heart=1.-smoothstep(.12,.33,mid+.045*raylets);
      float inner=1.-smoothstep(.54,.79,ring-.057*raylets);
      vec3 red=col*(.88+.25*dust+.32*grain);
      col=mix(red,vec3(1.,.259,.151)*tint,.79*inner);
      col=mix(col,vec3(1.06,.79,.46)*tint,.9*heart*inner);
-     col+=vec3(.31,.13,.064)*sun*smoothstep(.5,.96,raylets)*inner*(1.-heart);
+     col+=vec3(.19,.10,.052)*sun*smoothstep(.48,.98,raylets)*inner*(1.-heart);
+     col*=.9+.1*grain+.096*smoothstep(.63,.85,ring);
      float lane=floor((r-.74)*5.);
      float stepper=angle*2.7056+lane*.38+grain*.43;
      float pip=length(vec2((fract(stepper)-.5)*.51,r-.865-.2*lane-.042*sin(floor(stepper)*6.92)));
@@ -116,23 +117,25 @@ export const fruitFlesh=`
      gleam*=.42;
    #elif defined(BANANA)
      float vein=cos(3.*angle+.53*r+.25*dust);
-     float centre=1.-smoothstep(.19,.52,ring-.18*vein);
-     col*=vec3(1.03,1.02,.98)*(.98+.076*dust+.044*raylets);
+     float centre=1.-smoothstep(.16,.58,ring-.16*vein);
+     col*=vec3(1.03,1.02,.98)*(.98+.076*dust+.045*raylets*(1.-smoothstep(.87,1.,r)));
      col=mix(col,vec3(.88,.51,.143)*tint,.69*centre);
-     col*=1.-.18*centre*smoothstep(.69,.98,vein);
+     col*=1.-.25*centre*smoothstep(.69,.98,vein);
+     col*=1.-.16*stripe(r-.76,.034,soft)*(.53+.47*sin(7.*angle));
      float ticks=length(vec2(.32*sin(1.5*angle+.1+.24*dust),r-.225-.05*sin(5.*angle)));
-     col=mix(col,vec3(.33,.121,.034),.79*(1.-smoothstep(.033,.057+soft,ticks)));
+     col=mix(col,vec3(.33,.121,.034),.79*(1.-smoothstep(.042,.074+soft,ticks)));
      col*=mix(vec3(1.),vec3(.893,.746,.613),smoothstep(.92,1.12,ring));
      col+=vec3(.08,.06,.025)*smoothstep(.49,.70,grain);
      col+=vec3(.16,.121,.062)*sun*smoothstep(.52,.89,cos(5.*angle-.78*r))*(1.-smoothstep(.5,1.,r));
-     gleam*=.13;
+     gleam*=.17;
    #else
      // Dusty bloom over indigo skin. Colour breaks to near black inside
      // the recessed calyx and to a pale blue half-tone under the window.
      float bloomSide=smoothstep(.12,.39,N.y+grain*.31-.11);
      col=col*vec3(.9,.99,1.31)*(.79+.43*grain)+vec3(.063,.091,.134)*bloomSide*(.59+.64*dust);
      col+=vec3(.065,.075,.102)*(1.-facing);
-     float topCalyx=(1.-smoothstep(.21,.32,r+.042*cos(angle*5.)));
+     float topCalyx=1.-smoothstep(.19,.34,cutUv.x);
+     col*=.84+.34*cutUv.y;
      col=mix(col,vec3(.022,.009,.024),topCalyx*.92);
      col*=.69+.31*smoothstep(-.51,.63,N.y);
      col+=vec3(.077,.105,.19)*smoothstep(.89,.936,dot(N,normalize(vec3(.73,.82,-.25))))*sun;

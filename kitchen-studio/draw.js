@@ -147,9 +147,10 @@ export function paint(gltf,meta,scene,renderer){
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
     #ifdef CUT_FRUIT
-    cutUv=vec2(foodUV.x-.5,.5-foodUV.y)*2.94117647;
-    #ifndef BLUEBERRY
-     cutUv*=1.0625;
+    #ifdef BLUEBERRY
+     cutUv=foodUV;
+    #else
+     cutUv=vec2(foodUV.x-.5,.5-foodUV.y)/.32;
     #endif
     #endif
     #ifdef RAW
