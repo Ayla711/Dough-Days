@@ -99,9 +99,9 @@ export const fruitFlesh=`
      float film=smoothstep(.66,.83,cos(10.*axis+2.4*pulp))*smoothstep(.43,.69,grain);
      sun=.62+.38*light;
      col+=vec3(.16,.02,.008)*(.31+grain);
-     gleam=.54*lip+.73*drop+.16*film;
-     gleam+=.36*smoothstep(.911,.95,spec)*smoothstep(.53,.63,pulp+.12*dust);
-     gleam+=.65*smoothstep(.946,.982,spec)*smoothstep(.54,.75,grain);
+     gleam=.5*lip+.64*drop+.093*film;
+     gleam+=.25*smoothstep(.933,.971,spec)*smoothstep(.53,.63,pulp+.12*dust);
+     gleam+=.58*smoothstep(.954,.987,spec)*smoothstep(.59,.78,grain);
    #elif defined(BERRYSKIN)
      // Staggered dimples on a curved skin, with the light catching the
      // lower rim of each seed well. UV distances are in millimetres.
@@ -125,7 +125,7 @@ export const fruitFlesh=`
      float glazeBand=spec+.044*grain;
      sun=.67+.33*light;
      col+=vec3(.097,.005,.001)*grain;
-     gleam=(.095*flicker+.80*smoothstep(.958,.974,glazeBand))*smoothstep(.09,.249,pip);
+     gleam=(.069*flicker+.74*smoothstep(.971,.99,glazeBand))*smoothstep(.09,.249,pip);
      gleam+=.5*flicker*stripe(pip-.262,.036,aa)*smoothstep(.05,.21,local.y);
    #elif defined(KIWI)
      float rad=length(uv*vec2(1.15,.92));

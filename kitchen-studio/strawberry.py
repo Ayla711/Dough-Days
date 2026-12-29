@@ -100,7 +100,7 @@ def whole_strawberry():
     n=64
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
     foot=min(p.z for row in rings for p in row)
-    def plate_point(p):return plated(23+p.x,-86+p.y,p.z-foot)
+    def plate_point(p):return plated(15+p.x,-95+p.y,p.z-foot)
     rows=[]
     along=0
     for j,row in enumerate(rings):
