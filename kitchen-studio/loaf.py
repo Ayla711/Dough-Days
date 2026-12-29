@@ -44,6 +44,11 @@ def contour(i, depth):
     r=contour(0,depth)[0]-heel(1,depth)[0]
     return l+(r-l)*v, sole(v,depth)
 
+def slice_slope(x,y):
+    # Knife drifts away at the left heel, then bends towards the board.
+    return (-.021*x + .012*y + .75*sin(.050*x+.021*y-.8)
+            + .45*sin(.096*x-.033*y+.7) - .12)
+
 def bread_piece(origin, yaw, sliced, piece=None):
     # Shell and both cut surfaces share the same perimeter vertices. The
     # loaf has a rounded heel. A freed slice lies with its first cut up.
@@ -63,6 +68,17 @@ def bread_piece(origin, yaw, sliced, piece=None):
             # vertex, including the crumb relief, not just the crust.
             width=rear[0]-front[0]+(rear[1]-front[1])*x+(rear[2]-front[2])*(z-43)
             y=(y/20-1)*width
+        elif sliced:
+            # A slice on a flat plate bears on islands, not one straight rail.
+            # Compress only the underside. Carry the same upper cut into the spread.
+            t=ramp(-.5,20.4,y)
+            toe=1-ramp(1,24,z)
+            curl=(3.3*ramp(75,112,abs(x)) + 1.82*roll((x+24)/15)
+                  + 1.24*roll((x-57)/11) + .47*sin(.139*x+.082*z))
+            y-=(1-t)*slice_slope(x,z-48)+t*max(0,curl)*(.19+.81*toe)
+            z+=toe*(.95*sin(.091*x+.05*y)+.55*cos(.22*x-.08*y)
+                    + t*(1.7*roll((x+36)/21)-1.1*roll((x-25)/18)))
+            x+=.6*sin(.081*z+.11*y)+.54*t
         verts.append(turn @ V((x,y,z)))
         return len(verts)-1
     def face(ids,uv,slot=0,flip=False):

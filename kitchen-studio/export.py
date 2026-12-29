@@ -2,22 +2,22 @@ sun=[.45452,.45452,.76604]
 lamp=b.data.lights.new('Window sun','SUN');lamp.energy=4.1;lamp.angle=.042
 key=b.data.objects.new('Window sun',lamp);S.collection.objects.link(key);key.location=V(sun)*2.2+V((0,-.102,.9));key.rotation_euler=(-V(sun)).to_track_quat('-Z','Y').to_euler()
 views={}
-def cam(k,p,t,ortho,el):
+def cam(k,p,t,ortho,el,zoom=1):
     c=b.data.cameras.new(k);o=b.data.objects.new('View '+k,c);S.collection.objects.link(o)
     o.location=p;o.rotation_euler=(V(t)-V(p)).to_track_quat('-Z','Y').to_euler()
     if ortho:c.type='ORTHO';c.ortho_scale=ortho
-    else:c.lens=45.1
-    views[k]=dict(position=p,target=t,ortho=ortho,el=el)
+    else:c.lens=45.1*zoom
+    views[k]=dict(position=p,target=t,ortho=ortho,el=el,zoom=zoom)
     if k=='B':S.camera=o
 cam('all',(1.62,-3.46,2.46),(-.415,.03,1.06),4.14,20)
 cam('plan',(-.42,-.01,4),(-.42,-.01,.83),3.82,90)
 cam('A',(0,-.077,2.26),(0,-.077,.9),.726,90)
 cam('B',(.53342,-.8638,1.38006),(0,-.102,.966),0,24)
 # Finished toast. Match the 3:2 web framing and the Blender lens.
-aim=V((.461,-.149,.94))
-az,el=rad(41),rad(34)
-eye=aim+.685*V((sin(az)*cos(el),-cos(az)*cos(el),sin(el)))
-cam('C',tuple(eye),tuple(aim),0,34)
+aim=groups['Plate'].location+V((-.013,.029,.026))
+az,el=rad(55),rad(35)
+eye=aim+.654*V((sin(az)*cos(el),-cos(az)*cos(el),sin(el)))
+cam('C',tuple(eye),tuple(aim),0,35,zoom=1.005)
 cam('sun',(2.84832,-2.70129,2.55528),(.22,.12,1.28),3.72,19)
 (out/'scene.json').write_text(json.dumps(dict(sun=sun,origin=[0,-.102,.9],views=views,parts=parts),ensure_ascii=False,indent=2))
 b.context.view_layer.update()

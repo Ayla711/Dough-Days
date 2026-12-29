@@ -59,7 +59,7 @@ def mesh(label,vs,fs,ma,o=(0,0,0),rot=(0,0,0),smooth=False,uv=None,corner_uv=Non
     obj.location=V(o)*.001-root.location;obj.rotation_euler=rot
     if smooth:me.polygons.foreach_set('use_smooth',[True]*len(fs))
     me.materials.append(mat(ma))
-    if ma.startswith('tex_'):
+    if ma.startswith('tex_') or uv is not None:
         layer=me.uv_layers.new(name='Paper')
         if corner_uv is not None:
             layer.data.foreach_set('uv',[v for pair in corner_uv for v in pair])

@@ -3,11 +3,11 @@ import {brush} from './brush.js'
 import {focusFalloff} from './joinery.js'
 import {penFit,objectStroke} from './outlines.js'
 import * as T from 'three'
-export function makeInk(renderer,focus,pixel){
+export function makeInk(renderer,focus,pixel,tea){
  const rt=new T.WebGLRenderTarget(1,1,{count:4,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  // Two independent coverages survive alpha blending and 4x MSAA. The
  // opaque depth texture alone cannot locate the shoulder of an empty jar.
- const steam=coffeeSteam(renderer,rt.depthTexture)
+ const steam=coffeeSteam(renderer,rt.depthTexture,tea)
  const vessels=rt.textures[2]
  vessels.format=T.RGFormat
  vessels.minFilter=vessels.magFilter=T.LinearFilter

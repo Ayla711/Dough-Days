@@ -35,11 +35,11 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=1512').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=1512')])
- const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize)
+ const [meta,gltf]=await Promise.all([fetch('scene.json?v=1514').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=1514')])
+ const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
- const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[30,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
+ const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[95,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
@@ -47,7 +47,7 @@ async function start(){
   if(queued||!cam)return
   queued=true
   requestAnimationFrame(()=>{
-   queued=false;ink(scene,cam,ctrl.target,sunRay,view==='C'?1.92:1)
+   queued=false;ink(scene,cam,ctrl.target,sunRay,view==='C'?2.45:1)
    if(arrows.visible){renderer.autoClear=false;renderer.clearDepth();renderer.render(arrows,cam);renderer.autoClear=true}
    const a=cam.position.clone().sub(ctrl.target).normalize()
    $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
@@ -71,7 +71,8 @@ async function start(){
   P.aspect=ar;P.fov=2*Math.atan(Math.tan(14.9*Math.PI/180)*Math.max(1,(view==='C'?1.5:1.28)/ar))*180/Math.PI
   cam.updateProjectionMatrix();draw()
  }
- const targetOverrides={Bread:[0,.954,.102],Tea:[.502,.973,-.035],Tartine:[.427,.93,.209],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.31,.95,.063]}
+ const dish=world(meta.parts.Plate.point),cup=world(meta.parts.Tea.point)
+ const targetOverrides={Bread:[0,.954,.102],Tea:[cup.x,cup.y+.073,cup.z],Tartine:[dish.x,dish.y+.03,dish.z],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.31,.95,.063]}
  // A second inspection angle on the same physical sugar jar.
  const owner=k=>k==='Rim'?'Sugar':k
  function describe(k){
@@ -107,7 +108,7 @@ async function start(){
   }
   arrows.visible=view==='sun'
   ctrl?.dispose()
-  cam=['B','C'].includes(view)?P:O;cam.zoom=1;cam.up.set(0,1,0)
+  cam=['B','C'].includes(view)?P:O;cam.zoom=meta.views[view]?.zoom??1;cam.up.set(0,1,0)
   const close=id||view==='table'&&'table'
   let aim
   if(close){
@@ -123,11 +124,15 @@ async function start(){
    wide=q.ortho*(view==='A'?.84:1);tall=q.ortho/1.5
    if(view==='A'&&step==='slice'){aim.z=cam.position.z=.121;cam.position.z+=.00001;tall=.56;wide=.8}
    if(view==='A'&&step==='serve'){
-    aim.set(.444,.9,.12);cam.position.set(aim.x,2.26,aim.z+.00001);tall=.542;wide=.675
+    // Turn the overhead frame just enough to clear the knife handle.
+    aim.copy(dish).add(V(.017,0,-.087))
+    cam.position.set(0,1.36,.00001).applyAxisAngle(cam.up,-4*Math.PI/180).add(aim)
+    tall=.526;wide=.675
    }
    if(view==='B'&&step==='serve'){
-    cam.position.sub(aim).multiplyScalar(.90)
-    aim.set(.425,.949,.165);cam.position.add(aim)
+    // Keep B's low sightline but move past the cabinet and sugar jar.
+    cam.position.sub(aim).setLength(.736).applyAxisAngle(cam.up,3*Math.PI/180)
+    aim.copy(dish).add(V(-.032,.046,-.078));cam.position.add(aim)
    }
    if(view==='all'){aim.y+=.04;cam.position.y+=.04;wide=4.66;tall=3.14}
   }

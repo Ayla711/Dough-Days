@@ -211,12 +211,12 @@ const accents = {
    line=.95*nib(height-14.46,width)*nearSide;
  `,
  cup: `
-   float r=length(mm.xy-vec2(502.,35.));
+   float r=1000.*length((toObject*vec4(pos,1.)).xz);
    line=.93*nib(r-44.83,width)*smoothstep(60.,62.,mm.z);
    line=max(line,.72*nib(mm.z-10.2,width)*nearSide);
  `,
  saucer: `
-   float r=length(mm.xy-vec2(502.,35.));
+   float r=1000.*length((toObject*vec4(pos,1.)).xz);
    line=max(.74*nib(r-76.8,width),.54*nib(r-44.5,width*.82))*smoothstep(.12,.75,N.y);
  `,
  crock: `

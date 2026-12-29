@@ -3,8 +3,8 @@ import * as T from 'three'
 // Render after the ink pass. The two rising, tapering veils never contribute
 // to normals, coverage or cast shadows. Use the original depth for occlusion.
 // Only redraw the patch above the coffee between camera movements.
-export function coffeeSteam(renderer,depth){
- const origin=new T.Vector3(.502,.9528,-.035)
+export function coffeeSteam(renderer,depth,base){
+ const origin=base.clone().add(new T.Vector3(0,.0528,0))
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const scene=new T.Scene(),unit=new T.Vector2()
  const u={time:{value:0},strength:{value:1},origin:{value:origin},depth:{value:depth},
@@ -75,7 +75,7 @@ export function coffeeSteam(renderer,depth){
   const fade=T.MathUtils.smoothstep(tilt,.015,.23)
   const strength=fade*(1-T.MathUtils.smoothstep(pixel,.0012,.0032))
   if(strength<.012)return
-  const bounds=new T.Box3(new T.Vector3(.469,.952,-.064),new T.Vector3(.565,1.092,-.013))
+  const bounds=new T.Box3(new T.Vector3(-.033,.052,-.029),new T.Vector3(.063,.192,.022)).translate(base)
   bounds.applyMatrix4(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   const px=(v,size)=>Math.max(0,Math.min(size,Math.floor((1+v)*.5*size)))
   const x=px(bounds.min.x,w),y=px(bounds.min.y,h)
