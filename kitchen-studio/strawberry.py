@@ -158,7 +158,11 @@ def whole_strawberry():
             t=j/5
             direction=a+bend*t*t
             side=-across*sin(direction)+up*cos(direction)
-            lines.append([plate_point(place(direction,r+t*t*2.7*cos(1.9*i),
+            # Curl the upper sepal back over the shoulder. At the
+            # serving angle its tip must clear the loaf's lower edge.
+            reach=r+t*t*2.7*cos(1.9*i)
+            if i==3:reach-=4.6*t**3
+            lines.append([plate_point(place(direction,reach,
                             z+t*t*2.7*sin(2.4*i)+.7*(1-abs(v)))+side*w*v)
                           for v in [-1,-.36,0,.38,1]])
         option(sheet('Strawberry calyx',lines,'calyxTip' if i%3==1 else 'calyx',.32),key)
