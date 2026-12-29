@@ -1,12 +1,17 @@
-# Dough Days · 厨房空间 15.17
+# Dough Days · 厨房空间 15.18
 
 这是独立的 3D 美术预览，可查看 10 种面团状态、切片和摆盘。正式游戏仍在原来的目录里。此分支不触发游戏的 Pages 部署。
 
 **版本说明**　这是按会话里保留的画面、尺寸与造型信息重建的版本。部分几何、木纹、材质与勾线重新制作过。第 13 版的原始工程未找回。15.2 保留白珐琅铸铁锅、两种生面团、玻璃罐和窗光，重做了墙面挂件、柜体、炉灶、摆盘与咖啡。
 
+## 15.18 鲜切草莓
+
+- 打开 `ink.html?compare=1#Preserve-serve` 或 `ink.html?compare=1#Jam-serve`，可对照 15.17 的半果摆法。用 `ink.html?compare=1&from=1516#Preserve-serve` 对照 15.16 的碎切摆法。
+- 在「鲜切草莓」中，两片大小不同的纵切半果与五块斜切果肉交错摆放。两小块露出带籽的外皮。面包厚度与盘边整果沿用 15.17。独立调节时可在 `strawberry.py` 中为 `fresh_strawberry` 指定 `half` 的蒂窝和果尖偏移，或指定 `cuts` 的两道切口。
+
 ## 15.17 斜切厚度与草莓半果
 
-- 用 `ink.html?compare=1#Preserve-serve` 比较蓝莓果酱搭配，`ink.html?compare=1#Jam-serve` 看草莓果酱，`ink.html?compare=1#C-serve` 看无花果搭配。左侧为 15.16，右侧为本版。
+- 用 `ink.html?compare=1&from=1516#Preserve-serve` 比较蓝莓果酱搭配，`ink.html?compare=1&from=1516#Jam-serve` 看草莓果酱，`ink.html?compare=1#C-serve` 看无花果搭配。左侧为 15.16，右侧为本版。
 - 盘中切片从左到右每 50 毫米增厚 2 毫米。前沿中段厚约 20 毫米，左右两侧相距 200 毫米处约为 16 和 24 毫米。底面仍贴盘，木板上的切片保留各自的刀路。
 - 「鲜草莓半果」沿蒂部纵切。五块中四块露出果芯，一块红皮向上。每块的蒂窝、尖端、厚度和切向都可在 `strawberry.py` 单独调整。「带蒂草莓」仍可单独放在盘边。
 

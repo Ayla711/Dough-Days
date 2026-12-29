@@ -63,10 +63,12 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         classic={'spread:pistachioCream','fruit:fig','herb:mint'}
         if filename=='stages.glb':
             assert surfaces('Ripe strawberry')=={'berrySkin'}
-            cuts=[surfaces('Fresh strawberry '+str(i)) for i in range(1,6)]
-            assert all('berrySkin' in layers for layers in cuts)
-            assert sum('strawberry' in layers for layers in cuts)==4
-            assert len([n for n in names if n and n.startswith('Fresh strawberry ')])==5
+            halves=[n for n in names if n and n.startswith('Strawberry half ')]
+            wedges=[n for n in names if n and n.startswith('Strawberry wedge ')]
+            assert len(halves)==2 and len(wedges)==5
+            assert all(surfaces(n)=={'strawberry','berrySkin'} for n in halves)
+            assert all('berrySkin' in surfaces(n) for n in wedges)
+            assert sum('strawberry' in surfaces(n) for n in wedges)==3
             assert 'Strawberry calyx stem' in names
             for m in scene['meshes']:
                 for prim in m['primitives']:
@@ -121,7 +123,7 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
     assert geometry['Served slice'][-2]=='91.0'
     assert geometry['Ripe strawberry'][-2]==geometry['Served slice'][-2]
-    heights=[float(geometry['Fresh strawberry '+str(i)][8]) for i in range(1,6)]
+    heights=[float(geometry[name][8]) for name in halves+wedges]
     assert max(heights)-min(heights)>.7
     assert geometry['Butter block'][8]=='4.0'
     assert geometry['Grate finger'][-1]==geometry['Dutch oven'][-2]
