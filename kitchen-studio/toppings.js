@@ -1,4 +1,4 @@
-import {recipes,choices,captions,title,finishes,defaults} from './menu.cjs'
+import {recipes,choices,title,finishes,defaults} from './menu.cjs'
 
 // Export the visible serving. Keep the original GLB buffers byte-for-byte,
 // selecting only the requested children of the toast and the active stage.
@@ -61,7 +61,7 @@ export function toppings(group,redraw){
  const $=id=>document.getElementById(id)
  const layers=Object.keys(choices)
  const recipe=$('recipe')
- for(const [id,label] of Object.entries(captions))recipe.add(new Option(label,id))
+ for(const [id,plate] of Object.entries(recipes))recipe.add(new Option(title(plate),id))
  const custom=new Option('自选搭配','custom')
  custom.disabled=true;recipe.add(custom)
  let selected,active

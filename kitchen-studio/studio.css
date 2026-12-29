@@ -14,6 +14,7 @@
 #finishes input{accent-color:var(--sage);margin:0;width:13px;height:13px;cursor:pointer}
 @media(max-width:850px){#finishes label{min-height:40px;font-size:13px}}
 @media(min-width:851px){body:has(#breakfast:not([hidden])) main{height:max(610px,calc(100svh - 70px))}
-body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}}
+body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}
+#breakfast:not([hidden])~#detail{flex-shrink:0}}
 /* Match the 3:2 Blender frame even on ultrawide screens. */
 #display[data-shot="C"]{aspect-ratio:3/2;height:auto;min-height:0;max-width:max(615px,calc(150svh - 298.5px));border-radius:6px}
