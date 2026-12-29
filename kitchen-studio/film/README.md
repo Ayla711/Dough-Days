@@ -33,7 +33,10 @@ width whatever the window's size, and `#shot=s06&t=1.5` opens at a moment.
 
 The page calls `paint()` and `makeInk()` as `studio.js` does at kitchen version 15.12, shows for
 each stage what `studio.js` shows (the working rolling pin except at Serve, the knife on its rest
-while the dough is worked), and like it takes `?shadows=classic` for the earlier shadows. The
+while the dough is worked), asks the kitchen for its shadows again whenever the stage changes
+(`relight`, as `studio.js` does in `go`; the kitchen keeps the last shadows it was asked for, so
+without this every shot would carry the first shot's), and like it takes `?shadows=classic` for
+the earlier shadows. The
 cameras were set against models built from the 15.12 source (`npm run build`); the kit archived in
 this folder is still 15.11, where the plate stands at the stage centre, so a `studio/` restored
 from it will show the Serve shot aimed beside the plate. The coffee's steam is the one thing in the scene
