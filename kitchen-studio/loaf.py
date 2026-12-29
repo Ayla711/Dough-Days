@@ -46,8 +46,8 @@ def contour(i, depth):
 
 def slice_slope(x,y):
     # The first cut rests on the plate. One straight pass of the blade
-    # leaves the right shoulder 4 mm thicker across a 200 mm span.
-    return .020*x
+    # leaves the right shoulder 8 mm thicker across a 200 mm span.
+    return .040*x
 
 def bread_piece(origin, yaw, sliced, piece=None):
     # Shell and both cut surfaces share the same perimeter vertices. The
@@ -225,7 +225,7 @@ def bread_piece(origin, yaw, sliced, piece=None):
             for index in ring[0]:
                 p=verts[index]
                 x=p.x*cos(yaw)+p.y*sin(yaw)
-                expected=20+.020*x if ring is rings[0] else 0
+                expected=20+.040*x if ring is rings[0] else 0
                 assert abs(p.z+20-expected)<.001,(x,p.z)
         assert abs(min(p.z for p in verts)+20)<.001
     # The lowest point always rests on the board, even when turned flat.

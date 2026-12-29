@@ -30,58 +30,45 @@ def strawberry_mesh(label,rows,layer,perimeter):
     obj.data.polygons.foreach_set('material_index',slots)
     return option(obj,layer+':strawberry')
 
-def morsel(i,x,y,turn,width,length,h,ax,ay,trim,across,skin_up=False):
-    # Start inside a small berry. Cast rays at the flesh boundary and the
-    # two planes left by the knife. The tip, shoulder and quarter retain
-    # different parts of the original core.
-    cx=(trim+1)*.5 if trim>-.95 else 0
-    cy=(across+1)*.39 if across>-.95 else 0
-    if across>-.95:cx*=.77
-    def shape(u,v):
-        return (u*(1+.28*v-.105*v*v)+.067*v*v*sin(2*i),v+.045*u*cos(i)-.083*max(0,v)**10)
-    edges=[]
-    n=64
-    for k in range(n):
-        a=2*pi*k/n
-        u,v=cos(a),sin(a)
-        dot=cx*u+cy*v
-        radius=sqrt(1-cx*cx-cy*cy+dot*dot)-dot
-        reach=min(radius,(trim-cx)/u if u<0 else 3,(across-cy)/v if v<0 else 3)
-        is_skin=reach>=radius-.001
-        if is_skin:reach*=1+.023*sin(3*a+1.4*i)+.014*cos(5*a+i)
-        s,t=cx+u*reach,cy+v*reach
-        edges.append((*shape(s,t),s,t,is_skin))
-    # Rescale to the actual size of this piece. Measure arc length along
-    # the outside so small fragments have just a handful of achenes.
-    def span(axis):
-        values=[p[axis] for p in edges]
-        return max(values)-min(values)
-    ox,oy=shape(cx,cy)
-    sx,sy=width/span(0),length/span(1)
-    rim=[((p[0]-ox)*sx,(p[1]-oy)*sy) for p in edges]
+def strawberry_half(i,x,y,turn,width,length,h,ax,ay,notch,lean,skin_up=False):
+    # Follow a longitudinal cut from the stem hollow around the shoulders
+    # to the rounded tip. Keep the shoulder heights and tip offset independent.
+    outline=[(0,1-notch),(-.45,.98),(-.80,.84),(-.998,.44),(-.94,.02),
+             (-.72,-.37),(-.39,-.77),(-.075,-.989),(.12,-.967),(.40,-.73),
+             (.72,-.36),(.94,.09),(.99,.49),(.81,.84),(.50,.993)]
+    knots=[V((u+lean*max(0,-v)**2,v+u*.063*cos(i*2.4))) for u,v in outline]
+    rim=[]
+    for j,b0 in enumerate(knots):
+        a,c,d=(knots[k%len(knots)] for k in (j-1,j+1,j+2))
+        for k in range(5):
+            t=k/5
+            u,v=bez(b0,b0+(c-a)/6,c-(d-b0)/6,c,t)
+            u*=1+.022*sin(7*v+1.9*i)
+            rim.append((width*.5*u,length*.5*v))
     arc=[0.]
-    for k in range(n):arc.append(arc[-1]+math.dist(rim[k],rim[(k+1)%n]))
-    # Radius, height. A sloped cut has a narrow wet lip. Pieces cut from
-    # the outside of a berry can also land with the rounded skin uppermost.
-    profile=[(.46,0),(.75,.055),(.93,.24),(1,.61),(.992,.88),(.95,.981),
-             (.81,1),(.54,1),(.28,1),(.044,1)]
+    for k,point in enumerate(rim):
+        arc.append(arc[-1]+math.dist(point,rim[(k+1)%len(rim)]))
+    # Rounded underside, narrow skin and an almost planar cut. One half
+    # rests cut side down so the seeds and red skin are in full view.
+    profile=[(.26,0),(.50,.075),(.75,.24),(.91,.48),(.985,.73),
+             (1,.91),(.974,.988),(.89,1),(.71,1),(.50,1),(.28,1),(.05,1)]
     if skin_up:
-        profile=[(.65,0),(.94,.06),(1,.22),(.92,.47),(.74,.72),(.51,.89),(.27,.97),(.05,1)]
+        profile=[(.63,0),(.943,.04),(1,.16),(.96,.39),(.83,.62),
+                 (.66,.81),(.46,.919),(.26,.98),(.04,1)]
     rows=[]
-    for j,(radius,rise) in enumerate(profile):
+    for j,(r,rise) in enumerate(profile):
         row=[]
-        for k,(_,_,s,t,curved) in enumerate(edges):
-            # Flat facets on the knife side, plumper under the skin.
-            r=radius if curved or skin_up else min(1,radius+.18*(1-radius))
-            dx,dy=rim[k][0]*r,rim[k][1]*r
+        for k,(u,v) in enumerate(rim):
+            dx,dy=u*r,v*r
             xx=x+cos(turn)*dx-sin(turn)*dy
             yy=y+sin(turn)*dx+cos(turn)*dy
             z=23.03+slice_slope(xx,yy)+rise*(h+ax*dx+ay*dy)
-            coord=(cx+(s-cx)*r,cy+(t-cy)*r-.28*(1-rise))
-            skin=(curved and j<5) or skin_up
-            uv=(arc[k],rise*h+3*i)
-            if skin_up:uv=(34+dx,6+dy+2.5*i)
-            row.append((plated(xx,yy,z),coord,uv,skin))
+            # Radial coordinates keep the red rim and pale pith registered
+            # to the actual outline, even at the stem notch and curved tip.
+            phi=2*pi*k/len(rim)
+            coord=(-r*sin(phi),r*cos(phi))
+            uv=(arc[k],rise*h+3*i) if not skin_up else (34+dx,6+dy+2.5*i)
+            row.append((plated(xx,yy,z),coord,uv,skin_up or j<6))
         rows.append(row)
     strawberry_mesh('Fresh strawberry '+str(i+1),rows,'fruit',0 if skin_up else arc[-1])
 
@@ -126,18 +113,13 @@ def whole_strawberry():
            [1.85,1.72,1.35,1.13,.92],'calyx',n=10),key)
 
 alternative('fruit:strawberry')
-# Centre, direction, width, length, depth, cut slopes, two trims, skin side.
+# Centre and heading, width, length, depth, knife tilt, stem notch, tip lean.
 for i,args in enumerate([
-    (-70,-14,-.64,21,29,10,.13,.22,-.64,-1),
-    (-51,  7, .34,17,20,14,-.19,-.14,-.09,-.12,True),
-    (-40,-19,1.24,17,24, 8,.22,-.09,-.04,-.18),
-    (-25,  7,-.47,27,33,13,-.26,.23,-.88,-1),
-    ( -9,-22,-1.1,19,26,12,.32,.07,-.16,-.53,True),
-    ( -2,  2, .21,14,21, 9,.14,.28,.03,-.13),
-    ( 22,-13, .78,25,31,15,.27,-.11,-.29,-1),
-    ( 43,-22,-.45,12,14, 7,-.13,.22,.12,.08),
-    ( 55,  2,-.81,21,29,13,.13,.24,-.58,-.54),
-    ( 74,-13, .31,14,19,11,-.32,.12,-.27,-.1,True)
-]):morsel(i,*args)
+    (-66,-12,-.58,28,37,11,-.14,.19,.18, .15),
+    (-33, 10, .39,34,43,16, .12,.25,.24,-.12),
+    ( -9,-19,1.04,23,31,10,-.10,.02,.10, .20,True),
+    ( 20,-10,-.11,29,40,13,-.18,.08,.14,-.13),
+    ( 57, -2, .96,32,39,15, .25,.19,.21, .09)
+]):strawberry_half(i,*args)
 alternative('garnish:strawberry')
 whole_strawberry()

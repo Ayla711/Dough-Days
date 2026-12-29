@@ -20,7 +20,7 @@ export const preserves=`
   float ridge=smoothstep(.67,.91,drag+.42*body)*smoothstep(.15,.62,fine);
   float blade=smoothstep(.90,.96,cos(2.8*s-.65*body+.19*dust))*smoothstep(.33,.75,body+.21*sin(x*.33));
   float sun=(.17+.83*light)*(.24+.76*smoothstep(.03,.62,N.y));
-  float relief=p.z-.020*x;
+  float relief=p.z-.040*x;
   float base=smoothstep(20.,24.,relief);
   edge=.43;
   #if defined(JAM) || defined(PRESERVE)
