@@ -121,7 +121,7 @@ def whole_strawberry():
     # Rest on one flank with the pointed end low and the crown turned up.
     # The long axis points away from the diner, opening the window-lit
     # shoulder to the camera. One flank fills out sooner than the other.
-    yaw=2.015;pitch=.405
+    yaw=2.27;pitch=.49
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
@@ -134,7 +134,13 @@ def whole_strawberry():
     n=64
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z in profile]
     foot=min(p.z for row in rings for p in row)
-    def plate_point(p):return plated(11+p.x,-89+p.y,p.z-foot)
+    def plate_point(p):return plated(5+p.x,-97.5+p.y,p.z-foot)
+    # Check the outside of the berry against the rise from the flat well
+    # to the first two rings of the china relief (serving.py).
+    for row in rings:
+        for v in row:
+            radius=math.hypot(5+v.x,-97.5+v.y)
+            assert radius<124 and v.z-foot>=max(0.,(radius-116)*.125,(radius-120)*.325+.5),radius
     rows=[]
     along=0
     for j,row in enumerate(rings):
