@@ -11,13 +11,17 @@ def arrange_pair():
     # shoulder towards the far rim, with the broad cut facing the diner.
     rear.rotation_euler=(Matrix.Rotation(angle+rad(12),3,'Z')@
                          Matrix.Rotation(-pi/2,3,'X')).to_euler()
-    rear.location=plated(-6,28,0)*.001-root.location
+    rear.location=plated(6,24,0)*.001-root.location
     b.context.view_layer.update()
     def vertices(obj):
         return [obj.matrix_basis@v.co*1000 for v in obj.data.vertices]
     def tree(obj,pts):
         return BVHTree.FromPolygons(pts,[tuple(t.vertices) for t in obj.data.loop_triangles],all_triangles=True)
     points=vertices(main)
+    # A hand-cut base has small undulations. Its lowest point sits
+    # on the flat well, not the nominal knife plane.
+    rear.location.z+=(10-min(v.z for v in vertices(rear)))*.001
+    b.context.view_layer.update()
     back=vertices(rear)
     support=tree(rear,back)
     # Pivot about the actual straight section of the near crust. Solve
