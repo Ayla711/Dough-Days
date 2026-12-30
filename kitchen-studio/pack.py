@@ -60,7 +60,7 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
             assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
         assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
         toppings={n.get('extras',{}).get('topping') for n in scene['nodes']}-{None}
-        classic={'spread:pistachioCream','fruit:fig','herb:mint'}
+        classic={'spread:pistachioCream','fruit:fig','herb:mint','second:berry'}
         if filename=='stages.glb':
             assert surfaces('Ripe strawberry')=={'berrySkin'}
             halves=[n for n in names if n and n.startswith('Strawberry half ')]
@@ -74,21 +74,22 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
                 for prim in m['primitives']:
                     if scene['materials'][prim['material']]['name'] in ('strawberry','berrySkin'):
                         assert 'TEXCOORD_0' in prim['attributes'],m['name']
-            assert toppings==classic|{'spread:'+name for name in ('chocolate','jam','lemon','peanut','preserve','sesame','cheese')}|{'fruit:'+name for name in ('banana','kiwi','blueberry','strawberry')}|{'garnish:'+name for name in ('blueberry','strawberry','mint','fig')}
+            assert toppings==classic|{'second:citrus','second:cocoa','second:fig'}|{'spread:'+name for name in ('chocolate','jam','lemon','peanut','preserve','sesame','cheese')}|{'fruit:'+name for name in ('banana','kiwi','blueberry','strawberry')}|{'garnish:'+name for name in ('blueberry','strawberry','mint','fig')}
         else:
             assert toppings==classic
         nodes={n['name']:n for n in scene['nodes']}
         assert 'Left slice 4' not in nodes
-        assert 0<nodes['Served slice']['extras']['pitch_degrees']<38
-        assert 0<nodes['End slice']['extras']['pitch_degrees']<24
+        for name in ('Served slice','End slice'):
+            assert nodes[name]['extras']['pitch_degrees']==0
+        for name in ('Companion berry Swirl cheese','Companion berry Strawberry half 2','Companion berry Cut blueberry'):
+            assert nodes[name]['extras']['topping']=='second:berry'
         def check_knife(key):
             knife=[scene['nodes'][i] for i in nodes[key]['children']]
             return {n['mesh'] for n in knife if n.get('extras',{}).get('edgeCrumb')}
         assert len(check_knife('KnifeServe'))==3
         def check_strokes(*pieces):
-            bands=[n.get('extras',{}).get('sliceBand',0) for n in pieces]
-            assert all(a!=b for a,b in zip(bands,bands[1:])),bands
-        check_strokes(nodes['Served slice'],nodes['End slice'])
+            ids=[n['extras']['cutId'] for n in pieces]
+            assert len(set(ids))==len(pieces) and all(1<=i<=5 for i in ids),ids
         rest=[nodes['Left slice '+str(i)] for i in (2,3)]
         check_strokes(nodes['Half loaf.001'],*rest)
         lean=[n['extras']['pitch_degrees'] for n in rest]
