@@ -16,9 +16,9 @@ def arrange_pair():
     def move(x,y,z):return Matrix.Translation(V((x,y,z))*.001)
     # Work in the axis of the straight edge. The crusts face opposite
     # sides of the dish. Leave the wider end of the gap for the garnish.
-    axis=rz(rad(119)-turn)
-    near=axis@rz(pi)@move(3,13,10.003)
-    far=axis@rz(rad(-8))@move(4,29,10)
+    axis=rz(rad(126)-turn)
+    near=axis@rz(pi)@move(3,11,10.003)
+    far=axis@rz(rad(-15))@move(6,25,10)
     rear.matrix_basis=far@Matrix.Rotation(-pi/2,4,'X')
     seat=10.003-min(v.z for v in vertices(rear))
     rear.location.z+=seat*.001
@@ -36,7 +36,7 @@ def arrange_pair():
     # for the end piece, so switching its recipe never clones a whole plate.
     recipes={
         'berry':('Swirl cheese','Strawberry half 2','Strawberry wedge 3',
-                 'Strawberry half 5','Strawberry wedge 6','Cut blueberry','Cut blueberry.004'),
+                 'Strawberry half 5','Strawberry wedge 6','Cut blueberry','Cut blueberry.004','Cut blueberry.005'),
         'cocoa':('Swirl chocolate','Cut banana','Cut banana.001','Cut banana.002',
                  'Cut banana.004','Cut banana.005'),
         'fig':('Swirl preserve','Fresh fig','Fresh fig.002','Fresh fig.003','Cut blueberry.003'),
@@ -56,6 +56,10 @@ def arrange_pair():
             food.name='Companion '+key+' '+name
             container.objects.link(food)
             food.matrix_basis=other@food.matrix_basis
+            if name=='Strawberry wedge 6':
+                # Draw the tip away from the half berry, following the
+                # slope of the knife cut at the shoulder.
+                food.location+=far.to_3x3()@V((.006,-.003,.00018))
             food['topping']='second:'+key
             plates.append(food)
         mates[key]=plates
@@ -71,7 +75,7 @@ def arrange_pair():
             kind=layer.split(':')[1]
             x,y=centre[kind]
             turnFruit={'strawberry':.56,'fig':.96,'mint':-.65,'blueberry':-.38}[kind]
-            obj.matrix_basis=axis@move(-86,12,10)@rz(turnFruit)@move(-x,-y,0)@original.inverted()@obj.matrix_basis
+            obj.matrix_basis=axis@move(-100,16,10)@rz(turnFruit)@move(-x,-y,0)@original.inverted()@obj.matrix_basis
         else:
             obj.matrix_basis=lift@obj.matrix_basis
             obj['onToast']=True
@@ -87,6 +91,10 @@ def arrange_pair():
         radius=max(math.hypot(v.x,v.y) for v in vs if v.z<11)
         print('Plate seat',obj.name,round(radius,2),min(v.z for v in vs))
         assert abs(min(v.z for v in vs)-10)<.01 and not ceramic.overlap(tree(obj)),obj.name
+    for obj in originals:
+        if obj.get('topping','').startswith('garnish:'):
+            foot=[math.hypot(v.x,v.y) for v in vertices(obj) if v.z<11.5]
+            assert not foot or max(foot)<128,obj.name
     base=tree(rear)
     assert not base.overlap(tree(main))
     for key,foods in mates.items():

@@ -104,8 +104,8 @@ async function start(){
   targetOverrides[id]=box.getCenter(V())
   detail[id]=camera
  }
- detail.BreadReverse=[-36,27,.458,.312]
- targetOverrides.BreadReverse=targetOverrides.Bread
+ detail.BreadReverse=[-32,24,.423,.28]
+ targetOverrides.BreadReverse=[0,.97,.102]
  const owner=k=>k==='BreadReverse'?'Bread':k==='Rim'?'Sugar':berries.has(k)?'Tartine':k
  function describe(k){
   const obj=meta.parts[owner(k)]
