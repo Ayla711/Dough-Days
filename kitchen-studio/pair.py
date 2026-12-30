@@ -14,17 +14,19 @@ def arrange_pair():
         return BVHTree.FromPolygons(vertices(obj),[tuple(t.vertices) for t in obj.data.loop_triangles],all_triangles=True)
     def rz(a):return Matrix.Rotation(a,4,'Z')
     def move(x,y,z):return Matrix.Translation(V((x,y,z))*.001)
-    # Work in the axis of the straight edge. The crusts face opposite
-    # sides of the dish. Leave the wider end of the gap for the garnish.
+    # Share the direction of the straight heel edge. Offset the two
+    # centres along the edge, with room at the left for the side fruit.
+    # The first cut is wider and closer to the camera. Scale its entire
+    # serving around the foot, including the spread and the finish frame.
     axis=rz(rad(126)-turn)
-    near=axis@rz(pi)@move(3,11,10.003)
-    far=axis@rz(rad(-15))@move(6,25,10)
+    near=axis@move(0,-90,10.003)@Matrix.Scale(.832,4)
+    far=axis@move(7,20,10)
     rear.matrix_basis=far@Matrix.Rotation(-pi/2,4,'X')
     seat=10.003-min(v.z for v in vertices(rear))
     rear.location.z+=seat*.001
     original=rz(angle)@move(0,0,10)
     lift=near@move(0,48,0)@original.inverted()
-    # The last cut is smaller and has its own knife slope. Embed the foot
+    # The last cut has its own knife slope. Embed the foot
     # of the spread just below that face, leaving the fruit in the spread.
     a,bottom=bake['cuts'][-2:]
     thick,sx,sy=[x-y for x,y in zip(a,bottom)]
@@ -70,12 +72,12 @@ def arrange_pair():
         layer=obj.get('topping','')
         if obj.get('plateCrumb') or obj.get('onPlate'):
             v=original.inverted()@obj.matrix_basis.translation*1000
-            obj.location=axis@V((.77*v.x+20,.47*(v.y+66)+6,v.z+10))*.001
+            obj.location=axis@V((.85*v.x+8,.36*(v.y+66)+10,v.z+10))*.001
         elif layer.startswith('garnish:'):
             kind=layer.split(':')[1]
             x,y=centre[kind]
             turnFruit={'strawberry':.56,'fig':.96,'mint':-.65,'blueberry':-.38}[kind]
-            obj.matrix_basis=axis@move(-100,16,10)@rz(turnFruit)@move(-x,-y,0)@original.inverted()@obj.matrix_basis
+            obj.matrix_basis=axis@move(-104,-9,10)@rz(turnFruit)@move(-x,-y,0)@original.inverted()@obj.matrix_basis
         else:
             obj.matrix_basis=lift@obj.matrix_basis
             obj['onToast']=True
