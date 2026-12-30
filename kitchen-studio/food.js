@@ -281,44 +281,57 @@ export const fruitFlesh=`
      // darker indigo skin underneath. All pigment stays in fruit space.
      float variety=cutUv.y;
      float pixelMM=max(length(dFdx(p)),length(dFdy(p)));
-     float fine=(bloom(1.61*p)-.5)*(1.-smoothstep(.34,.91,pixelMM));
+     float nearSkin=1.-smoothstep(.29,.67,pixelMM);
+     float fine=(bloom(1.61*p)-.5)*nearSkin;
+     float pores=(bloom(3.85*p)-.5)*(1.-smoothstep(.13,.36,pixelMM));
      float waxNoise=.62*(pulp-.5)+.38*(grain-.5)+.18*dust+.11*fine;
      float rubbed=smoothstep(.108,.254,waxNoise+.092*(variety-.5));
      float frost=smoothstep(-.14,.12,-waxNoise+.09*(variety-.5));
      float daylight=.67*ndl+.33*N.y+.24*waxNoise+.032*fine;
-     float wash=.56*smoothstep(-.38,.82,daylight)+.44*smoothstep(.03,.22,daylight);
-     float crest=smoothstep(.52,.83,daylight-.18*waxNoise);
-     vec3 skin=mix(vec3(.019,.011,.041),vec3(.028,.042,.106),wash);
+     float wash=.48*smoothstep(-.37,.8,daylight)+.52*smoothstep(.05,.155,daylight);
+     float crest=smoothstep(.54,.71,daylight-.31*waxNoise+.034*dust);
+     vec3 skin=mix(vec3(.019,.011,.041),vec3(.019,.034,.095),wash);
      skin+=vec3(.022,.007,.016)*(1.-variety);
-     vec3 powder=mix(vec3(.027,.019,.067),vec3(.098,.151,.276),wash);
-     powder+=vec3(.083,.105,.146)*crest;
-     powder*=.88+.23*frost+.16*dust+.18*fine;
+     vec3 powder=mix(vec3(.027,.019,.067),vec3(.082,.135,.282),wash);
+     powder+=vec3(.113,.144,.175)*crest;
+     powder*=.86+.24*frost+.21*dust+.26*fine+.25*pores;
+     // Broken, pale clumps of bloom sit on the skin even in cast shade.
+     float chalk=smoothstep(.115,.185,-waxNoise+.105*pores-.12*fine);
+     powder+=vec3(.043,.056,.078)*chalk*(.21+.79*wash);
      float wax=(.68+.32*frost)*(1.-.88*rubbed);
      col=mix(skin,powder,wax);
      col+=vec3(.031,.008,.012)*(1.-wash)*smoothstep(.12,.41,grain);
      col+=vec3(.036,.03,.045)*bounce*(.52+.48*frost);
-     col*=mix(.69,1.,ddLight)*(.94+.12*variety);
+     col*=mix(.8,1.,ddLight)*(.91+.18*variety);
+     float freckles=smoothstep(.29,.44,pores+.32*fine);
+     col*=1.-.43*freckles;
+     col+=vec3(.12,.16,.19)*smoothstep(.32,.448,-pores+.39*fine)*wash;
      // Blossom cup: plum-coloured folds, fine dry tips and a dull
      // centre. Follow the irregular lobes instead of drawing a circle.
      float scar=cutUv.x+.022*dust;
-     float cup=1.-smoothstep(.285,.381,scar);
-     float dry=stripe(scar-.209,.028,.036)*smoothstep(.11,.73,grain+.29*dust);
+     float cup=1.-smoothstep(.30,.346,scar);
+     float penWidth=clamp(.58*fwidth(scar),.006,.039);
+     float dry=stripe(scar-.209,.023,penWidth)*smoothstep(.15,.58,grain+.32*dust);
      vec3 calyx=mix(vec3(.008,.004,.019),vec3(.055,.029,.056),
                     smoothstep(.135,.284,scar)*(.4+.6*wash));
-     calyx+=vec3(.159,.096,.065)*dry*(.29+.71*light);
+     calyx+=vec3(.162,.093,.061)*dry*(.59+.41*light);
+     calyx*=1.-.68*stripe(scar-.288,.011,penWidth);
+     calyx+=vec3(.052,.046,.065)*stripe(scar-.252,.014,penWidth)*smoothstep(.15,.72,ndl);
      calyx+=vec3(.046,.018,.022)*(1.-smoothstep(.026,.063,scar));
      col=mix(col,calyx,cup);
      // A few short, torn glints on exposed skin and a softer sky wash
      // through the wax. Keep the blossom end dry at every viewing angle.
      float scatter=smoothstep(.79,.998,spec+.052*dust)*(.52+.48*frost);
-     float arc=yy-.37*xx*xx+.14*xx+.14*(variety-.5);
+     float arc=yy-.37*xx*xx+.14*xx+.22*(variety-.5)+.064*dust;
+     float scuff=stripe(arc-.063,.11,.07)*stripe(xx+.07,.235,.085)
+                *smoothstep(.27,.65,grain+.56*dust+.22*fine);
      float flick=stripe(arc,.037+.018*grain,aaPane)
                 *(1.-smoothstep(.048,.21,abs(xx+.094-.11*variety)));
      float tip=1.-smoothstep(.022,.074+aaPane,length(vec2(xx-.134,arc-.074)));
      float intact=smoothstep(.37,.63,scar);
-     float shine=(flick+.66*tip)*(.18+.63*rubbed+.24*grain)*facet;
-     col+=(vec3(.065,.098,.147)*scatter+vec3(.66,.795,.93)*shine)
-          *intact*ddLight*smoothstep(.04,.35,ndl);
+     float shine=(flick+.66*tip)*(.28+.47*rubbed+.25*grain)*facet;
+     col+=(vec3(.071,.104,.147)*scatter+vec3(.17,.221,.25)*scuff*facet
+           +vec3(.66,.795,.93)*shine)*intact*(.4+.6*ddLight)*smoothstep(.04,.35,ndl);
      edge=mix(.51,.32,cup);
    #endif
    col+=vec3(1.11,1.,.93)*gleam*sun;

@@ -51,7 +51,7 @@ async function start(){
  const berries=new Map([
   ['Berry',{layer:'garnish:strawberry',title:'带蒂草莓 · 特写',camera:[52,42,.094,.063]}],
   ['Blueberry',{layer:'garnish:blueberry',title:'盘边蓝莓 · 特写',camera:[61,49,.083,.055]}],
-  ['Blueberries',{layer:'fruit:blueberry',title:'面包上的蓝莓 · 特写',camera:[69,45,.145,.097]}]
+  ['Blueberries',{layer:'fruit:blueberry',title:'面包上的蓝莓 · 特写',camera:[69,45,.181,.121]}]
  ])
  const hasFruit=id=>menu.selection.has(berries.get(id).layer)
  const menu=toppings(groups.Tartine,()=>{
