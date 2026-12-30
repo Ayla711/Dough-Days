@@ -131,14 +131,18 @@ def verify_toppings():
     deps=b.context.evaluated_depsgraph_get()
     solids={}
     crumbs_on_plate=[]
+    bread=None
     for obj in root.children:
         layer=obj.get('topping','')
-        if not layer or obj.name.startswith(('Lateral vein','Midrib','Crushed nut')):
+        if obj.name!='Served slice' and (not layer or obj.name.startswith(('Lateral vein','Midrib','Crushed nut'))):
             continue
         node=obj.evaluated_get(deps)
         vertices=[node.matrix_world@v.co*1000 for v in node.data.vertices]
         triangles=[tuple(t.vertices) for t in node.data.loop_triangles]
         tree=BVHTree.FromPolygons(vertices,triangles,all_triangles=True)
+        if obj.name=='Served slice':
+            bread=tree
+            continue
         if obj.get('plateCrumb'):
             assert abs(min(p.z for p in vertices)-910)<.01,obj.name
             crumbs_on_plate.append((obj.name,tree))
@@ -148,10 +152,13 @@ def verify_toppings():
             assert min(p.z for p in vertices)>910,obj.name
         elif layer.startswith('garnish:'):
             assert abs(min(p.z for p in vertices)-910)<.3,obj.name
+    assert bread is not None
     for key,group_items in solids.items():
         if key.startswith('garnish:'):
-            for name,tree in crumbs_on_plate:
-                for label,fruit in group_items:assert not tree.overlap(fruit),(name,label)
+            for label,fruit in group_items:
+                assert not bread.overlap(fruit),('Garnish in toast',label)
+                for name,tree in crumbs_on_plate:
+                    assert not tree.overlap(fruit),(name,label)
     print('Checked',len(crumbs_on_plate),'plate crumbs against all side garnishes')
     whole=dict(solids['garnish:strawberry'])
     stem=whole['Strawberry calyx stem']

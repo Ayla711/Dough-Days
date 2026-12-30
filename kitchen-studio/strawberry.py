@@ -121,7 +121,9 @@ def whole_strawberry():
     # Radial profile from the off-centre nose to the recessed calyx.
     # The third coordinate pins the painted rows to each anatomical
     # landmark, independently of the width or height of either cheek.
-    yaw=1.87;pitch=.605
+    # Nest against the left third of the crust. Keep the lit shoulder
+    # visible from C and let the tip turn back towards the open plate.
+    yaw=2.64;pitch=.605
     axis=V((cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)))
     across=V((-sin(yaw),cos(yaw),0))
     up=axis.cross(across)
@@ -145,7 +147,7 @@ def whole_strawberry():
     n=48
     rings=[[place(2*pi*i/n,r,z) for i in range(n)] for r,z,_ in profile]
     foot=min(p.z for row in rings for p in row)
-    cx,cy,scale=2,-95,.847
+    cx,cy,scale=-48,-75,.847
     def plate_point(p):return plated(cx+p.x*scale,cy+p.y*scale,(p.z-foot)*scale)
     # Check the outside of the berry against the rise from the flat well
     # to the first two rings of the china relief (serving.py).
