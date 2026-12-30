@@ -60,12 +60,20 @@ def arrange_pair():
         obj['onToast']=True
     # Supply the identical rigid transform in glTF's Y-up coordinates
     # to the renderer for the syrup, dusting, and contact maps.
-    basis=Matrix.Rotation(-pi/2,4,'X')@root.matrix_world
+    # Evaluate the plate's world rotation before reading it. A stale
+    # identity here would turn the syrup around the global origin.
+    b.context.view_layer.update()
+    y_up=Matrix.Rotation(-pi/2,4,'X')
+    basis=y_up@root.matrix_world
     world=basis@lift@basis.inverted()
+    # Compare the flat cut transformed by the export matrix with the
+    # evaluated, propped vertices in the renderer's world coordinates.
+    for flat,v in zip(points,main.data.vertices):
+        exported=world@(basis@(flat*.001))
+        assert (exported-y_up@(main.matrix_world@v.co)).length<1e-6
     parts['Tartine']['lift']=[list(row) for row in world]
     main['pitch_degrees']=round(math.degrees(high),3)
     print('Paired slices, contact pitch',main['pitch_degrees'])
-    b.context.view_layer.update()
     face=tree(main,vertices(main))
     assert not support.overlap(face) and not ceramic.overlap(face) and not ceramic.overlap(support)
 arrange_pair()
