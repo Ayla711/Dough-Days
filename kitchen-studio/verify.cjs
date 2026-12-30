@@ -82,7 +82,7 @@ async function checkServingGap(bytes){
    })
    const along=new T.Vector2(Math.cos(bearings[0]),Math.sin(bearings[0]))
    const offset=heelCentres[1].clone().sub(heelCentres[0]).dot(along)
-   assert(offset>.018&&offset<.026,'Check the stagger between the two heels')
+   assert(offset>.013&&offset<.017,'Check the stagger between the two heels')
    console.log('Heel offset in mm',(offset*1000).toFixed(1))
    assert(Math.min(...widths)>.94*Math.max(...widths),'Plated slices differ in width')
    console.log('Heel widths in mm',widths.map(w=>(w*1000).toFixed(1)))
@@ -408,7 +408,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.33, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.34, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

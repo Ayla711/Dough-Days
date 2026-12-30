@@ -20,7 +20,9 @@ def arrange_pair():
     # serving around the foot, including the spread and the finish frame.
     axis=rz(rad(126)-turn)
     near=axis@move(0,-90,10.003)@Matrix.Scale(.832,4)
-    far=axis@rz(rad(-10))@move(19,14.6,10)
+    # Slide six millimetres towards the viewer along the second heel.
+    # This keeps its inward tilt and the width of the gap at the crown.
+    far=axis@rz(rad(-10))@move(13,14.6,10)
     rear.matrix_basis=far@Matrix.Rotation(-pi/2,4,'X')
     seat=10.003-min(v.z for v in vertices(rear))
     rear.location.z+=seat*.001
