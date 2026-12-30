@@ -67,21 +67,23 @@ async function checkServingGap(bytes){
   // Measure the two cuts in plan. The long flat edge spans almost the
   // entire loaf within a narrow strip. A reversed crown cannot pass.
   if(!perspective){
-   const angle=126*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
    const span=a=>Math.max(...a)-Math.min(...a)
-   const widths=outlines.map(points=>{
+   const widths=outlines.map((points,i)=>{
+    // Check each heel on its own bearing so a parallel pair fails.
+    const angle=[126,121][i]*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
     const u=points.map(([x,y])=>x*c+y*s),h=points.map(([x,y])=>y*c-x*s)
     const sole=Math.min(...h),width=span(u)
     assert(span(u.filter((_,i)=>h[i]<sole+.005))>.76*width,'Heel facing the wrong way')
     return width
    })
    assert(Math.min(...widths)>.94*Math.max(...widths),'Plated slices differ in width')
-   console.log('Aligned heel widths in mm',widths.map(w=>(w*1000).toFixed(1)))
+   console.log('Heel widths in mm',widths.map(w=>(w*1000).toFixed(1)))
   }
   const [p,q]=bounds
   const gap=Math.max(...p.map(([lo,hi],k)=>Math.max(lo-q[k][1],q[k][0]-hi)))
   // 3 mm in plan or 0.003 of the focus distance in perspective.
   assert(Number.isFinite(gap)&&gap>.003,'Slices or toppings overlap in view '+view)
+  if(!perspective)assert(gap>.009&&gap<.017,'Check spacing between the two servings')
   console.log('Projected clearance',view,gap.toFixed(4))
  }
 }
@@ -398,7 +400,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.31, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.32, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

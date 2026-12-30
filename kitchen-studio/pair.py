@@ -14,13 +14,13 @@ def arrange_pair():
         return BVHTree.FromPolygons(vertices(obj),[tuple(t.vertices) for t in obj.data.loop_triangles],all_triangles=True)
     def rz(a):return Matrix.Rotation(a,4,'Z')
     def move(x,y,z):return Matrix.Translation(V((x,y,z))*.001)
-    # Share the direction of the straight heel edge. Offset the two
-    # centres along the edge, with room at the left for the side fruit.
+    # Tip the second cut towards its neighbour at the far end. Leave
+    # the opening by the viewer for the side fruit.
     # The first cut is wider and closer to the camera. Scale its entire
     # serving around the foot, including the spread and the finish frame.
     axis=rz(rad(126)-turn)
     near=axis@move(0,-90,10.003)@Matrix.Scale(.832,4)
-    far=axis@move(7,20,10)
+    far=axis@rz(rad(-5))@move(11,12,10)
     rear.matrix_basis=far@Matrix.Rotation(-pi/2,4,'X')
     seat=10.003-min(v.z for v in vertices(rear))
     rear.location.z+=seat*.001
@@ -72,7 +72,9 @@ def arrange_pair():
         layer=obj.get('topping','')
         if obj.get('plateCrumb') or obj.get('onPlate'):
             v=original.inverted()@obj.matrix_basis.translation*1000
-            obj.location=axis@V((.85*v.x+8,.36*(v.y+66)+10,v.z+10))*.001
+            # Keep the loose crumbs in the tapering gap on the porcelain.
+            u=.85*v.x+8
+            obj.location=axis@V((u,5-.06*u+.26*(v.y+66),v.z+10))*.001
         elif layer.startswith('garnish:'):
             kind=layer.split(':')[1]
             x,y=centre[kind]
