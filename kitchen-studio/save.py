@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 import shutil
 import subprocess
+import zlib
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from stage_files import exports, FILES
@@ -32,10 +33,13 @@ def digest(data):
 
 
 def embedded_model(html):
-    label = b'<script type="application/octet-stream" id="stages">'
-    body = html.partition(label)[2].partition(b'</script>')[0]
+    label = b'<script type="application/octet-stream" id="stages"'
+    codec, _, payload = html.partition(label)[2].partition(b'>')
+    body = payload.partition(b'</script>')[0]
     require(body, 'Missing embedded stages')
-    return b64decode(body, validate=True)
+    require(codec in (b'', b' data-codec="deflate"'), 'Unknown stage compression')
+    data = b64decode(body, validate=True)
+    return zlib.decompress(data) if codec else data
 
 
 def inspect_kit(path, expected, compare_source=False):

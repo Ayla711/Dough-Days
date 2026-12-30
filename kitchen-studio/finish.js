@@ -1,7 +1,7 @@
 // Pigment is registered in millimetres in the kitchen, including when
 // OrbitControls moves the eye. Suppress fine grain before it can shimmer.
 export const surfaceTools = `
-#if defined(CAST) || defined(RAW) || defined(CERAMICS) || defined(PLATED)
+#if defined(CAST) || defined(RAW) || defined(CERAMICS) || defined(PLATED) || defined(BAKED) || defined(CUT_BREAD)
  float saltGrain(vec3 cell){
    cell=fract(cell*vec3(.1097,.1061,.0973));
    cell+=dot(cell,cell.yzx+27.13);

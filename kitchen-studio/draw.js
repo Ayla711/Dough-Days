@@ -1,3 +1,6 @@
+import {strawberryPaint,sculptSkin} from './berry.js'
+import {finishing} from './finishing.js'
+import {freshCuts} from './food.js'
 import {breakfast,decorate} from './breakfast.js'
 import {millwork} from './kitchenFinish.js'
 import {surfaceTools,rawDough,casserole} from './finish.js'
@@ -8,7 +11,7 @@ import {areas,structure,crease} from './outlines.js'
 import {pen,pantryMaterial,mouth,rimColour,groundSeat} from './pantry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {bouquetOcclusion} from './occlusion.js'
+import {bouquetOcclusion,servingOcclusion} from './occlusion.js'
 const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
@@ -33,6 +36,7 @@ export function paint(gltf,meta,scene,renderer){
    const mat=o.material,slot=key==='Tea'&&mat.name==='milk'&&o.parent.name.startsWith('Teacup')?'inner':basin?'basin':handle?'loop':mat.name==='frostedRim'?'glass':mat.name
    let g=o.geometry.clone().applyMatrix4(o.matrixWorld)
    for(let k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k)
+   if(key==='Tartine'&&freshCuts.includes(slot))g.setAttribute('foodUV',g.attributes.uv)
    if(!mat.map)g.deleteAttribute('uv')
    if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
    if(key==='Butter'){
@@ -58,14 +62,25 @@ export function paint(gltf,meta,scene,renderer){
    const joint=prepareEdges(T,g,o)
    const rail=joint&&['sage','recess','stone'].includes(slot)&&g.attributes.edgeSize.getX(0)>g.attributes.edgeSize.getY(0)
    const batchId=rail?slot+'-cross':joint?slot+'-joinery':slot
-   if(!by.has(batchId))by.set(batchId,{src:mat,items:[],joint})
-   const batch=by.get(batchId)
+   const topping=o.userData.topping||o.parent.userData.topping
+   if(slot==='berrySkin'&&topping==='garnish:strawberry')g=sculptSkin(g)
+   const bucket=topping?batchId+'|'+topping:batchId
+   if(!by.has(bucket))by.set(bucket,{src:mat,items:[],joint,topping,slot:batchId})
+   const batch=by.get(bucket)
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
   })
-  for(const [slot,{src,items,joint}] of by){
-   const geo=mergeGeometries(items),name=src.name,glass=name==='glass'
-   const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:glass?T.FrontSide:T.DoubleSide,transparent:glass,depthWrite:!glass})
+  if(key==='Tartine'){
+   for(const [slot,color] of [['maple',0xc46a13],['powder',0xfff9ed]]){
+    by.set(slot,{src:{name:slot,color:new T.Color(color),map:null,userData:{}},slot,finish:slot})
+   }
+  }
+  for(const {src,items,joint,topping,slot,finish} of by.values()){
+   const geo=finish?new T.BufferGeometry():mergeGeometries(items),name=src.name,glass=name==='glass'
+   // Blend only the near wall of the syrup. Double-sided translucency
+   // paints the same liquid twice and darkens the thin hanging threads.
+   const clear=glass||finish==='maple'
+   const mat=new T.MeshLambertMaterial({color:src.color,map:src.map,side:clear?T.FrontSide:T.DoubleSide,transparent:clear,depthWrite:!clear})
    if(mat.map)mat.map.anisotropy=4
    mat.shadowSide=key==='Camomile'||key==='Room'?T.DoubleSide:T.BackSide
    let weight=groupIds[key]||.56
@@ -74,6 +89,13 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    breakfast(key,name,slot,defs)
+   const fullBerry=topping==='garnish:strawberry'
+   const painted=fullBerry&&name==='berrySkin'?strawberryPaint():null
+   if(painted)defs.WHOLE_BERRY=1
+   if(fullBerry&&/^calyx/.test(name))defs.SEPAL=1
+   const flake=['crumbRusk','crumbFlake','crumbSoft'].includes(name)
+   if(key==='Tartine'&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
+      /^(fruit|spread):/.test(topping)))defs.DUSTABLE=1
    if(joint)defs.JOINERY=1
    if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
     defs.CUPBOARD=1
@@ -123,8 +145,19 @@ export function paint(gltf,meta,scene,renderer){
    const profile=defs.CAST?null:structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,painted,{toObject:{value:toObject},inkArea:{value:new T.Vector4(...areas(key,slot))},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef MAPLE
+    attribute vec4 section;attribute vec3 pourAxis;
+    varying vec4 stream;varying vec3 axis;
+    #endif
+    #ifdef CUT_FRUIT
+    attribute vec2 foodUV;varying vec2 cutUv;
+    #ifdef WHOLE_BERRY
+    attribute vec3 hullNormal,skinAxis;
+    varying vec3 berryHull,berryAxis;
+    #endif
+    #endif
     #ifdef RAW
     attribute vec2 fold;varying vec2 tuck;
     #endif
@@ -139,6 +172,21 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef WHOLE_BERRY
+    berryHull=hullNormal;berryAxis=skinAxis;
+    #endif
+    #ifdef MAPLE
+    stream=section;axis=pourAxis;
+    #endif
+    #ifdef CUT_FRUIT
+    #ifdef BLUEBERRY
+     cutUv=foodUV;
+    #elif defined(STRAWBERRY) || defined(BERRYSKIN)
+     cutUv=vec2(foodUV.x,1.-foodUV.y);
+    #else
+     cutUv=vec2(foodUV.x-.5,.5-foodUV.y)/.32;
+    #endif
+    #endif
     #ifdef RAW
     tuck=vec2(fold.x,1.-fold.y);
     #endif
@@ -156,7 +204,22 @@ export function paint(gltf,meta,scene,renderer){
       layout(location=3) out highp vec4 shape;
       uniform vec4 inkArea;
       uniform mat4 toObject;
+      #if defined(DINNER) || defined(PLATED)
+       uniform float powdered;
+       uniform sampler2D tabletop;
+       uniform vec4 plateArea;
+      #endif
       varying vec3 pos;
+      #ifdef MAPLE
+      varying vec4 stream;varying vec3 axis;
+      #endif
+      #ifdef CUT_FRUIT
+      varying vec2 cutUv;
+      #endif
+      #ifdef WHOLE_BERRY
+       uniform sampler2D berryColour,berryLight;
+       varying vec3 berryHull,berryAxis;
+      #endif
       uniform float sheetScale;
       #ifdef JOINERY
       varying vec4 corner,extent;
@@ -318,12 +381,21 @@ export function paint(gltf,meta,scene,renderer){
        float h=cutMm.y;
        float rim=length(vec2((cutMm.x+.063*h)/106.,(h-6.)/95.));
        float blush=max(smoothstep(.87,1.025,rim),1.-smoothstep(2.,12.,h));
-       col*=1.-vec3(.106,.205,.31)*blush;
+       // Honey along the cut, with small islands toasted more deeply.
+       float toast=bloom(pos*320.)*.54+.46*bloom(pos*93.);
+       float caramel=smoothstep(.25,.79,toast+.37*blush);
+       col*=1.-vec3(.155,.387,.60)*blush*(.48+.8*caramel);
+       col*=1.-vec3(.036,.115,.22)*caramel;
        col*=.86+.137*smoothstep(.921,.952,pos.y);
      #endif
      #ifdef BAKED
        // Warm bounce from the table gradually falls away into the heel.
        col*=vec3(1.11,1.079,1.027)*(.8+.20*smoothstep(.921,.935,pos.y));
+       // The exposed lip scatters more light than the caramelised heel.
+       // Pick up only broken flakes facing the window, never a glossy band.
+       float amber=smoothstep(.15,.53,diffuseColor.g);
+       float flake=smoothstep(.44,.64,bloom(pos*360.));
+       col+=vec3(.275,.14,.035)*amber*(.22+.78*flake)*(.37+.63*light);
        edge=.79;
      #endif
      #ifdef SKY
@@ -333,6 +405,16 @@ export function paint(gltf,meta,scene,renderer){
      ${casserole}
      ${millwork}
      ${decorate}
+     #if defined(DINNER) || defined(PLATED)
+      vec3 imprint=texture2D(tabletop,(pos.xz-plateArea.xy)/plateArea.zw).rgb;
+      #ifdef DINNER
+       col*=1.-vec3(.49,.57,.62)*imprint.r;
+      #elif defined(CREAM) || defined(SPREAD)
+       col*=1.-vec3(.51,.60,.64)*imprint.g;
+      #elif defined(CUT_BREAD)
+       col*=1.-vec3(.48,.57,.62)*max(imprint.b,imprint.g);
+      #endif
+     #endif
      ${windowTint}
      ${crease(profile)}
      ${joinery}
@@ -340,7 +422,7 @@ export function paint(gltf,meta,scene,renderer){
      // Separate per-jar coverage keeps the transparent shoulder and the
      // overlapping jars independent of the opaque depth behind the glass.
      shape=inkArea;
-     #ifdef NUT
+     #if defined(NUT) || defined(ICING)
        // The fine scatter picks up only a fraction of the pen pressure.
        if(pos.y<.92)shape=vec4(.0,1.,.0,.0);
      #endif
@@ -349,6 +431,12 @@ export function paint(gltf,meta,scene,renderer){
        vessel.rg=vec2(1.-salt,salt);
      #endif
      outgoingLight=col;
+     #ifdef MAPLE
+       // Normal blending with zero alpha preserves the underlying fruit's
+       // shape, normals and ink. The syrup paints its own amber rim.
+       geom=vec4(0.);shape=vec4(0.);
+       vessel=vec4(0.,0.,1.,diffuseColor.a);
+     #endif
      #ifdef CLEAR_WALL
        // Cylindrical, view-relative window reflections. Back glass stays transparent.
 
@@ -420,12 +508,23 @@ export function paint(gltf,meta,scene,renderer){
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
+   if(topping)mesh.userData.topping=topping
+   if(flake)mesh.userData.flake=true
+   if(finish){mesh.userData.finish=finish;mesh.visible=false}
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
-   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!glass&&!name.startsWith('tex_tag_')
+   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!clear&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
  }
+ const regenerate=finishing(groups.Tartine,bounds.Plate)
+ u.powdered={value:0}
+ function dress(options){
+  u.powdered.value=Number(options.powder)
+  regenerate(options)
+ }
+ const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)
+ u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
  const ao=bouquetOcclusion(groups,bounds,sunRay)
  u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
@@ -433,11 +532,12 @@ export function paint(gltf,meta,scene,renderer){
  sun.castShadow=true
  const shadow=sun.shadow;shadow.mapSize.set(2048,2048);shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
  function relight(p,r){
+  if(groups.Tartine.visible)contact.update()
   u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)
   Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:11})
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
 }

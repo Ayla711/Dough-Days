@@ -30,22 +30,28 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 #roll img{display:block;width:101px;border-radius:5px;height:67px}
 #jump{width:auto;max-width:33vw;font-size:13px;background:transparent;border:none;padding-right:4px;border-radius:0}
 @media(max-width:650px){main{padding:18px 12px}#hero{min-height:0}#count{font-size:13px}#name{font-size:15px}#jump{max-width:100%;width:100%;order:4;background:#fffaf3;border:1px solid var(--rule);border-radius:8px}figcaption{gap:8px;flex-wrap:wrap}#roll img{width:84px;height:56px}figcaption button{padding:6px 11px}}
-#overview{font-size:13px;text-decoration:none;padding-block:7px;border-bottom:1px solid #a29478}
+#overview,#breakfasts{font-size:13px;text-decoration:none;padding-block:7px;border-bottom:1px solid #a29478}
 #studies{padding:clamp(4px,3vw,35px) 0}
 #studies h2{font-size:clamp(19px,2vw,25px);letter-spacing:.025em;color:var(--ink);margin:0}
 #studies p{color:#795e49;margin:6px 0 24px;font-size:13px}
 #studyGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px 14px}
+@media(min-width:961px){#studyGrid.meals{grid-template-columns:repeat(4,minmax(0,1fr));gap:27px 18px}}
 #studyGrid a{display:block;text-decoration:none;font-size:14px;color:var(--ink)}
 #studyGrid img{border-radius:8px;width:100%;display:block;aspect-ratio:3/2;margin-bottom:8px}
 #studyGrid em{font:italic 16px News,serif;color:#966033;margin-right:10px}
 #studyGrid a:is(:hover,:focus-visible) img{outline:2px solid var(--sage);outline-offset:2px}
 #roll[hidden]{display:none}
 @media(max-width:960px){#studyGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 11px}}
-@media(max-width:430px){header h1{font-size:20px}#overview{font-size:12px}header{gap:8px}#studyGrid a{font-size:13px}}
+@media(max-width:510px){
+ header{gap:10px;flex-wrap:wrap;height:auto;min-height:56px;padding:8px 12px}
+ header h1{font-size:20px}#overview,#breakfasts{font-size:12px}
+ #studyGrid a{font-size:13px}#studyGrid em{display:none}
+}
+@media(max-width:390px){header .dl{font-size:11px;padding:5px 8px}header{gap:7px}header h1{font-size:17px}}
 </style>
 </head>
 <body>
-<header><h1>Dough Days</h1><span>厨房细节 · 15.14</span><a id="overview" href="#dough">面团一览</a><a id="model" class="dl">在 3D 中查看 ↗</a></header>
+<header><h1>Dough Days</h1><span>厨房细节 · 15.27</span><a id="overview" href="#dough">面团一览</a><a id="breakfasts" href="#breakfast">摆盘一览</a><a id="model" class="dl">在 3D 中查看 ↗</a></header>
 <main>
 <div id="studies" hidden>
 <h2>面团的十种状态</h2>
@@ -57,19 +63,20 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 <div id="frame"><a id="full" target="_blank" rel="noopener" aria-label="查看原尺寸图片"><img id="hero" width="1200" height="800" alt=""></a>
 <div id="overlay" hidden>
 <img id="old" alt="15.5 版同机位" width="1200" height="800">
-<label for="split" id="previous">对照 · 15.5</label><label for="split">新版 · 15.14</label>
+<label for="split" id="previous">对照 · 15.5</label><label for="split">新版 · 15.27</label>
 <div id="handle" aria-hidden="true"></div>
-<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较画面，左侧是 15.5，右侧是 15.14">
+<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较画面，左侧是 15.5，右侧是 15.27">
 </div></div>
 </figure>
 <nav id="roll" aria-label="厨房机位与细节"></nav>
 </main>
 <script>
+const breakfast=/*breakfast*/{}
 const shots=/*shots*/[]
 const names={Fresh:'光滑生面团',Knead:'翻揉收褶',Press:'掌根压开',Rolling:'擀到一半',Sheet:'擀薄铺开',Fold:'三折叠面',Roll:'卷起收口',Rise:'碗中发酵',Round:'整形成圆包',Oval:'整形成长包',C:'成品 · 无花果欧包与咖啡',B:'斜俯视',A:'正俯视',sun:'窗光的方向',plan:'空间平面',all:'厨房全景',table:'餐盘与面包板',Camomile:'纸包洋甘菊',Butter:'黄油切面与瓷碟',Salt:'盐罐与糖罐',Rim:'糖罐 · 瓶口特写',Sugar:'糖罐与软木塞',Tea:'铁红釉咖啡杯',Towel:'墙面挂杆与厨具',Hob:'燃气灶与锅架',Oven:'烤箱与旋钮',Sink:'水槽与双开柜',Worktop:'下柜与侧拉手',Pin:'擀面杖',Spreader:'抹刀与黄油',RestServe:'木板上的欧包',Tartine:'无花果开心果欧包',Bread:'手切欧包与面包屑',KnifeSlice:'切片用锯齿刀',Pot:'白珐琅铸铁锅',Remainder:'剩余的欧包',BreadKnife:'面包刀',KnifeServe:'刀刃与木柄',RestRise:'胡桃木面包板',Bowl:'发酵碗'}
 const phases={knead:'揉面',rise:'发酵',slice:'切片',serve:'摆盘'}
 const $=id=>document.getElementById(id)
-const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=1514')
+const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=1527')
 let current=0,comparing=new URLSearchParams(location.search).get('compare')==='1'
 const comparison147=new Set('B A B-knead A-knead B-slice A-slice B-serve A-serve table-serve Bowl Bread-slice Remainder-serve Pin Butter Spreader BreadKnife KnifeSlice-slice KnifeServe-serve Tea RestServe-serve RestRise Tartine-serve Pot'.split(' '))
 const comparison148=new Set('B-knead B B-slice B-serve table-serve Camomile KnifeSlice-slice KnifeServe-serve BreadKnife RestRise RestServe-serve Spreader Pot all all-serve sun plan'.split(' '))
@@ -95,7 +102,13 @@ function compare(shot){
  if(shot==='Tartine-serve')options.unshift('159','158')
  if(shot.endsWith('-slice'))options.unshift('1510')
  if(['table-serve','A-serve','B-serve'].includes(shot))options.unshift('1511')
- if(shot==='C-serve')options.unshift('1513','1512')
+ if(shot==='C-serve')options.unshift('1514','1513','1512')
+ if(['C-serve','Jam-serve','Chocolate-serve'].includes(shot))options.unshift('1515')
+ if(['C-serve','Jam-serve','Preserve-serve'].includes(shot))options.unshift('1516')
+ if(['Jam-serve','Preserve-serve'].includes(shot))options.unshift('1517')
+ if(['Peanut-serve','Lemon-serve'].includes(shot))options.unshift('1518')
+ if(shot==='Peanut-serve')options.unshift('1519')
+ if(['Chocolate-serve','Jam-serve','Cheese-serve'].includes(shot))options.unshift('1520')
  const supported=options.length>0
  const requested=new URLSearchParams(location.search).get('from')
  const version=options.includes(requested)?requested:options[0]||'150'
@@ -110,13 +123,14 @@ function compare(shot){
   $('old').src='source/reference/'+version+'-'+shot+'.jpg'
   $('old').alt=label+' 版对照图'
   $('previous').textContent='对照 · '+label
-  $('split').setAttribute('aria-label','拖动比较画面，左侧是 '+label+'，右侧是 15.14')
+  $('split').setAttribute('aria-label','拖动比较画面，左侧是 '+label+'，右侧是 15.27')
  }
 }
 $('compare').onclick=()=>{comparing=!comparing;compare(shots[current])}
 $('split').oninput=()=>{$('frame').style.setProperty('--split',$('split').value+'%')}
 function caption(shot){
  const [id,stage='rise']=shot.split('-')
+ if(breakfast[id])return breakfast[id]
  return names[id]+(['all','A','B'].includes(id)?' · '+phases[stage]:'')
 }
 shots.forEach((key,i)=>{
@@ -128,30 +142,43 @@ const studies=shots.filter(shot=>{
  const [part,stage]=shot.split('-')
  return part.toLowerCase()===stage
 })
-studies.forEach((shot,i)=>{
+const meals=Object.keys(breakfast).map(id=>id+'-serve')
+function overviewGrid(isFood){
+ const grid=$('studyGrid')
+ grid.replaceChildren()
+ grid.classList.toggle('meals',isFood)
+ $('studies').querySelector('h2').textContent=isFood?'八款手切欧包':'面团的十种状态'
+ $('studies').querySelector('p').textContent=isFood?'点开一款看细节，或在 3D 里自由搭配抹酱、水果和盘边装饰。':'点开近景看表皮和褶皱。在 3D 俯视下切换状态，可以对照大小。'
+ const list=isFood?meals:studies
+ list.forEach((shot,i)=>{
  const link=document.createElement('a'),img=new Image(),num=document.createElement('em')
  link.href='#'+shot;img.src=viewURL(shot);img.alt='';img.loading='lazy'
  num.textContent=String(i+1).padStart(2,'0')
  link.append(img,num,caption(shot))
- $('studyGrid').append(link)
-})
+ grid.append(link)
+ })
+}
 function show(){
- const overview=location.hash==='#dough'
+ const isFood=location.hash==='#breakfast',dough=location.hash==='#dough',overview=isFood||dough
  $('studies').hidden=!overview
  $('single').hidden=$('roll').hidden=overview
- $('overview').href=overview?'#'+shots[current]:'#dough'
- $('overview').textContent=overview?'单张查看':'面团一览'
+ $('overview').href=dough?'#'+(studies.includes(shots[current])?shots[current]:studies[0]):'#dough'
+ $('overview').textContent=dough?'单张查看':'面团一览'
+ $('breakfasts').href=isFood?'#'+(meals.includes(shots[current])?shots[current]:meals[0]):'#breakfast'
+ $('breakfasts').textContent=isFood?'单张查看':'摆盘一览'
  if(overview){
-  $('model').href=(location.protocol==='file:'?'Kitchen.html':'./?v=1514')+'#stage=fresh&view=A'
+  overviewGrid(isFood)
+  $('model').href=(location.protocol==='file:'?'Kitchen.html':'./?v=1527')+(isFood?'#stage=serve&view=C':'#stage=fresh&view=A')
   scrollTo(0,0)
   return
  }
  current=Math.max(0,shots.indexOf(location.hash.slice(1)))
  const shot=shots[current], [id,stage='rise']=shot.split('-')
- const path=(location.protocol==='file:'?'Kitchen.html':'./?v=1514')+'#stage='+stage+'&'
+ const path=(location.protocol==='file:'?'Kitchen.html':'./?v=1527')+'#stage='+stage+'&'
  $('model').href=path+(['B','A','C','all','plan','table','sun'].includes(id)?'view=':'part=')+id
+ if(breakfast[id]&&id!=='C')$('model').href=path+'view=C&recipe='+id
  $('name').textContent=$('hero').alt=caption(shot)
- if(studies.includes(shot))scrollTo(0,0)
+ if(studies.includes(shot)||meals.includes(shot))scrollTo(0,0)
  compare(shot)
  $('count').textContent=String(current+1).padStart(2,'0')+' / '+shots.length
  $('full').href=$('hero').src=viewURL(shot);$('jump').value=shot

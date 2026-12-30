@@ -1,3 +1,4 @@
+import {toppings,servingModel} from './toppings.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -19,7 +20,12 @@ async function start(){
  const canvas=renderer.domElement;display.prepend(canvas)
  const loader=new GLTFLoader()
  const embedded=$('#stages')
- const data=embedded?Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0)).buffer:null
+ let data=null
+ if(embedded){
+  const packed=Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0))
+  const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream(embedded.dataset.codec))
+  data=await new Response(stream).arrayBuffer()
+ }
  const full=data?URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})):'stages.glb'
  // The offline kit reuses the full model's unmodified vertex and image
  // buffers. Assemble only the requested single-stage file, once.
@@ -35,12 +41,26 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,gltf]=await Promise.all([fetch('scene.json?v=1514').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=1514')])
- const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1527').then(r=>r.json()),data||fetch('stages.glb?v=1527').then(r=>r.arrayBuffer())])
+ const gltf=await loader.parseAsync(source,'')
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
  const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[95,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
+ const berries=new Map([
+  ['Berry',{layer:'garnish:strawberry',title:'带蒂草莓 · 特写',camera:[52,42,.094,.063]}],
+  ['Blueberry',{layer:'garnish:blueberry',title:'盘边蓝莓 · 特写',camera:[61,49,.083,.055]}],
+  ['Blueberries',{layer:'fruit:blueberry',title:'面包上的蓝莓 · 特写',camera:[69,45,.181,.121]}]
+ ])
+ const hasFruit=id=>menu.selection.has(berries.get(id).layer)
+ const menu=toppings(groups.Tartine,()=>{
+  if(berries.has(part)&&!hasFruit(part))return go('serve','C')
+  updatePlate()
+  describe(berries.has(part)?part:'Tartine')
+  relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  writeRoute();draw()
+ })
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
  function draw(){
@@ -51,6 +71,8 @@ async function start(){
    if(arrows.visible){renderer.autoClear=false;renderer.clearDepth();renderer.render(arrows,cam);renderer.autoClear=true}
    const a=cam.position.clone().sub(ctrl.target).normalize()
    $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
+   canvas.dataset.recipe=menu.id
+   canvas.dataset.finishes=menu.decorations.map(m=>m.userData.finish).join(',')
    canvas.dataset.part=part||'';canvas.dataset.ready=view+'-'+step
    $('#status').hidden=true;$('#tags').replaceChildren()
    if($('#labels').checked)for(const id of ['Camomile','Butter','Salt','Pot','Tea',step==='serve'?'PinServe':'Pin',stageKey[step]]){
@@ -73,13 +95,26 @@ async function start(){
  }
  const dish=world(meta.parts.Plate.point),cup=world(meta.parts.Tea.point)
  const targetOverrides={Bread:[0,.954,.102],Tea:[cup.x,cup.y+.073,cup.z],Tartine:[dish.x,dish.y+.03,dish.z],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.31,.95,.063]}
- // A second inspection angle on the same physical sugar jar.
- const owner=k=>k==='Rim'?'Sugar':k
+ // Keep the model and the inspection shots on the same transforms.
+ for(const [id,{layer,camera}] of berries){
+  const box=new T.Box3()
+  for(const child of groups.Tartine.children){
+   if(child.userData.topping===layer)box.expandByObject(child)
+  }
+  targetOverrides[id]=box.getCenter(V())
+  detail[id]=camera
+ }
+ const owner=k=>k==='Rim'?'Sugar':berries.has(k)?'Tartine':k
  function describe(k){
   const obj=meta.parts[owner(k)]
   select.value=k
   $('#detail').replaceChildren()
   const strong=document.createElement('strong');strong.textContent=obj.title
+  if(berries.has(k)){
+   strong.textContent=berries.get(k).title
+   $('#detail').append(strong,k==='Berry'?'拖动旋转，查看果肩、籽窝和翻卷的萼片。':'拖动旋转，查看果粉、露出的果皮和星形果脐。')
+   return
+  }
   if(k==='Rim'){
    strong.textContent='糖罐 · 瓶口特写'
    $('#detail').append(strong,'拖动旋转，查看瓶口顶面与下方透明卷边。')
@@ -88,15 +123,41 @@ async function start(){
   const dims=bounds[k].getSize(V())
   $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
  }
+ function updatePlate(){
+  dress(menu.finishes)
+  for(const opt of select.options){
+   if(berries.has(opt.value))opt.hidden=opt.disabled=!hasFruit(opt.value)
+  }
+  const obj=meta.parts.Tartine
+  obj.title=menu.label;obj.info=menu.info
+  const label=select.querySelector('option[value="Tartine"]')
+  if(label)label.textContent=obj.title
+  const dims=bounds.Tartine.makeEmpty()
+  for(const child of groups.Tartine.children)if(child.visible)dims.expandByObject(child)
+ }
+ $('#glb').addEventListener('click',event=>{
+  if(step!=='serve'||(menu.id==='C'&&!menu.decorations.length))return
+  event.preventDefault()
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(servingModel(source,menu.selection,menu.decorations))
+  link.download='Dough-Days-'+menu.id+'.glb';link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ })
+ function writeRoute(){
+  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view)+(step==='serve'?menu.hash:''))
+ }
  function go(stage='rise',v='B',id=null){
   if(!stageKey[stage])stage='rise'
   if(!meta.views[v]&&v!=='table')v='B'
-  if(id&&!groups[owner(id)])id=null
+  if(id&&!Object.hasOwn(groups,owner(id)))id=null
+  if(berries.has(id)&&!hasFruit(id))id='Tartine'
   if(stage==='serve'&&id==='Pin')id='PinServe'
   if(id&&!['fixed','prep'].includes(meta.parts[owner(id)].stage)&&
     !(['RestKnead','KnifeKnead'].includes(id)&&!['slice','serve','rise'].includes(stage)))stage=meta.parts[owner(id)].stage
   if(!id&&['table','C'].includes(v))stage='serve'
   step=stage;view=id?'all':v;part=id
+  $('#breakfast').hidden=step!=='serve'
+  if(step==='serve')updatePlate()
   display.dataset.shot=view
   select.replaceChildren()
   for(const [k,obj] of Object.entries(meta.parts)){
@@ -104,6 +165,13 @@ async function start(){
    const show=obj.stage==='prep'?step!=='serve':spare ? !['slice','serve','rise'].includes(step) : ['fixed',step].includes(obj.stage)
    groups[k].visible=show&&!(k==='Vista'&&!part&&['plan','sun','all'].includes(view))&&!(k==='PotLid'&&open)
    if(show&&!['PotLid','Vista'].includes(k))select.add(new Option(obj.title,k))
+   if(show&&k==='Tartine'){
+    for(const [key,{title}] of berries){
+     const opt=new Option(title,key)
+     opt.hidden=opt.disabled=!hasFruit(key)
+     select.add(opt)
+    }
+   }
    if(k==='Sugar')select.add(new Option('糖罐 · 瓶口特写','Rim'))
   }
   arrows.visible=view==='sun'
@@ -152,9 +220,9 @@ async function start(){
   $('#glb').download=file
   $('#glb').textContent=!['serve','rise'].includes(step)?'全部阶段 GLB ↓':'GLB ↓'
   describe(id||stageKey[step]);resize()
-  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view))
+  writeRoute()
  }
- const read=()=>{const q=new URLSearchParams(location.hash.slice(1));go(q.get('stage')||'rise',q.get('view')||(q.get('stage')==='serve'?'C':'B'),q.get('part'))}
+ const read=()=>{const q=new URLSearchParams(location.hash.slice(1));menu.read(q);go(q.get('stage')||'rise',q.get('view')||(q.get('stage')==='serve'?'C':'B'),q.get('part'))}
  window.addEventListener('hashchange',read)
  for(const q of $$('[data-view]'))q.onclick=()=>go(step,q.dataset.view)
  for(const q of $$('[data-part]'))q.onclick=()=>go(step,'all',q.dataset.part)
@@ -184,7 +252,10 @@ async function start(){
   if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return
   const r=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((e.clientX-r.x)/w*2-1,1-2*(e.clientY-r.y)/h),cam)
-  const hit=ray.intersectObjects(Object.values(groups).filter(o=>o.visible),true)[0]
+  const hit=ray.intersectObjects(Object.values(groups).filter(o=>o.visible),true).find(hit=>hit.object.visible)
+  for(const [id,{layer}] of berries){
+   if(hit?.object.userData.topping===layer)return describe(id)
+  }
   if(hit){const k=hit.object.userData.key;if(k!=='Vista')describe(k==='PotLid'?'Pot':k)}
  })
  read();new ResizeObserver(resize).observe(display)

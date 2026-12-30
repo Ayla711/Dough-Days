@@ -9,7 +9,9 @@ export function makeInk(renderer,focus,pixel,tea){
  // opaque depth texture alone cannot locate the shoulder of an empty jar.
  const steam=coffeeSteam(renderer,rt.depthTexture,tea)
  const vessels=rt.textures[2]
- vessels.format=T.RGFormat
+ // R/G are the two jars. B accumulates the actual opacity of the maple
+ // at each visible sample, including its near-opaque window glints.
+ vessels.format=T.RGBAFormat
  vessels.minFilter=vessels.magFilter=T.LinearFilter
  const shapes=rt.textures[3]
  shapes.minFilter=shapes.magFilter=T.LinearFilter
@@ -96,7 +98,11 @@ export function makeInk(renderer,focus,pixel,tea){
   // position of its contour from integrated area, not just the contrast of
   // two neighbouring texels. Otherwise slanting edges pulse between 1 and 2 px.
   ${objectStroke}
-  vec2 cov=ids(p);
+  // The food contours belong behind the syrup. Fade their ink through
+  // the liquid without disturbing either side of the crossing.
+  vec3 coverage=texture2D(vessels,p).rgb;
+  col=mix(col,src.rgb,coverage.b*(1.-blur));
+  vec2 cov=coverage.rg;
   vec2 H=boundary(3.*x),V=boundary(3.*y);
   vec2 amp=H*H+V*V;
   float filled=max(cov.x,cov.y);

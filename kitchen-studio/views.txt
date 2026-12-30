@@ -16,6 +16,13 @@ Round-round
 Oval-oval
 B-slice
 C-serve
+Jam-serve
+Lemon-serve
+Chocolate-serve
+Cheese-serve
+Sesame-serve
+Peanut-serve
+Preserve-serve
 table-serve
 B-knead
 all

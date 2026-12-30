@@ -45,9 +45,9 @@ def contour(i, depth):
     return l+(r-l)*v, sole(v,depth)
 
 def slice_slope(x,y):
-    # Knife drifts away at the left heel, then bends towards the board.
-    return (-.021*x + .012*y + .75*sin(.050*x+.021*y-.8)
-            + .45*sin(.096*x-.033*y+.7) - .12)
+    # The first cut rests on the plate. One straight pass of the blade
+    # leaves the right shoulder 8 mm thicker across a 200 mm span.
+    return .040*x
 
 def bread_piece(origin, yaw, sliced, piece=None):
     # Shell and both cut surfaces share the same perimeter vertices. The
@@ -69,16 +69,7 @@ def bread_piece(origin, yaw, sliced, piece=None):
             width=rear[0]-front[0]+(rear[1]-front[1])*x+(rear[2]-front[2])*(z-43)
             y=(y/20-1)*width
         elif sliced:
-            # A slice on a flat plate bears on islands, not one straight rail.
-            # Compress only the underside. Carry the same upper cut into the spread.
-            t=ramp(-.5,20.4,y)
-            toe=1-ramp(1,24,z)
-            curl=(3.3*ramp(75,112,abs(x)) + 1.82*roll((x+24)/15)
-                  + 1.24*roll((x-57)/11) + .47*sin(.139*x+.082*z))
-            y-=(1-t)*slice_slope(x,z-48)+t*max(0,curl)*(.19+.81*toe)
-            z+=toe*(.95*sin(.091*x+.05*y)+.55*cos(.22*x-.08*y)
-                    + t*(1.7*roll((x+36)/21)-1.1*roll((x-25)/18)))
-            x+=.6*sin(.081*z+.11*y)+.54*t
+            y-=(1-y/20)*slice_slope(x,z-48)
         verts.append(turn @ V((x,y,z)))
         return len(verts)-1
     def face(ids,uv,slot=0,flip=False):
@@ -131,13 +122,16 @@ def bread_piece(origin, yaw, sliced, piece=None):
                     scale*=sqrt(1-(abs(depth)/110)**2.7)
                     x=scale*x+2.2*sin(.085*depth)
                     z=scale*z*.955+1.7*(1-scale)
+                    py=y+(.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015))*(1-.72*y/20)
+                    py-=.76*(1-y/20)*sin(.050*x+.017*z+.4)
                 else:
+                    if 126<=i<=190:
+                        # Ease only into the two heels of the crust.
+                        v=(i-126)/64
+                        z=sole(0,depth)*(1-v)**8+sole(1,depth)*v**8
                     x*=scale
                     z*=scale*.955
-                # A cut compresses the soft crumb unevenly. Leave a broader
-                # footprint on the underside than the freshly cut top.
-                py=y+(.34*sin(x*.045+z*.031)+.17*cos(z*.121-x*.015))*(1-.72*y/20)
-                py-=.76*(1-y/20)*sin(.050*x+.017*z+.4)
+                    py=y
                 row=615+y*6.77+3.81*sin(t*9+y*.28)+1.1*cos(t*27+y*.34)
                 if on_board:row=603+depth*3.88+2.1*sin(t*5+depth*.14)
             else:
@@ -172,8 +166,12 @@ def bread_piece(origin, yaw, sliced, piece=None):
             thickness=.069+.008*sin(7*a)+.004*sin(17*a+.4)+.0029*cos(43*a+.21)
             base=1-ramp(6,20,z)
             thickness+=base*(.025+.012*sin(.098*x+.8)+.005*sin(.215*x))
+            if sliced and not on_board:
+                thickness=thickness*(1-base)+.088*base
             rim.append((x*(1-thickness),y,(z-43)*(1-thickness)+43))
         for step,lift,v in [(.23,-.65,46),(.67,-.76,24),(1,-.18,7)]:
+            if sliced and not on_board:
+                lift=0 if reverse else lift*.46
             ids=[]
             for (x,y,z),(cx,_,cz) in zip(profile,rim):
                 ids.append(vertex(x+(cx-x)*step,y+lift*inward,z+(cz-z)*step))
@@ -191,6 +189,7 @@ def bread_piece(origin, yaw, sliced, piece=None):
             for u,v,rx,rz,amount in pockets.get(math.floor(x/8),()):
                 d=((x-u)/rx)**2+((z-v)/rz)**2
                 if d<4:dip+=amount*math.exp(-1.35*d)
+            if sliced and not on_board:return dip
             wave=.19*sin(.123*x+.062*z)+.11*cos(.202*z-.137*x)+.23*sin(.067*x-.083*z)
             return dip+wave
         def crumb_uv(x,z):return (.5+x/250,z/125)
@@ -203,13 +202,16 @@ def bread_piece(origin, yaw, sliced, piece=None):
             for i,(x,y,z) in enumerate(rim):
                 x*=r;z=43+r*(z-43)
                 y=(20 if reverse else 0)*(1-r)+r*y
-                y+=inward*(.04+depth(x,z)*min(1,(1-r)*11))
+                if not (sliced and not on_board and reverse):
+                    y+=inward*(.04+depth(x,z)*min(1,(1-r)*11))
                 ids.append(vertex(x,y,z));vv.append(crumb_uv(x,z))
             for i in range(N):
                 j=(i+1)%N
                 face((old[i],old[j],ids[j],ids[i]),[uv[i],uv[j],vv[j],vv[i]],slot,reverse)
             old,uv=ids,vv
-        c=vertex(0,(20 if reverse else 0)+inward*(.04+depth(0,43)),43)
+        center=20 if reverse else 0
+        if not (sliced and not on_board and reverse):center+=inward*(.04+depth(0,43))
+        c=vertex(0,center,43)
         for i in range(N):
             j=(i+1)%N
             face((old[i],old[j],c),[uv[i],uv[j],crumb_uv(0,43)],slot,reverse)
@@ -217,6 +219,15 @@ def bread_piece(origin, yaw, sliced, piece=None):
     if on_board:
         cuts=['crumbPass'+str(piece+1),'crumbPass'+str(piece) if piece else 'crumbBack']
     for i,name in enumerate(cuts):cross_section(i,name)
+    if sliced and not on_board:
+        # Check in the rotated mesh, before moving the slice onto the plate.
+        for ring in (rings[0],rings[-1]):
+            for index in ring[0]:
+                p=verts[index]
+                x=p.x*cos(yaw)+p.y*sin(yaw)
+                expected=20+.040*x if ring is rings[0] else 0
+                assert abs(p.z+20-expected)<.001,(x,p.z)
+        assert abs(min(p.z for p in verts)+20)<.001
     # The lowest point always rests on the board, even when turned flat.
     px,py,pz=origin
     pos=origin if on_board else (px,py,pz-min(v.z for v in verts))

@@ -1,18 +1,89 @@
-# Dough Days · 厨房空间 15.14
+# Dough Days · 厨房空间 15.27
 
 这是独立的 3D 美术预览，可查看 10 种面团状态、切片和摆盘。正式游戏仍在原来的目录里。此分支不触发游戏的 Pages 部署。
 
 **版本说明**　这是按会话里保留的画面、尺寸与造型信息重建的版本。部分几何、木纹、材质与勾线重新制作过。第 13 版的原始工程未找回。15.2 保留白珐琅铸铁锅、两种生面团、玻璃罐和窗光，重做了墙面挂件、柜体、炉灶、摆盘与咖啡。
 
+## 15.27 手切欧包
+
+- 薄壳上的鼓泡带有烤深的边和浅金色的亮面。局部翘皮和细裂缝随外皮展开，保留原有的斜切厚度和盘面接触。
+- 切面有大小不同的气孔、薄壁和烤色过渡。每刀有自己的气孔分布，切开后相邻的两面共用同一次切面的纹理。
+- 打开 `Kitchen.html#stage=serve&view=C&spread=pistachioCream&fruit=banana&garnish=strawberry&herb=none` 看摆盘，或 `Kitchen.html#stage=slice&part=Bread` 近看木板上的切面。
+
+## 15.26 蓝莓
+
+- 蓝莓的果身略扁，每颗朝向各异。果脐的五片干萼围住中央凹陷。用不规则的灰蓝果粉、露出深紫果皮的擦痕和少量碎光表现质感。糖粉停留在果肩，果脐仍然可见。
+- 在「近看」菜单中选择蓝莓特写。打开 `Kitchen.html#stage=serve&part=Blueberry&recipe=Jam` 看盘边的三颗，或打开 `Kitchen.html#stage=serve&part=Blueberries&recipe=Lemon&powder=0` 看面包上的蓝莓。
+- 离线网页使用浏览器的 `DecompressionStream` 无损解压内嵌模型，需支持该接口的现代浏览器。恢复脚本同时支持早期未压缩的模型。导出的 GLB 包含果形和果脐结构，三渲二果粉及动态反光在网页中显示。
+
+## 15.25 草莓摆盘
+
+- 整颗草莓靠近面包左前侧，萼片向外，果尖斜向盘心一侧。保留原来的造型、大小和材质。调整了邻近的几处碎屑，建模时检查装饰与面包、碎屑有无穿插。
+- 在 `Kitchen.html#stage=serve&view=C&spread=peanut&fruit=banana&garnish=strawberry&herb=none&maple=1` 查看花生酱香蕉配枫糖浆。选择巧克力酱和黑芝麻酱预设也能看到相同的摆法。
+
+## 15.24 带蒂草莓
+
+- 打开 `Kitchen.html#stage=serve&part=Berry&recipe=Chocolate`，拖动镜头查看果肩和籽窝的反光。摆盘中选带蒂草莓后，也可以从物件菜单进入特写。
+- `strawberry.py` 调小整果，收圆偏向一侧的果尖。七片萼片沿实测果肩伸展，建模时检查它们与果皮及相邻叶片的间距。
+- `berry.js` 在浏览器里细分果皮，按每一颗籽的位置塑造凹窝和隆起的边缘。`food.js` 依据这些曲面的朝向、窗光与视线改变高光的形状和位置。离线网页保留该效果，Blender 和 GLB 保留基础网格。
+
+## 15.22 水果的窗光与切面
+
+- `strawberry.py` 重塑带蒂草莓。果尖靠着盘子，饱满的果肩迎向窗光，七片萼片沿不同的弧度翻起。果皮的暖红色块、籽窝和分段反光在 `food.js` 中绘制。
+
+- 在 `ink.html?compare=1#Chocolate-serve` 查看整颗草莓和香蕉。切换到 `#Jam-serve` 看草莓切面和蓝莓，`#Cheese-serve` 看猕猴桃。三张均可拖动分隔线对照 15.20。
+- `food.js` 按视线、表面朝向和窗光绘制反射。草莓的籽窝打断白色亮带，切面露出果芯和放射状纤维。蓝莓留出雾蓝果粉，猕猴桃在切缘挂光，香蕉保留柔和的奶黄色。
+- 在网页或离线的 `Kitchen.html` 中切换镜头查看动态高光，导出的 GLB 只保留基础材质。
+
+## 15.20 枫糖浆的透色和拉丝
+
+- 打开 `ink.html?compare=1#Peanut-serve`，拖动分隔线对照 15.19。用 `Kitchen.html#stage=serve&view=C&recipe=Preserve&maple=1` 在深色果酱和草莓上查看糖浆。
+- `finishing.js` 用果面高度控制糖丝在落差处的延伸和收细。`food.js` 沿每条糖丝画一侧的焦糖色细边和几段窗光反射。糖浆透出果肉，强反光处减弱下方的轮廓。
+- 摆盘导出的 GLB 保留糖浆的几何形状和基础透明度。随视角变化的手绘高光请在网页或离线的 `Kitchen.html` 中查看。
+
+## 15.19 枫糖浆、糖粉与盘中碎屑
+
+- 在 `Kitchen.html#stage=serve&view=C` 进入摆盘。勾选「淋枫糖浆」「撒糖粉」中的任意一项或两项。切换机位或单独更换水果、抹酱时保留选择。切换整套搭配时，花生酱香蕉默认淋枫糖浆，柠檬凝乳蓝莓默认撒糖粉，另外六款默认不加。
+- 打开 `ink.html#breakfast` 查看八款。用 `ink.html?compare=1#Peanut-serve` 看糖浆，用 `ink.html?compare=1#Lemon-serve` 看糖粉。两张均可拖动分隔线对照 15.18。
+- `plate_crumbs.py` 在新增的七款盘子上分别生成不同的小片面包屑。开心果酱款保留原来的碎屑。切换盘边装饰时，碎屑保持在原位。
+- `finishing.js` 按当前食材表面生成糖浆和糖粉颗粒。两者都开启时，先淋再撒。点击摆盘的 GLB 下载按钮可保存选中的网格。原始 Blender 文件保留基础食材。笔触、高光和细糖粉的覆盖效果由网页着色器绘制，请在 `Kitchen.html` 中查看。
+
+## 15.18 鲜切草莓
+
+- 打开 `ink.html?compare=1#Preserve-serve` 或 `ink.html?compare=1#Jam-serve`，可对照 15.17 的半果摆法。用 `ink.html?compare=1&from=1516#Preserve-serve` 对照 15.16 的碎切摆法。
+- 在「鲜切草莓」中，两片大小不同的纵切半果与五块斜切果肉交错摆放。两小块露出带籽的外皮。面包厚度与盘边整果沿用 15.17。独立调节时可在 `strawberry.py` 中为 `fresh_strawberry` 指定 `half` 的蒂窝和果尖偏移，或指定 `cuts` 的两道切口。
+
+## 15.17 斜切厚度与草莓半果
+
+- 用 `ink.html?compare=1&from=1516#Preserve-serve` 比较蓝莓果酱搭配，`ink.html?compare=1&from=1516#Jam-serve` 看草莓果酱，`ink.html?compare=1#C-serve` 看无花果搭配。左侧为 15.16，右侧为本版。
+- 盘中切片从左到右每 50 毫米增厚 2 毫米。前沿中段厚约 20 毫米，左右两侧相距 200 毫米处约为 16 和 24 毫米。底面仍贴盘，木板上的切片保留各自的刀路。
+- 「鲜草莓半果」沿蒂部纵切。五块中四块露出果芯，一块红皮向上。每块的蒂窝、尖端、厚度和切向都可在 `strawberry.py` 单独调整。「带蒂草莓」仍可单独放在盘边。
+
+## 15.16 一刀斜切与鲜草莓
+
+- 打开 `ink.html?compare=1&from=1515#Jam-serve` 对照 15.15 的草莓切块，`ink.html?compare=1#Chocolate-serve` 看盘边整果，`ink.html?compare=1&from=1515#C-serve` 看原搭配下的切片。拖动竖线可比较前后变化。
+- 盘中面包下切面平放，上切面向右抬高。每向右 50 毫米，厚度增加 1 毫米。气孔和外皮圆角单独保留。抹酱与水果使用同一斜度，木板上其余切片仍按各自原来的刀路生成。
+- 在 `Kitchen.html#stage=serve&view=C&recipe=Jam` 中，可分别选择「鲜草莓切块」与「带蒂草莓」。`strawberry.py` 控制十块切果的切向、尺寸、外皮及整果叶萼。`food.js` 将果肉纤维、湿润高光和外皮上的籽分开绘制。Blender 建模时检查果肉与各酱面的接触、整果与盘底的高度以及叶萼与整果的连接。
+
+## 15.15 手切厚度与八款摆盘
+
+- 打开 `ink.html#breakfast` 看八款成品。点开任一张，再点「在 3D 中查看」进入同款搭配。默认保留无花果开心果欧包。用 `ink.html?compare=1&from=1514#C-serve` 拖动对比 15.14（归档 `20ed03a`）。
+- 在 `Kitchen.html#stage=serve&view=C` 选择「搭配」或单独改抹酱、水果、盘边装饰和薄荷。选择「不放水果」可单看酱面。换搭配时保留当前观察角度，点「近看」看切面。在线预览可复制包含选择的地址，离线文件直接在页内切换。
+- 配料沿用游戏 README 的「Slice and spread」和 `src/topping.ts`、`src/garnish.ts` 的切片与摆盘清单。草莓果酱对应切片阶段的 jam。八种抹酱各配一种刀痕与光泽，五种水果可任意搭配。盘边可选蓝莓、草莓、无花果、薄荷或留空。
+- 盘中面包沿用同一网格的外皮和切面。`loaf.py` 控制刀面偏斜、底边小凹陷和两端收起的幅度。沿前沿内侧约 9 毫米处，每 10 毫米取样测得厚度约 15 至 22 毫米，厚处靠左。盘底高度为 910 毫米。
+- `ingredients.py` 生成抹酱、切果和整颗蓝莓，并在建模时检查所有 40 种酱与水果组合的接触、果片间距及薄荷位置。`food.js` 按每块果肉的局部坐标绘制果籽和纤维。`occlusion.js` 沿同一扇窗的光向分别把阴影投在盘底、抹酱和面包上。
+- 配方见 `menu.cjs`。在摆盘界面点击 GLB 可导出所选组合。默认摆盘使用 `Dough-Days-Serve.glb`，其他组合会从完整模型选取当前的物件。GLB 用于几何和基础材质，三渲二勾线、窗光、局部笔触以网页为准。
+- 在 Blender 中打开 `fixed` 与 `serve`，切换至 View C。额外配料按层放在默认隐藏的 `Toppings` 集合，替换前隐藏原来对应的配料，物件的自定义属性 `topping` 标记了层与品种。全部阶段 GLB 也包含替换件。
+
 ## 15.14 盘中的无花果面包
 
 在「C 成品」中，镜头降到 35°，对焦盘里的无花果和抹酱。盘子向窗边挪了 37 毫米，转过 65°，让烤过的前沿也能接住光。咖啡在右后方，木板留在切片时的位置，左后方能看到错开的面包切面。撤掉了探入画角的餐巾。
 
-用 `ink.html?compare=1#C-serve` 对照 15.13 归档 `628e90e`。可在三维预览中打开 `#stage=serve&view=C`。在 Blender 里选用 `View C`，显示 `fixed` 和 `serve` 两个集合。
+用 `ink.html?compare=1&from=1513#C-serve` 对照 15.13 归档 `628e90e`。可在三维预览中打开 `#stage=serve&view=C`。在 Blender 里选用 `View C`，显示 `fixed` 和 `serve` 两个集合。
 
 ## 15.13 早餐构图
 
-点「C 成品」看摆盘。用 `ink.html?compare=1#C-serve` 拖动滑杆，对照 15.12 归档 `8fbeada`。在 Blender 里选用 `View C`，显示 `fixed` 和 `serve` 两个集合。
+点「C 成品」看摆盘。用 `ink.html?compare=1&from=1512#C-serve` 拖动滑杆，对照 15.12 归档 `8fbeada`。在 Blender 里选用 `View C`，显示 `fixed` 和 `serve` 两个集合。
 
 - 机位抬到 44°，用约 82 毫米的镜头把桌沿和窗框移出画面。盘子和咖啡往窗边挪，靠近花口盘的桌面继续留空。
 - 右下角只露出餐巾的一部分。餐巾和花束下的亚麻布共用织纹和折边模型。热气和特写取景跟随杯碟的位置。
@@ -88,7 +159,7 @@
 | `Dough-Days.glb`、`Dough-Days-Serve.glb` | 在 Kitchen.html 切到碗中发酵或摆盘，点 GLB 导出对应的单独场景。模型与完整场景共用数据，恢复脚本会提取两个文件并逐字节校验 |
 | `stages.glb` | 全部阶段的模型内嵌在 Kitchen.html。选「揉擀」或「切片」并点击「全部阶段 GLB」即可导出。恢复脚本会自动提取模型并校验。通用 GLB 查看器会同时显示不同阶段 |
 | `scene.json`、`parts.csv` | 机位、物件分组、各网格世界坐标及尺寸。JSON 使用米，CSV 使用厘米 |
-| `views/` | 47 张 1200 × 800 机位图 |
+| `views/` | 54 张 1200 × 800 机位图 |
 | `source/` | 本次离线包对应的建模脚本、网页源码、检查脚本和锁定的依赖版本 |
 | `SHA256SUMS` | 压缩包内各文件的校验值 |
 

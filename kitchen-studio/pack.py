@@ -11,7 +11,7 @@ temp = src / 'Dough-Days-kit.zip.partial'
 sha = lambda data: hashlib.sha256(data).hexdigest()
 shots = (src / 'views.txt').read_text().split()
 states = {'Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval'}
-assert len(shots) == len(set(shots)) == 47
+assert len(shots) == len(set(shots)) == 54
 assert {k+'-'+k.lower() for k in states} <= set(shots)
 fixed = {'Camomile', 'Butter', 'Salt', 'Sugar', 'Pot'}
 for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'}),
@@ -59,6 +59,24 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         for i in range(4):
             assert surfaces('Fresh fig'+('.%03d'%i if i else '')) == {'figSkin','pith','tex_honeyfig'}
         assert surfaces('Half loaf.001') == {'tex_country', 'tex_crumbLoaf'}
+        toppings={n.get('extras',{}).get('topping') for n in scene['nodes']}-{None}
+        classic={'spread:pistachioCream','fruit:fig','herb:mint'}
+        if filename=='stages.glb':
+            assert surfaces('Ripe strawberry')=={'berrySkin'}
+            halves=[n for n in names if n and n.startswith('Strawberry half ')]
+            wedges=[n for n in names if n and n.startswith('Strawberry wedge ')]
+            assert len(halves)==2 and len(wedges)==5
+            assert all(surfaces(n)=={'strawberry','berrySkin'} for n in halves)
+            assert all('berrySkin' in surfaces(n) for n in wedges)
+            assert sum('strawberry' in surfaces(n) for n in wedges)==3
+            assert 'Strawberry calyx stem' in names
+            for m in scene['meshes']:
+                for prim in m['primitives']:
+                    if scene['materials'][prim['material']]['name'] in ('strawberry','berrySkin'):
+                        assert 'TEXCOORD_0' in prim['attributes'],m['name']
+            assert toppings==classic|{'spread:'+name for name in ('chocolate','jam','lemon','peanut','preserve','sesame','cheese')}|{'fruit:'+name for name in ('banana','kiwi','blueberry','strawberry')}|{'garnish:'+name for name in ('blueberry','strawberry','mint','fig')}
+        else:
+            assert toppings==classic
         nodes={n['name']:n for n in scene['nodes']}
         rest=[nodes['Left slice '+str(i)] for i in (2,3,4)]
         lean=[n['extras']['pitch_degrees'] for n in rest]
@@ -104,6 +122,9 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
         assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
     assert geometry['Served slice'][-2]=='91.0'
+    assert geometry['Ripe strawberry'][-2]==geometry['Served slice'][-2]
+    heights=[float(geometry[name][8]) for name in halves+wedges]
+    assert max(heights)-min(heights)>.7
     assert geometry['Butter block'][8]=='4.0'
     assert geometry['Grate finger'][-1]==geometry['Dutch oven'][-2]
     assert geometry['Brass knob'][-2]==geometry['Domed lid'][-1]

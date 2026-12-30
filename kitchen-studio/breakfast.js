@@ -1,3 +1,4 @@
+import {freshCuts,spreads,fruitFlesh,preserves,lastTouches} from './food.js'
 // Glazes, painted borders and fillings share one window. Form coordinates
 // live in millimetres; only edge widths and antialiasing use the viewport.
 export function breakfast(key,name,slot,defs){
@@ -11,6 +12,14 @@ export function breakfast(key,name,slot,defs){
  }
  if(key==='Tartine'){
   defs.PLATED=1
+  if(name==='maple')defs.MAPLE=1
+  if(name==='powder')defs.ICING=1
+  if(['crumbRusk','crumbFlake','crumbSoft'].includes(name))defs.NUT=1
+  if(freshCuts.includes(name))defs.CUT_FRUIT=defs[name.toUpperCase()]=1
+  if(spreads.includes(name)){
+   defs.SPREAD=spreads.indexOf(name)+1
+   defs[name.toUpperCase()]=1
+  }
   if(name==='paste')defs.CREAM=1
   if(['nut','kernel','crumbGold','shell'].includes(name))defs.NUT=1
   if(name==='figSkin'||name==='pith'||name==='tex_honeyfig')defs.FRUIT=1
@@ -115,6 +124,8 @@ export const decorate = `
   vec3 localPos=(toObject*vec4(pos,1.)).xyz;
   vec3 p=vec3(localPos.x,-localPos.z,localPos.y-.010)*1000.;
   float dust=bloom(.49*p)-.5;
+  ${fruitFlesh}
+  ${preserves}
   #ifdef NUT
    edge=.29;col*=(.71+.49*smoothstep(.18,.54,facing));
   #endif
@@ -124,7 +135,7 @@ export const decorate = `
    float trail=smoothstep(.73,.94,cos(swipe*.39+.44*dust))*(.6+.4*sin(x*.17));
    col*=vec3(1.02,1.06,.82)*(.93+.22*dust+.085*sin(swipe*1.84));
    col+=vec3(.224,.179,.056)*(trail+.76*smoothstep(.91,.971,spec))*max(.08,light);
-   col*=.64+.36*smoothstep(20.,24.,p.z);
+   col*=.64+.36*smoothstep(20.,24.,p.z-.040*x);
    col*=1.-.47*smoothstep(.32,.4,dust);
    edge=.44;
   #endif
@@ -157,6 +168,7 @@ export const decorate = `
    #endif
    col+=vec3(.78,.53,.3)*glaze;
   #endif
+  ${lastTouches}
  }
 #endif
 `

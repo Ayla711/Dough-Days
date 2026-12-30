@@ -25,7 +25,28 @@ async function checkBouquet(){
 }
 ;(async()=>{
  await checkBouquet()
+ const {choices,recipes}=require('./menu.cjs')
+ const {servingModel}=await import('./toppings.js')
  const {areas}=await import('./outlines.js')
+ // Verify that exported alternatives have no hidden fruit left in the scene.
+ const bytes=fs.readFileSync(path.join(kit,'stages.glb'))
+ const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
+ for(const state of Object.values(recipes)){
+  const selected=new Set(Object.entries(state).filter(([,v])=>v!=='none').map(pair=>pair.join(':')))
+  const model=servingModel(buffer,selected)
+  const head=Buffer.from(await model.slice(0,20).arrayBuffer())
+  assert.equal(head.readUInt32LE(8),model.size)
+  const doc=JSON.parse(await model.slice(20,20+head.readUInt32LE(12)).text())
+  const root=doc.nodes.find(node=>node.name==='Tartine')
+  const active=root.children.map(index=>doc.nodes[index].extras?.topping).filter(Boolean)
+  assert.deepEqual(new Set(active),selected)
+  const flakes=doc.nodes.filter(n=>n.extras?.plateCrumb)
+  if(state.spread==='pistachioCream')assert.equal(flakes.length,0)
+  else assert(flakes.length>=9 && flakes.every(n=>n.extras.topping==='spread:'+state.spread))
+  assert(doc.nodes.every(n=>!n.extras?.stage||['fixed','serve'].includes(n.extras.stage)))
+  assert(doc.scenes[0].nodes.some(i=>doc.nodes[i].name==='Plate'))
+ }
+ console.log('Eight serving exports checked')
  for(const name of ['fresh','tip','rib'])assert.deepEqual(areas('Tartine',name),[1,1,0,0])
  for(const name of ['paste','tex_country','tex_crumbFront','figSkin','pith','tex_honeyfig']){
    const [r,g]=areas('Tartine',name)
@@ -42,7 +63,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0123])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0-9]|1520)-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -98,6 +119,65 @@ async function checkBouquet(){
  assert.equal(await p.locator('#objects option[value=Pin]').count(),0)
  await p.click('[data-view=B]');await frame('B','serve')
  await p.click('[data-view=C]');await frame('C','serve')
+ assert(await p.isVisible('#breakfast'))
+ for(const layer of ['spread','fruit','garnish']){
+   const values=await p.locator('#'+layer+' option').evaluateAll(items=>items.map(e=>e.value))
+   assert.deepEqual(values,Object.keys(choices[layer]))
+ }
+ // Exercise all four finish states and check that the downloaded file
+ // contains real surfaces, not just the base ingredients.
+ const finishes=ids=>p.waitForSelector('canvas[data-ready="C-serve"][data-finishes="'+ids+'"]')
+ await finishes('')
+ await p.check('#maple');await finishes('maple')
+ assert(p.url().endsWith('view=C&maple=1'))
+ await p.check('#powder');await finishes('maple,powder')
+ assert(p.url().endsWith('view=C&maple=1&powder=1'))
+ const [file]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
+ const out=fs.readFileSync(await file.path()),end=20+out.readUInt32LE(12)
+ assert.equal(out.readUInt32LE(8),out.length)
+ const doc=JSON.parse(out.subarray(20,end))
+ assert.equal(doc.buffers[0].byteLength+end+8,out.length)
+ const extras=doc.scenes[doc.scene||0].nodes.map(i=>doc.nodes[i]).filter(n=>n.extras?.finish)
+ assert.deepEqual(extras.map(n=>n.extras.finish),['maple','powder'])
+ for(const n of extras){
+   const prim=doc.meshes[n.mesh].primitives[0]
+   const pos=doc.accessors[prim.attributes.POSITION]
+   assert(pos.count>1000 && pos.min.every((x,i)=>x<pos.max[i]))
+   assert.equal(pos.count,doc.accessors[prim.attributes.NORMAL].count)
+   const mat=doc.materials[prim.material]
+   assert.equal(mat.name,n.extras.finish)
+   const alpha=mat.pbrMetallicRoughness.baseColorFactor[3]
+   if(mat.name==='maple'){
+     assert.equal(mat.alphaMode,'BLEND')
+     assert(alpha>0 && alpha<1)
+   }else assert.equal(alpha,1)
+ }
+ await p.uncheck('#maple');await finishes('powder')
+ await p.selectOption('#recipe','Cheese')
+ await finishes('')
+ console.log('Finish controls, URL, recipe reset and GLB export checked')
+ await p.waitForSelector('canvas[data-recipe="Cheese"]')
+ assert.equal(await p.inputValue('#fruit'),'kiwi')
+ assert.equal(await p.inputValue('#garnish'),'blueberry')
+ assert(await p.isChecked('#herb'))
+ assert(p.url().endsWith('view=C&recipe=Cheese'))
+ await p.selectOption('#fruit','none')
+ await p.waitForSelector('canvas[data-recipe="custom"]')
+ assert(p.url().includes('&fruit=none'))
+ await p.selectOption('#garnish','strawberry')
+ await p.selectOption('#objects','Berry');await p.click('#inspect');await frame('all','serve','Berry')
+ assert(p.url().includes('part=Berry'))
+ await p.selectOption('#garnish','blueberry');await frame('C','serve')
+ assert(await p.locator('#objects option[value=Berry]').isDisabled())
+ await p.selectOption('#objects','Blueberry');await p.click('#inspect');await frame('all','serve','Blueberry')
+ await p.selectOption('#recipe','Lemon');await frame('C','serve')
+ assert(await p.locator('#objects option[value=Blueberry]').isDisabled())
+ await p.selectOption('#objects','Blueberries');await p.click('#inspect');await frame('all','serve','Blueberries')
+ await p.selectOption('#fruit','none');await frame('C','serve')
+ await p.click('[data-view=A]');await frame('A','serve')
+ assert.equal(await p.inputValue('#fruit'),'none')
+ await p.selectOption('#recipe','C')
+ await p.waitForSelector('canvas[data-recipe="C"]')
  await p.click('#together');await frame('table','serve')
  assert(await p.isHidden('#states'))
  await checkDownload('Dough-Days-Serve.glb')
@@ -105,6 +185,7 @@ async function checkBouquet(){
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'盖上锅盖')
  await p.click('#lid');assert.equal(await p.innerText('#lid'),'揭开锅盖')
  await p.click('[data-step=slice]');await frame('B','slice')
+ assert(await p.isHidden('#breakfast'))
  assert.equal(await p.locator('#objects option[value=Pin]').count(),1)
  assert.equal(await p.locator('#objects option[value=PinServe]').count(),0)
  await p.click('[data-view=A]');await frame('A','slice')
@@ -147,7 +228,7 @@ async function checkBouquet(){
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),47)
+ assert.equal(await p.locator('#roll a').count(),54)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -209,13 +290,16 @@ async function checkBouquet(){
   await fit()
  }
  await p.click('#compare')
- await p.selectOption('#jump','C-serve')
- await p.waitForSelector('a#model[href$="stage=serve&view=C"]')
- assert.equal(await p.innerText('#compare'),'对比 15.13')
- await p.click('#compare')
- await p.locator('#old[src$="1513-C-serve.jpg"]').evaluate(img=>img.decode())
- await fit()
- await p.click('#compare')
+ for(const id of ['Jam','Chocolate','Cheese','Preserve','Peanut','Lemon','C']){
+  const shot=id+'-serve',version=id==='C'?'1516':id==='Peanut'?'1519':id==='Lemon'?'1518':id==='Preserve'?'1517':'1520'
+  await p.selectOption('#jump',shot)
+  await p.waitForSelector('a#model[href$="stage=serve&view=C'+(id==='C'?'':'&recipe='+id)+'"]')
+  assert.equal(await p.innerText('#compare'),'对比 15.'+version.slice(2))
+  await p.click('#compare')
+  await p.locator('#old[src$="'+version+'-'+shot+'.jpg"]').evaluate(img=>img.decode())
+  await fit()
+  await p.click('#compare')
+ }
  for(const k of shapes){
   const stage=k.toLowerCase()
   await p.selectOption('#jump',k+'-'+stage)
@@ -225,7 +309,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.13 comparisons with 15.14, keyboard and mobile OK')
+ console.log('14.6 to 15.20 comparisons with 15.27, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
@@ -235,7 +319,18 @@ async function checkBouquet(){
  await p.click('#studyGrid a[href="#Fold-fold"]')
  await p.waitForSelector('#single:not([hidden])')
  assert.equal(await p.inputValue('#jump'),'Fold-fold')
+ await p.click('#breakfasts')
+ await p.waitForSelector('#studyGrid.meals')
+ await fit()
+ assert.equal(await p.locator('#studyGrid a').count(),8)
+ await p.click('#studyGrid a[href="#Chocolate-serve"]')
+ await p.waitForSelector('a#model[href$="stage=serve&view=C&recipe=Chocolate"]')
+ await p.locator('#hero').evaluate(img=>img.decode())
+ await fit()
+ await p.click('#next')
+ await p.waitForSelector('a#model[href$="stage=serve&view=C&recipe=Cheese"]')
+ await fit()
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 47 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 54 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
