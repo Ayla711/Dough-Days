@@ -101,6 +101,7 @@ export function paint(gltf,meta,scene,renderer){
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
    if(slot==='scatter'){defs.SCATTER=1;mat.vertexColors=true}
+   if(key==='Sheet'&&slot==='tex_dough')defs.SHEET_SKIN=1
    const original=tilted?flat:topping?.startsWith('second:')?companion:identity
    const area=areas(key,slot)
    if(band)defs.CUT_ID=band
@@ -219,6 +220,9 @@ export function paint(gltf,meta,scene,renderer){
     s.fragmentShader=`layout(location=1) out highp vec4 geom;
       layout(location=2) out highp vec4 vessel;
       layout(location=3) out highp vec4 shape;
+      #if defined(FILL_COAT) || defined(SHEET_SKIN)
+       uniform sampler2D pressShade;
+      #endif
       uniform vec4 inkArea;
       uniform mat4 toObject;
       #if defined(DINNER) || defined(PLATED)
@@ -575,6 +579,7 @@ export function paint(gltf,meta,scene,renderer){
   u.powdered.value=Number(options.powder)
   regenerate(options)
  }
+ u.pressShade={value:null}
  const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)
  u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
  const ao=bouquetOcclusion(groups,bounds,sunRay)
@@ -591,5 +596,5 @@ export function paint(gltf,meta,scene,renderer){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,dress,relight,sunRay,bran:u.bran,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,pressShade:u.pressShade,bran:u.bran,focus:u.focus,pixelSize:u.pixelSize}
 }

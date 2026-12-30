@@ -120,11 +120,11 @@ async function checkServingGap(bytes){
   }
  }
  assert.deepEqual(readBake(new URLSearchParams('flavour=bad&paste=bad&bits=walnuts,walnuts,unknown,chips,olives')),{...initial,bits:['walnuts','chips']})
- const moved={...initial,moves:{7:[-100,6]}}
+ const moved={...initial,moves:{7:[-92,6]}}
  assert.deepEqual(readBake(new URLSearchParams(encodeBake(moved))),moved)
  assert(section('crumbBack',initial).pieces.some(p=>p.id===7))
  assert(!section('crumbBack',moved).pieces.some(p=>p.id===7))
- assert.equal(section('crumbPass2',{...initial,bits:['chips']}).pieces.length,0)
+ assert.equal(section('crumbPass2',{...initial,bits:['chips'],moves:{38:[-85,6]}}).pieces.length,0)
  for(const paste in pastes)for(const i of cuts.keys()){
   const {lines}=section('crumbPass'+i,{bits:[],paste})
   assert.equal(lines.length===0,paste==='none')

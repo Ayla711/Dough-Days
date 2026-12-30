@@ -139,11 +139,43 @@ function scatter(top,state){
  return g
 }
 
-export function fillSheet(group){
+// Project the underside and the short cast shadow of each actual kernel
+// onto the spread. The main shadow map covers the kitchen, so cannot
+// resolve contacts that are only a few tenths of a millimetre across.
+function stampContact(sampler,top,sun){
+ if(!sampler)return ()=>{}
+ const mask=document.createElement('canvas'),layer=document.createElement('canvas')
+ layer.width=mask.width=800;layer.height=mask.height=560
+ const a=layer.getContext('2d'),c=mask.getContext('2d')
+ const tex=sampler.value=new T.CanvasTexture(mask)
+ tex.flipY=false
+ return (pieces,paste)=>{
+  c.clearRect(0,0,800,560)
+  if(pieces.visible){
+   const p=pieces.geometry.attributes.position
+   for(const cast of [true,false]){
+    a.clearRect(0,0,800,560);a.fillStyle='#fff'
+    for(let i=0;i<p.count;i+=2){
+     const x=p.getX(i)*1000,y=102-p.getZ(i)*1000
+     const h=Math.max(0,p.getY(i)*1000-900-top(x,y)-Math.max(0,smear(x,y,paste)-.42))
+     if(!cast&&h>2.5)continue
+     const d=cast?h/sun.y:0
+     a.fillRect(2*(200+x-d*sun.x)-2,2*(140+y+d*sun.z)-2,4,4)
+    }
+    c.globalAlpha=cast?.52:.88;c.filter=cast?'blur(2px)':'blur(3.5px)'
+    c.drawImage(layer,0,0)
+   }
+  }
+  tex.needsUpdate=true
+ }
+}
+
+export function fillSheet(group,pressShade,sun){
  const select=k=>group.children.find(m=>m.userData.surface===k)
  const top=sampleSheet(select('tex_dough').geometry)
  const coatMesh=select('smear'),pieces=select('scatter')
- let last,combo
+ const seat=stampContact(pressShade,top,sun)
+ let last,combo,contact
  function replace(mesh,geometry){
   mesh.geometry.dispose();mesh.geometry=geometry
  }
@@ -163,6 +195,8 @@ export function fillSheet(group){
   if(pieces.visible&&combo!==signature){
    replace(pieces,scatter(top,state));combo=signature
   }
+  const footprint=pieces.visible?combo:''
+  if(contact!==footprint){seat(pieces,paste);contact=footprint}
  }
 }
 
@@ -221,16 +255,22 @@ export const miseShader=`
   #endif
  }
 #endif
+#if defined(FILL_COAT) || defined(SHEET_SKIN)
+ {
+  float seat=texture2D(pressShade,vec2((pos.x+.20)/.4,(.242-pos.z)/.28)).a;
+  col*=1.-vec3(.47,.53,.61)*seat;
+ }
+#endif
 #ifdef SCATTER
  {
   float grain=bloom(pos*1580.);
   float fold=smoothstep(.16,.24,ndl);
   float sheen=spec+.041*grain;
-  float berry=step(diffuseColor.g*2.9,diffuseColor.r);
-  float gloss=mix(.19,.62,berry);
+  float berry=step(diffuseColor.g*4.1,diffuseColor.r);
+  float gloss=mix(.12,.44,berry);
   col*=.74+.24*fold+.12*grain;
   col+=light*vec3(.93,.74,.51)*gloss*(.27*smoothstep(.935,.95,sheen)+.57*smoothstep(.992,.999,sheen));
-  edge=.41;
+  edge=.34;
  }
 #endif
 `

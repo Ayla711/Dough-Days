@@ -52,12 +52,12 @@ async function start(){
  }
  const [meta,source]=await Promise.all([fetch('scene.json?v=1535').then(r=>r.json()),data||fetch('stages.glb?v=1535').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
- const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const order=states.map(k=>k.toLowerCase())
  order.splice(order.indexOf('fold'),0,'fill')
  order.forEach((id,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+(id==='fill'?'铺馅':meta.parts[stageKey[id]].title),id)))
- const fill=fillSheet(groups.Sheet),crumb=crumbPainter(groups)
+ const fill=fillSheet(groups.Sheet,pressShade,sunRay),crumb=crumbPainter(groups)
  const bake=bakeMenu(()=>{
   applyBake()
   describe(part||stageKey[step])

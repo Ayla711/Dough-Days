@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {noise} from './lamination.cjs'
 import {bits,pastes,flours,section} from './batch.cjs'
 
 const {sin,cos,PI}=Math
@@ -9,25 +10,39 @@ const tau=2*PI
 function ribbon(c,lines,kind){
  const [,body,rim,shine]=pastes[kind]
  for(const line of lines){
-  const pts=line.map(({x,z,w},i)=>{
+  const fruit=kind==='jam'||kind==='preserve'
+  const pts=line.map(({x,z,w,source:[u,v]},i)=>{
    const lo=line[Math.max(0,i-2)],hi=line[Math.min(line.length-1,i+2)]
    const dx=hi.x-lo.x,dz=hi.z-lo.z,r=Math.hypot(dx,dz)||1
    const lift=Math.min(1,i/4,(line.length-i-1)/5)
-   return {x,z,w:w*lift,dx:-dz/r,dz:dx/r}
+   // The outer rim wicks into the crumb. A clump of fruit forms a
+   // pocket; pressure squeezes the next couple of millimetres thin.
+   const p=.58*sin(.22*u+.097*v)+.38*sin(.23*v-.032*u)+.34*cos(.54*v+.021*u)
+   const grain=noise(i+line[0].x)
+   const thick=Math.max(.065,.84+.86*p+.39*(grain-.5))
+   const size=w*lift*thick
+   return {x,z,w:size,dx:-dz/r,dz:dx/r,grain}
   })
   function band(scale,col,bias=0){
    c.beginPath()
    for(const side of [1,-1])for(let j=0;j<pts.length;j++){
-    const {x,z,w,dx,dz}=pts[side===1?j:pts.length-1-j]
-    const s=(bias+scale*side)*w
+    const {x,z,w,dx,dz,grain}=pts[side===1?j:pts.length-1-j]
+    const s=(bias+scale*side+.45*(grain-.5))*w
     c.lineTo(x+s*dx,z+s*dz)
    }
    c.closePath();c.fillStyle=col;c.fill()
   }
-  band(1.61,rim+'35')
-  band(1.08,rim+'f0')
-  band(.73,body,.06)
-  band(.19,shine+'a2',.29)
+  band(2.21,rim+'21')
+  band(1.37,rim+'65')
+  band(1.04,rim+'ef')
+  band(.716,body+'f4',.046)
+  for(const {x,z,w,dx,dz,grain} of pts){
+   if(grain<.31||w<.42)continue
+   const side=grain<.67?1:-1
+   c.beginPath()
+   c.ellipse(x+dx*w*side*.64,z+dz*w*side*.64,w*(fruit?.77:.48),.16+w*grain*.42,Math.atan2(-dx,dz),0,tau)
+   c.fillStyle=grain>.75?rim+'a8':shine+'96';c.fill()
+  }
  }
 }
 
@@ -64,9 +79,10 @@ function piece(c,{x,z,angle,a,b,id,kind}){
  c.clip()
  if(nut){
   for(const q of id%3===0?[-.41,.34]:[-.62,.04,.66]){
+   c.save();c.translate(0,.17*sin(p+q*6));c.rotate(.21*cos(q*4+p))
    shape(.47,'#d38646',q,.02);shape(.31,shine,q,-.09)
    stroke('#ffe4a5',.095,[q-.16,.18],[q-.07,.02],[q+.08,-.23])
-   stroke(rim+'c4',.089,[q-.45,-.87],[q-.26,-.41],[q-.34,.12])
+   stroke(rim+'c4',.089,[q-.45,-.87],[q-.26,-.41],[q-.34,.12]);c.restore()
   }
   stroke(rim+'a6',.1,[-1,.35],[-.63,.5],[-.17,.28],[.5,.55],[1,.06])
  }else if(fruit){

@@ -25,21 +25,22 @@ function smear(x,y,kind){
  let height=0
  for(let i=0;i<butterKnife.length;i++){
   const [left,right,mid,w,slope,arch]=butterKnife[i],u=(x-left)/(right-left)
-  if(u<-.09||u>1.065)continue
+  if(u<-.03||u>1.065)continue
   const shift=arch*sin(PI*u)+.016*x*sin(.034*x+i)+slope*x+ruffle*.88
   const across=(y-mid-shift)/w
-  const taper=(max(.066-u,0)*6.85)**2+(max(0,u-.76)*3.62)**2
+  const taper=(max(.073-u,0)*10.1)**2+(max(0,u-.76)*3.62)**2
   const edge=1-across**2-taper
   if(edge<=0)continue
-  const pressure=ease(edge*5.7)*(.96-.42*u+.14*sin(7*u+i))
+  const pressure=ease(edge*2.48)*(.96-.42*u+.14*sin(7*u+i))
   const rim=exp(-(((edge-.34)*6)**2))
   const groove=.35*sin(13*across+i+u*3)+.21*cos(23*across+sin(4*u))+.13*cos(38*across)
-  const stroke=pressure*((thick?6.9:5.35)+(thick?1.3:.78)*groove+1.4*rim)
-  height=max(height,stroke)+min(height,stroke)*.115
+  const stroke=pressure*((thick?5.5:4.7)+(thick?1.3:.78)*groove+1.4*rim)
+  height=max(height,stroke)+min(height,stroke)*.108
  }
  if(!height)return 0
  const pulp=max(0,.63*cos(.29*x+.19*y)+.54*sin(.17*y-.12*x)+.41*cos(.53*y))
- return height+ease(height/2)*((gel?1.28:.22)*pulp+.26*ruffle)
+ const pressure=1-.23*max(0,cos(.053*x+.042*y)+.81*sin(.064*y-.04*x)+.44*sin(.15*x))
+ return height*pressure+ease(height/2)*((gel?1.28:.22)*pulp+.26*ruffle)
 }
 
 // Generate the actual sprinkle coordinates only once. Size, fall angle
@@ -104,7 +105,10 @@ function carry(x,y,lift=0){
  const bx=clamp(across/84,-.94,.94)
  const ceiling=95*sqrt(max(.06,1-bx*bx)) + 5
  const z=clamp(45+up*(up<0?.528:.65)+1.9*sin(.04*across+.031*d),8,ceiling-3)
- const baked={x:(bx*99-4)*scale+2.2*sin(.085*d),z:z*scale+2*(1-scale),d}
+ // Local crumpling at a tuck is shared by the filling and the kernel.
+ const crease=.83*sin(.166*across+.084*up+.039*d)+.55*sin(.293*up-.095*d)+.27*cos(.51*up+.19*across)
+ const baked={x:(bx*99-4+crease)*scale+2.2*sin(.085*d),
+  z:(z+crease*.67+1.3*cos(.098*across-.107*up+.044*d))*scale+2*(1-scale),d}
  return {folded,rolled,baked,lane,layer,side}
 }
 const dimensions={
@@ -179,7 +183,7 @@ function seams(pass,paste){
    const x=(lo+hi)*.5,amount=smear(x,y,paste)
    if(amount<.36){finish();continue}
    const p=sample(x)
-   line.push({x:p.x,z:p.z,w:amount*.265,source:[x,y],error:abs(p.distance)})
+   line.push({x:p.x,z:p.z,w:amount*.209,source:[x,y],error:abs(p.distance)})
   }
   finish()
  }
