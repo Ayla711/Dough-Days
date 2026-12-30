@@ -181,13 +181,15 @@ def bread_piece(origin, yaw, sliced, piece=None):
         # Map pore relief and cut inclusions back into the mesh. Bucket by
         # x coordinate to avoid scanning every pore for every vertex.
         pockets={}
-        for u,v,rx,rz,amount in bake['faces'][texture]:
+        for u,v,rx,rz,amount,*rotation in bake['faces'][texture]:
+            theta=rotation[0] if rotation else 0.
             for j in range(math.floor((u-rx*2)/8),math.floor((u+rx*2)/8)+1):
-                pockets.setdefault(j,[]).append((u,v,rx,rz,amount))
+                pockets.setdefault(j,[]).append((u,v,rx,rz,amount,cos(theta),sin(theta)))
         def depth(x,z):
             dip=0
-            for u,v,rx,rz,amount in pockets.get(math.floor(x/8),()):
-                d=((x-u)/rx)**2+((z-v)/rz)**2
+            for u,v,rx,rz,amount,c,s in pockets.get(math.floor(x/8),()):
+                dx,dz=x-u,z-v
+                d=((c*dx+s*dz)/rx)**2+((c*dz-s*dx)/rz)**2
                 if d<4:dip+=amount*math.exp(-1.35*d)
             if sliced and not on_board:return dip
             wave=.19*sin(.123*x+.062*z)+.11*cos(.202*z-.137*x)+.23*sin(.067*x-.083*z)

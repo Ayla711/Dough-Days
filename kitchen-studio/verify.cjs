@@ -23,6 +23,78 @@ async function checkBouquet(){
  assert(shade(0,0)<5,'Projected shadow collapsed into the contact shadow')
  tex.dispose();leaf.geometry.dispose();leaf.material.dispose()
 }
+// Test the geometry as seen by the camera. Clearance on the plate alone
+// cannot tell whether the berries on the nearer cut hide the farther one.
+async function checkServingGap(bytes){
+ const T=await import('three')
+ const end=20+bytes.readUInt32LE(12)
+ const {nodes,meshes,accessors,bufferViews,cameras}=JSON.parse(bytes.subarray(20,end))
+ const root=nodes.find(n=>n.name==='Tartine')
+ const frame=n=>new T.Matrix4().compose(new T.Vector3(...(n.translation||[0,0,0])),
+   new T.Quaternion(...(n.rotation||[0,0,0,1])).normalize(),new T.Vector3(...(n.scale||[1,1,1])))
+ for(const view of ['A','C']){
+  const cam=nodes.find(n=>n.name==='View '+view)
+  const perspective=cameras[cam.camera].type==='perspective'
+  const dish=frame(cam).invert().multiply(frame(root))
+  const axis=Array.from({length:90},(_,i)=>[Math.cos(i*Math.PI/90),Math.sin(i*Math.PI/90)])
+  const bounds=[0,1].map(()=>axis.map(()=>[Infinity,-Infinity]))
+  const outlines=[[],[]]
+  const v=new T.Vector3()
+  for(const i of root.children){
+   const n=nodes[i],e=n.extras||{}
+   // Include every fruit/spread variant in the envelope of its own slice.
+   const side=e.onToast?0:n.name==='End slice'||e.topping?.startsWith('second:')?1:-1
+   if(side<0||e.onPlate||e.plateCrumb)continue
+   const transform=dish.clone().multiply(frame(n))
+   const isBread=n.name==='Served slice'||n.name==='End slice'
+   for(const prim of meshes[n.mesh].primitives){
+    const a=accessors[prim.attributes.POSITION],b=bufferViews[a.bufferView]
+    assert.equal(a.componentType,5126)
+    const start=end+8+(b.byteOffset||0)+(a.byteOffset||0)
+    for(let j=0;j<a.count;j++){
+     const offset=start+j*(b.byteStride||12)
+     v.set(bytes.readFloatLE(offset),bytes.readFloatLE(offset+4),bytes.readFloatLE(offset+8)).applyMatrix4(transform)
+     if(perspective)v.divideScalar(-v.z)
+     if(!perspective&&isBread)outlines[side].push([v.x,v.y])
+     for(let k=0;k<axis.length;k++){
+      const d=v.x*axis[k][0]+v.y*axis[k][1],range=bounds[side][k]
+      range[0]=Math.min(range[0],d)
+      range[1]=Math.max(range[1],d)
+     }
+    }
+   }
+  }
+  // Measure the two cuts in plan. The long flat edge spans almost the
+  // entire loaf within a narrow strip. A reversed crown cannot pass.
+  if(!perspective){
+   const span=a=>Math.max(...a)-Math.min(...a)
+   const bearings=[126,116].map(a=>a*Math.PI/180)
+   const heelCentres=[]
+   const widths=outlines.map((points,i)=>{
+    // Check each heel on its own bearing so a parallel pair fails.
+    const angle=bearings[i],c=Math.cos(angle),s=Math.sin(angle)
+    const u=points.map(([x,y])=>x*c+y*s),h=points.map(([x,y])=>y*c-x*s)
+    const sole=Math.min(...h),width=span(u)
+    assert(span(u.filter((_,i)=>h[i]<sole+.005))>.76*width,'Heel facing the wrong way')
+    const mid=(Math.min(...u)+Math.max(...u))/2
+    heelCentres.push(new T.Vector2(mid*c-sole*s,mid*s+sole*c))
+    return width
+   })
+   const along=new T.Vector2(Math.cos(bearings[0]),Math.sin(bearings[0]))
+   const offset=heelCentres[1].clone().sub(heelCentres[0]).dot(along)
+   assert(offset>.013&&offset<.017,'Check the stagger between the two heels')
+   console.log('Heel offset in mm',(offset*1000).toFixed(1))
+   assert(Math.min(...widths)>.94*Math.max(...widths),'Plated slices differ in width')
+   console.log('Heel widths in mm',widths.map(w=>(w*1000).toFixed(1)))
+  }
+  const [p,q]=bounds
+  const gap=Math.max(...p.map(([lo,hi],k)=>Math.max(lo-q[k][1],q[k][0]-hi)))
+  // 3 mm in plan or 0.003 of the focus distance in perspective.
+  assert(Number.isFinite(gap)&&gap>.003,'Slices or toppings overlap in view '+view)
+  if(!perspective)assert(gap>.009&&gap<.017,'Check spacing between the two servings')
+  console.log('Projected clearance',view,gap.toFixed(4))
+ }
+}
 ;(async()=>{
  await checkBouquet()
  const {choices,recipes}=require('./menu.cjs')
@@ -30,6 +102,7 @@ async function checkBouquet(){
  const {areas}=await import('./outlines.js')
  // Verify that exported alternatives have no hidden fruit left in the scene.
  const bytes=fs.readFileSync(path.join(kit,'stages.glb'))
+ await checkServingGap(bytes)
  const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
  for(const state of Object.values(recipes)){
   const selected=new Set(Object.entries(state).filter(([,v])=>v!=='none').map(pair=>pair.join(':')))
@@ -38,6 +111,11 @@ async function checkBouquet(){
   assert.equal(head.readUInt32LE(8),model.size)
   const doc=JSON.parse(await model.slice(20,20+head.readUInt32LE(12)).text())
   const root=doc.nodes.find(node=>node.name==='Tartine')
+  const slices=root.children.map(i=>doc.nodes[i].name).filter(name=>name.endsWith(' slice'))
+  assert.deepEqual(slices.sort(),['End slice','Served slice'])
+  const board=doc.nodes.find(node=>node.name==='Remainder')
+  const remaining=board.children.map(i=>doc.nodes[i].name).filter(name=>name.startsWith('Left slice '))
+  assert.deepEqual(remaining.sort(),['Left slice 2','Left slice 3'])
   const active=root.children.map(index=>doc.nodes[index].extras?.topping).filter(Boolean)
   assert.deepEqual(new Set(active),selected)
   const flakes=doc.nodes.filter(n=>n.extras?.plateCrumb)
@@ -63,7 +141,7 @@ async function checkBouquet(){
  let gallery=false
  await p.route('**/*',async route=>{
    const url=route.request().url(),file=url.slice(local('').length).split('?')[0]
-   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0-9]|1520)-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
+   if(url.startsWith(local('')) && (file==='Kitchen.html'||(gallery&&/^(ink\.html|source\/reference\/(?:14[2-9]|15[0-9]|151[0-9]|152[08])-[a-zA-Z-]+\.jpg|views\/[a-zA-Z-]+\.jpg)$/.test(file)))){
      return route.fulfill({path:path.join(kit,file)})
    }
    console.error('Unexpected request',url.slice(0,120))
@@ -120,10 +198,20 @@ async function checkBouquet(){
  await p.click('[data-view=B]');await frame('B','serve')
  await p.click('[data-view=C]');await frame('C','serve')
  assert(await p.isVisible('#breakfast'))
- for(const layer of ['spread','fruit','garnish']){
+ for(const layer of ['spread','fruit','garnish','second']){
    const values=await p.locator('#'+layer+' option').evaluateAll(items=>items.map(e=>e.value))
    assert.deepEqual(values,Object.keys(choices[layer]))
  }
+ // The second serving can change on its own. The URL and exported
+ // selection should carry the companion and preserve the first cut.
+ assert.equal(await p.inputValue('#second'),'berry')
+ await p.selectOption('#second','citrus')
+ await p.waitForSelector('canvas[data-recipe="custom"]')
+ assert(p.url().includes('second=citrus'))
+ assert.equal(await p.inputValue('#spread'),'pistachioCream')
+ assert.equal(await p.inputValue('#fruit'),'fig')
+ await p.selectOption('#second','berry')
+ await p.waitForSelector('canvas[data-recipe="C"]')
  // Exercise all four finish states and check that the downloaded file
  // contains real surfaces, not just the base ingredients.
  const finishes=ids=>p.waitForSelector('canvas[data-ready="C-serve"][data-finishes="'+ids+'"]')
@@ -191,6 +279,8 @@ async function checkBouquet(){
  await p.click('[data-view=A]');await frame('A','slice')
  await p.selectOption('#objects','Bread');await p.click('#inspect');await frame('all','slice','Bread')
  assert((await p.innerText('#detail')).includes('四片'))
+ await p.selectOption('#objects','BreadReverse')
+ await p.click('#inspect');await frame('all','slice','BreadReverse')
  await p.click('[data-view=A]');await frame('A','slice')
  await p.click('[data-step=fresh]');await frame('A','fresh')
  assert(await p.isDisabled('#earlier'))
@@ -251,21 +341,29 @@ async function checkBouquet(){
  const windowViews=new Set('A A-serve B-knead B B-slice B-serve Hob Bowl Tartine-serve table-serve Pin Tea'.split(' '))
  for(const id of ['A-serve','Butter','B-knead','B','A','A-knead','B-slice','Rim','table-serve','Camomile','RestRise','A-slice','Bread-slice','Remainder-serve',
                   'Bowl','Pin','Spreader','Tea','B-serve','KnifeSlice-slice','Tartine-serve','Pot','Towel','Sink','Oven','Hob','Worktop']){
-  const version=['A-serve','B-serve','table-serve'].includes(id)?'1511':id.endsWith('-slice')?'1510':id==='Tartine-serve'?'159':id==='Remainder-serve'?'157':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
+  const version=['Bread-slice','KnifeSlice-slice'].includes(id)?'1528':['A-serve','B-serve','table-serve'].includes(id)?'1511':id.endsWith('-slice')?'1510':id==='Tartine-serve'?'159':id==='Remainder-serve'?'157':bouquetViews.has(id)?'153':windowViews.has(id)?'152':['Butter','Tea','Spreader','Tartine-serve','Pot','B-serve','table-serve',
       'Hob','Oven','Sink','Worktop','Towel'].includes(id)?'151':id==='Rim'?'146':['Pot','B','B-knead','A','A-knead','Bowl'].includes(id)?'150':'149'
   await p.selectOption('#jump',id)
   await p.waitForSelector('#old[src$="'+version+'-'+id+'.jpg"]')
   await p.locator('#old').evaluate(el=>el.decode())
   if(id==='Tartine-serve'){
-    // This crop in the fixed 1200×800 macro covers the tall leaf down to
-    // the fig. Bound both failures using the thick and faint archives.
+    // Bound both ink failures using the thick and faint archives.
     const [thick,faint,now]=await p.evaluate(async()=>{
       const earlier=new Image()
       earlier.src='source/reference/158-Tartine-serve.jpg'
-      const measure=async image=>{
+      const measure=async (image,index)=>{
         await image.decode()
         const ctx=document.createElement('canvas').getContext('2d')
-        ctx.drawImage(image,663,299,61,54,0,0,61,54)
+        // Register the same leaf in the two macro shots. The projected
+        // blade axis changes from -39° to +46° and the footprint shrinks
+        // by about 21% in area. Keep the archival samples at native size.
+        if(index===2){
+          ctx.imageSmoothingEnabled=false
+          ctx.translate(30.5,27)
+          ctx.rotate(-85*Math.PI/180)
+          ctx.scale(1/.89,1/.89)
+          ctx.drawImage(image,-690,-381)
+        }else ctx.drawImage(image,663,299,61,54,0,0,61,54)
         const {data}=ctx.getImageData(0,0,61,54)
         // The window shadow scales both the ink brightness and the green
         // channel differences. Compare both in the same sunlit exposure.
@@ -284,14 +382,15 @@ async function checkBouquet(){
       return Promise.all([earlier,document.getElementById('old'),document.getElementById('hero')].map(measure))
     })
     const weight=(now.dark-faint.dark)/(thick.dark-faint.dark)
-    assert(now.green>faint.green*.9 && weight>.20 && weight<.60,'Check mint visibility and ink weight')
+    assert(now.green>faint.green*.9 && weight>.20 && weight<.60,
+      'Check mint visibility and ink weight '+JSON.stringify({thick,faint,now}))
     console.log('Mint detail, dark pixels in 15.8 / 15.9 / current',thick.dark,faint.dark,now.dark)
   }
   await fit()
  }
  await p.click('#compare')
  for(const id of ['Jam','Chocolate','Cheese','Preserve','Peanut','Lemon','C']){
-  const shot=id+'-serve',version=id==='C'?'1516':id==='Peanut'?'1519':id==='Lemon'?'1518':id==='Preserve'?'1517':'1520'
+  const shot=id+'-serve',version=id==='C'?'1528':id==='Peanut'?'1519':id==='Lemon'?'1518':id==='Preserve'?'1517':'1520'
   await p.selectOption('#jump',shot)
   await p.waitForSelector('a#model[href$="stage=serve&view=C'+(id==='C'?'':'&recipe='+id)+'"]')
   assert.equal(await p.innerText('#compare'),'对比 15.'+version.slice(2))
@@ -309,7 +408,7 @@ async function checkBouquet(){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.20 comparisons with 15.27, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.34, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

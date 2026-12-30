@@ -4,6 +4,9 @@ import {freshCuts,spreads} from './food.js'
 // inherit the parent area so a texture cannot sprout a second outline.
 export function areas(key, name) {
  const base=[0,1,0,0], body=[1,0,0,0], seam=[1,0,1,0], detail=[1,0,1,1]
+ // Crumb and pale inner crust have a soft join. Keep the dark nib at
+ // the actual outer shell where the knife plane turns away.
+ if(name.startsWith('tex_crumb'))return [1,0,.46,0]
  if(name==='tex_dough')return body
  switch(key){
   case 'Board': case 'RestKnead': case 'RestRise': case 'RestServe':
@@ -19,7 +22,7 @@ export function areas(key, name) {
   case 'PotLid': return name==='brass' ? seam : body
   case 'Bread': case 'Remainder':
    if(!name.startsWith('tex_'))return base // crumbs sit on the board
-   return name==='tex_country' ? body : seam
+   return body
   case 'Butter':
    return name==='dish' ? base : name==='block' ? body : seam
   case 'Tea':
@@ -34,7 +37,6 @@ export function areas(key, name) {
    if(freshCuts.includes(name))return detail
    if(name==='figSkin')return detail
    if(name==='tex_honeyfig'||name==='pith')return [1,0,0,1]
-   if(name.startsWith('tex_crumb'))return seam
    if(['nut','kernel','crumbGold','shell'].includes(name))return body
    return [0,0,0,0]
   case 'Spreader': case 'KnifeSlice': case 'KnifeKnead': case 'BreadKnife': case 'KnifeServe':
@@ -69,6 +71,63 @@ export const penFit = `
    normal=normalize(axis*sign(dot(inward,axis))+side*slope);
    return dot(area,vec3(.29,.42,.29))*abs(dot(normal,axis));
  }
+`
+
+export const sliceStrokes = `
+// The fourth vessel component is free on opaque objects. It holds a constant
+// label for every primitive of one cut. Estimate coverage between the two
+// *visible* cuts only, so changing the camera cannot merge two far neighbours.
+float cutAt(vec2 uv){return texture2D(vessels,uv).a;}
+float cutStep(vec2 dir, out vec2 pair){
+  pair=vec2(cutAt(p-dir),cutAt(p+dir));
+  if(min(pair.x,pair.y)<.06 || max(pair.x,pair.y)>.80)return 0.;
+  return abs(pair.x-pair.y);
+}
+vec3 contactLine(vec3 base,float scale,float blur){
+  float id=cutAt(p);
+  if(id<.06||id>.80)return base;
+  vec2 x=vec2(d.x,0.),y=vec2(0.,d.y),lr,bt;
+  float a=cutStep(2.65*x,lr),b=cutStep(2.65*y,bt);
+  if(max(a,b)<.078)return base;
+  // Across steep lines use the scan with the larger projected transition.
+  // Unlike the general object stroke, the lit side is determined by depth,
+  // never by which number a slice happened to be given.
+  float gx=abs(cutAt(p+x)-cutAt(p-x)),gy=abs(cutAt(p+y)-cutAt(p-y));
+  bool alongX=a>=.078 && (b<.078 || gx+.12*a>=gy+.12*b);
+  vec2 axis=alongX?x:y, tangent=alongX?y:x;
+  vec2 labels=alongX?lr:bt;
+  float jump=labels.y-labels.x;
+  // Reject mixed background samples at the outer silhouette.
+  vec2 discrete=round((labels-.1)*7.);
+  if(any(greaterThan(abs(labels-(.1+discrete/7.)),vec2(.011))) ||
+     min(discrete.x,discrete.y)<0.||max(discrete.x,discrete.y)>4.)return base;
+  vec3 area=vec3(-2.5);
+  for(int k=-2;k<=2;k++){
+    vec2 uv=p+float(k)*axis;
+    vec3 c=vec3(cutAt(uv-tangent),cutAt(uv),cutAt(uv+tangent));
+    area+=clamp((c-labels.x)/jump,0.,1.);
+  }
+  float slope=clamp((area.z-area.x)*.5,-1.,1.);
+  vec2 normal=normalize(axis/d+slope*tangent/d);
+  float sd=dot(area,vec3(.21,.58,.21))*inversesqrt(1.+slope*slope);
+  vec2 path=p-normal*d*sd;
+  vec2 off=normal*d*1.8;
+  float left=dep(path-off),right=dep(path+off);
+  if(left<right)normal=-normal;
+  float zz=min(left,right),mm=pixel*mix(1.,zz/focus,persp);
+  vec3 pt=(inv*vec4((path-.5)/d*mm,-zz,1.)).xyz;
+  vec2 motion=penMotion(pt,mm);
+  float lit=texture2D(form,path+normal*d*1.75).z;
+  float shade=.56*clamp(.5+.55*dot(normal,normalize(ray.xy)),0.,1.)
+              +.44*(1.-smoothstep(.05,.48,lit));
+  float touch=1.-smoothstep(.002,.016,abs(left-right));
+  float nib=scale*clamp(.74+.45*shade+.18*motion.x+.14*touch,.63,1.41);
+  float coverage=1.-smoothstep(nib-.70,nib+.70,abs(sd)+.08*motion.y);
+  vec3 colour=mix(vec3(.32,.138,.057),vec3(.158,.066,.033),shade);
+  float strength=coverage*(.81+.15*shade+.04*motion.x)*(1.-blur);
+  vec3 tone=mix(sqrt(max(base,vec3(0.))),colour,strength);
+  return tone*tone;
+}
 `
 
 export const objectStroke = `

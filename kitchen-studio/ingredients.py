@@ -133,6 +133,8 @@ fresh_fig(5,29,-79,-1.09,15,22,13,.16,True)
 
 include('plate_crumbs.py')
 
+include('pair.py')
+
 def verify_toppings():
     """Test actual cut surfaces, including the non-default pairings."""
     import itertools
@@ -140,17 +142,18 @@ def verify_toppings():
     deps=b.context.evaluated_depsgraph_get()
     solids={}
     crumbs_on_plate=[]
-    bread=None
+    bread=[]
     for obj in root.children:
         layer=obj.get('topping','')
-        if obj.name!='Served slice' and (not layer or obj.name.startswith(('Lateral vein','Midrib','Crushed nut'))):
+        if layer.startswith('second:'):continue
+        if obj.name not in ('Served slice','End slice') and (not layer or obj.name.startswith(('Lateral vein','Midrib','Crushed nut'))):
             continue
         node=obj.evaluated_get(deps)
         vertices=[node.matrix_world@v.co*1000 for v in node.data.vertices]
         triangles=[tuple(t.vertices) for t in node.data.loop_triangles]
         tree=BVHTree.FromPolygons(vertices,triangles,all_triangles=True)
-        if obj.name=='Served slice':
-            bread=tree
+        if obj.name in ('Served slice','End slice'):
+            bread.append(tree)
             continue
         if obj.get('plateCrumb'):
             assert abs(min(p.z for p in vertices)-910)<.01,obj.name
@@ -161,11 +164,13 @@ def verify_toppings():
             assert min(p.z for p in vertices)>910,obj.name
         elif layer.startswith('garnish:'):
             assert abs(min(p.z for p in vertices)-910)<.3,obj.name
-    assert bread is not None
+    assert len(bread)==2
+    for name,crumb in crumbs_on_plate:
+        assert all(not slice.overlap(crumb) for slice in bread),name
     for key,group_items in solids.items():
         if key.startswith('garnish:'):
             for label,fruit in group_items:
-                assert not bread.overlap(fruit),('Garnish in toast',label)
+                assert all(not slice.overlap(fruit) for slice in bread),('Garnish in toast',label)
                 for name,tree in crumbs_on_plate:
                     assert not tree.overlap(fruit),(name,label)
     print('Checked',len(crumbs_on_plate),'plate crumbs against all side garnishes')

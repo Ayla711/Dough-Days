@@ -2,6 +2,7 @@
 import argparse
 from base64 import b64decode
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import shutil
 import subprocess
@@ -44,7 +45,8 @@ def embedded_model(html):
 
 def inspect_kit(path, expected, compare_source=False):
     """Check all bytes before extracting or replacing anything."""
-    require(digest(path.read_bytes()) == expected, 'Archive SHA-256 mismatch')
+    require(digest(path.getbuffer() if isinstance(path, BytesIO) else path.read_bytes()) == expected,
+            'Archive SHA-256 mismatch')
     with ZipFile(path) as z:
         files = set(z.namelist())
         require(len(files) == len(z.namelist()), 'Duplicate entry')
@@ -148,10 +150,12 @@ def read_back(head):
         git('remote', 'add', 'origin', REMOTE, cwd=dest)
         git('fetch', '--depth=1', '--filter=blob:none', '--no-tags', 'origin', REF, cwd=dest)
         require(git('rev-parse', 'FETCH_HEAD', cwd=dest) == head, 'Remote changed')
-        git('checkout', 'FETCH_HEAD', '--', SCOPE + KIT, SCOPE + SUM, cwd=dest)
-        expected = (dest / SCOPE / SUM).read_text().split()[0]
-        inspect_kit(dest / SCOPE / KIT, expected, compare_source=True)
-        require((ROOT / KIT).read_bytes() == (dest / SCOPE / KIT).read_bytes(), 'Remote differs')
+        # Read the freshly fetched blob into memory. Avoid a second
+        # 100 MB checkout on the same filesystem as the git object store.
+        expected = git('show', 'FETCH_HEAD:' + SCOPE + SUM, cwd=dest).split()[0]
+        blob = subprocess.check_output(['git','show','FETCH_HEAD:' + SCOPE + KIT],cwd=dest)
+        inspect_kit(BytesIO(blob), expected, compare_source=True)
+        require((ROOT / KIT).read_bytes() == blob, 'Remote differs')
     print('Verified remote archive', head)
 
 

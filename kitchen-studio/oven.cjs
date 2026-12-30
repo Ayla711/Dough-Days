@@ -101,73 +101,88 @@ function inclusion(kind,x,z,a,b,angle,variant){
   for(let i=0;i<17;i++)oval(pick(-1,1),pick(-1,1),pick(.012,.069),.042,pick(-1,1),i%2?'#5c182652':'#ffdea45e')
   ctx.restore()
 }
-// The walls in an open crumb are stretched, shared films. Render groups
-// of shallow and deep pockets, then cut the walnut and berry flesh across them.
+// A cell has a few stretched walls and a pale, open side. Draw the
+// neighbours in the same frame so groups follow a strand of gluten.
 function openCrumb(pockets){
-  const sites=[]
-  for(let i=0;i<315;i++){
-    const x=pick(-116,116),z=pick(4,107)
-    const r=1.15+3.8*rnd()**3.7
-    if(sites.some(([u,v,a])=>(x-u)**2+(z-v)**2<(.9*(r+a))**2))continue
-    sites.push([x,z,r])
-    const squash=pick(.42,.87),angle=pick(-.94,.94)-.005*x
-    if(r>2.9)pockets.push([x,z,r,r*squash,.94])
-    ctx.save()
-    ctx.translate(x,z);ctx.rotate(angle);ctx.scale(r,r*squash)
-    const phase=rnd()*TAU
-    function cell(s,dx,dy,color){
-      ctx.beginPath()
-      for(let j=0;j<25;j++){
-        const a=j*TAU/25
-        const q=s*(1+.16*sin(a*3+phase)+.115*sin(a*4-phase)+.068*cos(7*a+phase)+.06*sin(11*a))
-        ctx.lineTo(q*cos(a)+dx,q*sin(a)+dy)
-      }
-      ctx.closePath();ctx.fillStyle=color;ctx.fill()
+  function cell(x,z,a,b,angle,deep){
+    if(a>1.65)pockets.push([x,z,a,b,deep?.68:.36,angle])
+    ctx.save();ctx.translate(x,z);ctx.rotate(angle);ctx.scale(a,b)
+    // Fillet the corners; the web stretches into narrow points where
+    // three cells meet. Each wall can flex inward or bow out.
+    const count=3+Math.floor(3*rnd()),start=pick(0,TAU)
+    const pts=Array.from({length:count},(_,i)=>{
+      const t=start+TAU*(i+pick(-.105,.105))/count
+      const r=pick(.85,1.34)
+      return [r*cos(t),r*sin(t)]
+    })
+    const lerp=([x,y],[u,v],t)=>[x+t*(u-x),y+t*(v-y)]
+    ctx.beginPath()
+    for(let i=0;i<count;i++){
+      const u=pts[i],v=pts[(i+1)%count]
+      const bend=lerp(lerp(u,v,.5),[0,0],pick(-.52,.24))
+      const from=lerp(u,bend,.29)
+      if(i===0)ctx.moveTo(...from)
+      else ctx.quadraticCurveTo(...u,...from)
+      ctx.quadraticCurveTo(...bend,...lerp(v,bend,.28))
     }
-    // A pale filament catches the window, with a half-tone at the base
-    // of the pocket. Only the largest holes get a very dark occlusion.
-    cell(1.25,.04,.13,'#fff6c9')
-    cell(1.12,0,0,'#e7b469')
-    cell(.99,0,0,'#cc8742')
-    cell(.87,-.035,-.10,r>3?'#a15b2b':'#b97339')
-    cell(.71,-.10,-.22,r>3?'#804221':'#a56232')
-    if(r>2.25){
-      line([[-.87,.32],[-.47,.81],[-.3,.85],[.1,1.1]],'#fff7d8e8',.13)
-      cell(.35,1.11,.67,'#dda061')
-      cell(.23,1.15,.64,'#ac6735')
+    ctx.quadraticCurveTo(...pts[0],...lerp(pts[0],pts[1],.12))
+    ctx.closePath()
+    // A short bank of shadow under one lip melts into the pale crumb.
+    // The opposite wall takes reflected light, never a dark centre.
+    const dx=.5*sin(angle),dy=cos(angle)
+    const wash=ctx.createLinearGradient(dx,dy,-dx,-dy)
+    wash.addColorStop(0,deep?'#bd8853':'#d9ad75')
+    wash.addColorStop(.25,deep?'#d7ab74':'#e8c997')
+    wash.addColorStop(.74,deep?'#ead1a0':'#f2dbb0')
+    wash.addColorStop(1,'#fff0cf')
+    ctx.lineWidth=.18;ctx.strokeStyle='#fff7dc';ctx.stroke()
+    ctx.fillStyle=wash;ctx.fill()
+    if(a>2.4 && rnd()<.35){
+      const u=pts[0],v=pts[2]
+      ctx.beginPath();ctx.moveTo(...u)
+      ctx.quadraticCurveTo(...lerp(pts[1],[0,0],.54),...v)
+      ctx.strokeStyle='#fff9dfc7';ctx.lineWidth=.09;ctx.stroke()
     }
     ctx.restore()
+  }
+  const sites=[]
+  for(let i=0;i<236;i++){
+    const x=pick(-115,115),z=pick(4,108),a=pick(1.4,3.1)+3*rnd()**3
+    if(sites.some(([u,v,r])=>(x-u)**2+(z-v)**2<(.93*(r+a))**2))continue
+    sites.push([x,z,a])
+    const flow=-.008*x+.50*sin(.067*x+.041*z)+.24*cos(.14*z)
+    const angle=flow+pick(-.46,.46),b=a*pick(.34,.89)
+    cell(x,z,a,b,angle,a>3.5 && rnd()<.74)
+    const sign=rnd()<.5?-1:1
+    const count=1+Math.floor(5*rnd())
+    for(let j=0;j<count;j++){
+      const s=pick(.59,1.88)
+      const u=(j-.5*count)*1.6+.85,v=sign*(b+pick(.65,1.78))+.13*u*u
+      cell(x+u*cos(angle)-v*sin(angle),z+v*cos(angle)+u*sin(angle),
+           s,s*pick(.43,.92),angle+pick(-.7,.7),false)
+    }
   }
 }
 function cut(name,depth,n,slope=0,tiltZ=0){
   const w=1000,h=500
-  paper(w,h,'#f8dba2',n)
+  paper(w,h,'#f9e7c5',n)
   const pockets=oven.faces[name]=[]
   // Canvas units are millimetres, looking at the exposed cut.
   ctx.setTransform(4,0,0,-4,500,500)
   for(let i=0;i<990;i++){
     const r=pick(1,14)
-    oval(pick(-126,126),pick(0,125),r,r*pick(.35,1),pick(0,PI),i%3?'#fff7c512':'#c577320d')
+    oval(pick(-126,126),pick(0,125),r,r*pick(.35,1),pick(0,PI),i%3?'#fffbd319':'#d49b5c0a')
   }
   for(let i=0;i<26300;i++){
     const r=.065+.35*rnd()**4
-    oval(pick(-125,125),pick(0,125),r,r*pick(.4,1.1),pick(-1,1),i%3?'#92502248':'#fff7d49f')
+    oval(pick(-125,125),pick(0,125),r,r*pick(.4,1.1),pick(-1,1),i%3?'#b67b3d29':'#fff8dfa2')
   }
-  // Individual gas cells have a shaded inner rim and a thin torn lip.
-  for(let i=0;i<2180;i++){
-    const x=pick(-125,125),z=pick(0,125)
-    const big=rnd()**6
-    const a=(.16+1.27*big)*pick(.64,1.21),b=a*pick(.42,.93)
-    const tilt=pick(-1.23,1.23)+.004*x
-    if(a>1.04)pockets.push([x,z,a,b,.34])
-    ctx.save();ctx.translate(x,z);ctx.rotate(tilt)
-    oval(.02,.23*b,a*1.33,b*1.31,0,'#fff9d1d1')
-    oval(0,0,a*1.22,b*1.25,0,'#b8793c52')
-    oval(0,0,a,b,0,i%3?'#ac63268e':'#a14f2080')
-    oval(.08*a,-.19*b,a*.86,b*.68,.04,i%3?'#91532689':'#85401a67')
-    if(i%4===0)oval(.7*a,-.4*b,a*.44,b*.73,-.42,'#a0632abc')
-    if(a>1.13)line([[-a*.64,b*.79],[-.18*a,b],[.26*a,.86*b]],'#fff2bead',.18)
-    ctx.restore()
+  // Tiny pores sit in wispy bands rather than peppering the whole face.
+  for(let i=0;i<740;i++){
+    const x=pick(-121,121),z=pick(.5,113),a=pick(.36,1.15)
+    const tilt=pick(-.92,.92)-.006*x
+    oval(x,z,a*1.23,a*.95,tilt,'#fff8e4')
+    oval(x,z+.12,a,a*pick(.44,.87),tilt,i%4?'#dbad72ac':'#ce9d66b0')
   }
   openCrumb(pockets)
   recipe.forEach(([kind,x,z,y,rx,rz,ry,tilt],id)=>{
@@ -337,5 +352,22 @@ for(let k=0;k<2;k++){
     line([[x,y+.79*w*sign],[x+2,y+1.15*w*sign],[x+pick(-4,6),y+1.31*w*sign],[x+pick(-5,4),y+1.65*w*sign]],'#78331588',pick(.5,1.85))
   }
 }
+const shellSeed=seed
+// The cross-section of the crust is unexposed at bake time. Only edit
+// its narrow atlas strip. Rows 64+ are the original exterior.
+const honey=ctx.createLinearGradient(0,0,0,59)
+for(const [stop,c] of [[0,'#ffedbe'],[.20,'#ffdfa0'],[.46,'#f6be6a'],[.73,'#e99a48'],[.88,'#ce7130'],[1,'#9d401b']])
+  honey.addColorStop(stop,c)
+ctx.fillStyle=honey;ctx.fillRect(0,0,1584,60)
+ctx.save()
+ctx.beginPath();ctx.rect(0,0,1584,59);ctx.clip()
+for(let i=0;i<2550;i++){
+  const x=pick(0,1584),y=pick(0,59)
+  const r=pick(.6,4.5),a=pick(-1.45,1.45)
+  oval(x,y,r,r*pick(.28,.81),a,i%3?'#fff1b34f':'#9f471932')
+  if(i%5===0)line([[x,y],[x+pick(-2,2),y+6],[x+pick(-3,3),y+pick(8,14)]],i%4?'#fff7cd50':'#b45f273d',pick(.8,2.5))
+}
+ctx.restore()
+seed=shellSeed
 finish('country',15)
 fs.writeFileSync('textures/oven.json',JSON.stringify(oven))
