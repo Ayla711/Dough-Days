@@ -10,8 +10,7 @@ function surface(group,plate){
  const left=centre.x-half, back=centre.z-half, base=plate.min.y+.010
  const point=(x,y,h)=>vec(centre.x+.001*(c*x-s*y),base+.001*h,centre.z-.001*(s*x+c*y))
  const high=new Float32Array(n*n),low=new Float32Array(n*n).fill(1)
- const receivers=group.children.filter(m=>m.visible&&!m.userData.finish&&!m.userData.flake&&
-    !/^(herb|garnish):/.test(m.userData.topping))
+ const receivers=group.children.filter(m=>m.visible&&m.userData.flatPosition&&!/^herb:/.test(m.userData.topping))
  const stamp=meshes=>projector(meshes,left,back,base,n,pitch)(1,0,0,low,high)
  stamp(receivers)
  function height(x,y){
@@ -118,7 +117,7 @@ function drizzle({height,point}){
 // Broken sugar clumps at several sizes sit over a much finer shader dust.
 // Seed positions stay fixed when switching fruit, turning the plate or
 // pouring syrup. Reject steep slopes that would shed the loose icing.
-function sift({height,point}){
+function sift({height,point},lift){
  const g=solid()
  let seed=874321
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -131,11 +130,14 @@ function sift({height,point}){
    if(z<10&&cy>-50)continue
    const dx=height(x+.39,y)-height(x-.39,y),dy=height(x,y+.39)-height(x,y-.39)
    if(Math.hypot(dx,dy)>1.08)continue
-   const top=g.add(point(x,y,z+size*.84)),bottom=g.add(point(x,y,z-size*.66))
+   // Dust on the porcelain stays down. Carry complete grains, including
+   // their lower tips, with the tilted slice.
+   const place=(x,y,h)=>z>5?point(x,y,h).applyMatrix4(lift):point(x,y,h)
+   const top=g.add(place(x,y,z+size*.84)),bottom=g.add(place(x,y,z-size*.66))
    const rim=[]
    for(let j=0;j<5;j++){
     const t=turn+2*Math.PI*j/5,u=Math.cos(t)*size,v=.78*Math.sin(t)*size
-    rim.push(g.add(point(x+u,y+v,z+.16*size+(dx*u+dy*v)/.78)))
+    rim.push(g.add(place(x+u,y+v,z+.16*size+(dx*u+dy*v)/.78)))
    }
    for(let j=0;j<5;j++){
     const k=(j+1)%5
@@ -146,7 +148,7 @@ function sift({height,point}){
  return g.mesh()
 }
 
-export function finishing(group,plate){
+export function finishing(group,plate,lift){
  const find=id=>group.children.find(m=>m.userData.finish===id)
  const syrup=find('maple'),snow=find('powder')
  let previous
@@ -163,10 +165,14 @@ export function finishing(group,plate){
   snow.visible=enabled.powder
   if(!syrup.visible&&!snow.visible)return
   const table=surface(group,plate)
-  if(syrup.visible)replace(syrup,drizzle(table))
+  if(syrup.visible){
+   replace(syrup,drizzle(table))
+   if(snow.visible)table.stamp([syrup])
+   syrup.geometry.applyMatrix4(lift)
+   syrup.geometry.attributes.pourAxis.applyMatrix3(new T.Matrix3().setFromMatrix4(lift))
+  }
   if(snow.visible){
-   if(syrup.visible)table.stamp([syrup])
-   replace(snow,sift(table))
+   replace(snow,sift(table,lift))
   }
  }
 }

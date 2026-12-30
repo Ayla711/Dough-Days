@@ -126,8 +126,8 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     for name in ['Half loaf','Half loaf.001']+[k for k in geometry if k.startswith(('Hand cut ','Left slice ','Scattered crumbs'))]:
         assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
-    assert geometry['Served slice'][-2]==geometry['End slice'][-2]=='91.0'
-    assert geometry['Ripe strawberry'][-2]==geometry['Served slice'][-2]
+    assert abs(float(geometry['Served slice'][-2])-91)<.001 and geometry['End slice'][-2]=='91.0'
+    assert geometry['Ripe strawberry'][-2]==geometry['End slice'][-2]
     heights=[float(geometry[name][8]) for name in halves+wedges]
     assert max(heights)-min(heights)>.7
     assert geometry['Butter block'][8]=='4.0'

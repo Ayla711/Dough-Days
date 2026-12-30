@@ -62,8 +62,8 @@ export function bouquetOcclusion(groups,bounds,sun){
 export function projector(meshes,left,back,y0,w,pitch){
  return function raster(scale,dx,dz,low,high){
   const density=scale/pitch
-  for(const {geometry:g} of meshes){
-   const p=g.attributes.position.array,index=g.index.array
+  for(const {geometry:g,userData} of meshes){
+   const p=(userData.flatPosition||g.attributes.position).array,index=g.index.array
    const grid=new Float32Array(p.length)
    for(let i=0;i<p.length;i+=3){
     const above=p[i+1]-y0
