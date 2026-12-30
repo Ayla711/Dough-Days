@@ -8,6 +8,7 @@ import { frameKitchen } from './framing'
 import './style.css'
 import { background } from './calendar.ts'
 import { kitchenPicker } from './kitchen'
+import { opening } from './opening'
 import { windowWeather } from './weather'
 import * as T from 'three'
 import { buildLoaf } from './loaf'
@@ -2187,6 +2188,20 @@ function undo() {
     button('undo').disabled = !history.length
   }
 }
+// The opening film, which shows a new player the game (opening.ts). It
+// plays on the first visit once its renders are in; ?intro plays it now,
+// from stand-ins, and ?intro=off keeps it away.
+const opener = opening({
+  preview: asked.has('intro') && asked.get('intro') !== 'off',
+  quiet: asked.get('intro') === 'off',
+  kitchen: () =>
+    ready.then(
+      () =>
+        new Promise<string>((done) =>
+          room.toBlob((b) => done(b ? URL.createObjectURL(b) : ''), 'image/jpeg', 0.9),
+        ),
+    ),
+})
 function setCam(s: string, reason?: string) {
   camState = s
   const busy = s === 'asking' || s === 'loading',
@@ -2728,7 +2743,7 @@ button('toggle').onclick = () => {
 }
 button('undo').onclick = undo
 button('reset').onclick = () => stage === 'photo' ? startOver() : confirmReset()
-button('help').onclick = () =>
+button('help').onclick = () => {
   modal(
     'How to play',
     `
@@ -2736,10 +2751,18 @@ button('help').onclick = () =>
 <p><b>Follow the recipe</b> · The bottom bar shows your next move. Tap the step name for the full list. Use Skip during Rise, Proof or Bake to finish the wait.</p>
 <p><b>Decorate</b> · Pick a powder or glaze and drag to apply it. Use Score to make up to five cuts that open in the oven.</p>
 <p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Add toppings, tap a slice, then drag to add toppings. Plate up, then open the slice list to add or remove pieces. Drag to place, use the arrows or Shift-drag to turn. Choose Share for a clean photo.</p>
-<p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>`,
+<p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>
+${opener.filmable ? `<div class="again"><button id="filmAgain">${icon('Video', 16)}Watch the opening</button></div>` : ''}`,
     'Got it',
     () => {},
   )
+  // The film can be watched again from here.
+  if (opener.filmable)
+    button('filmAgain').onclick = () => {
+      ;(el('modal') as HTMLDialogElement).close()
+      opener.play()
+    }
+}
 /** The kitchen and the bake as one picture, without the buttons. */
 function snap() {
   const out = document.createElement('canvas')
@@ -3044,3 +3067,4 @@ function compact() {
 compact()
 narrow.addEventListener('change', compact)
 portraitRoom.addEventListener('change', compact)
+opener.open()

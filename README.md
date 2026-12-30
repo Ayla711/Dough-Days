@@ -34,6 +34,12 @@ The rise takes about 6.5 seconds and the oven takes about 8.5 seconds. Earlier s
 
 In a full bake, each solid filling keeps its own position and size from folding through shaping and both rises. The simulation estimates motion from dough expansion, gravity, drag and contact between pieces. Density and viscosity are tuned for play. Spreads follow the folded sheet. A cut reveals only the fillings it crosses, with the same pattern on the two matching faces.
 
+## Opening film
+
+The first visit opens with a film of about 45 seconds that shows the kitchen, the tools you bake with and every step from dough to plate, each with its name and what you do there, then ends on the Knead step. Skip, Escape, Enter or Space ends it at any time, and it does not play again by itself. To watch it again, open the menu and choose **How to play**, then **Watch the opening**. With less motion requested by the system, each shot is shown as a still.
+
+The film stays off until its pictures are delivered. Add `?intro` to the address to preview it with stand-in pictures, or `?intro=off` to keep it away. Whether you have seen it is stored locally if the browser allows it.
+
 ## Slice and spread
 
 At Finish, select **Cut it** and drag across the bake. Repeat for parallel slices, then select **Add toppings**. The fifth cut does this automatically. Tap any piece in the back row or choose its number to bring it forward, cut side up. Drag a spread or fruit across the flat slice. Each slice keeps its own toppings when you switch. Choose **Clear this slice** in the slice menu to start over on just that piece. **Whole again** clears all cuts and toppings.
