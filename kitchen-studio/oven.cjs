@@ -107,7 +107,7 @@ function openCrumb(pockets){
   const sites=[]
   for(let i=0;i<315;i++){
     const x=pick(-116,116),z=pick(4,107)
-    const r=1.15+3.8*rnd()**3.7
+    const r=.95+3.5*rnd()**3.7
     if(sites.some(([u,v,a])=>(x-u)**2+(z-v)**2<(.9*(r+a))**2))continue
     sites.push([x,z,r])
     const squash=pick(.42,.87),angle=pick(-.94,.94)-.005*x
@@ -119,18 +119,22 @@ function openCrumb(pockets){
       ctx.beginPath()
       for(let j=0;j<25;j++){
         const a=j*TAU/25
-        const q=s*(1+.16*sin(a*3+phase)+.115*sin(a*4-phase)+.068*cos(7*a+phase)+.06*sin(11*a))
+        const q=s*(1+.11*sin(a*3+phase)+.079*sin(a*4-phase)+.059*cos(7*a+phase)+.043*sin(11*a))
         ctx.lineTo(q*cos(a)+dx,q*sin(a)+dy)
       }
       ctx.closePath();ctx.fillStyle=color;ctx.fill()
     }
     // A pale filament catches the window, with a half-tone at the base
     // of the pocket. Only the largest holes get a very dark occlusion.
-    cell(1.25,.04,.13,'#fff6c9')
-    cell(1.12,0,0,'#e7b469')
-    cell(.99,0,0,'#cc8742')
-    cell(.87,-.035,-.10,r>3?'#a15b2b':'#b97339')
-    cell(.71,-.10,-.22,r>3?'#804221':'#a56232')
+    const deep=r>3.2 && sin(phase)>.06
+    cell(1.27,.04,.18,'#fff6c9')
+    cell(1.11,0,0,'#f1c780')
+    cell(1,0,.01,'#e2ac67')
+    cell(.87,-.035,-.10,deep?'#bd7a3e':'#d19656')
+    cell(.68,-.10,-.24,deep?'#95562c':'#b87b42')
+    if(r>3.1 && cos(phase)>.28){
+      line([[-.81,.64],[-.48,.29],[-.09,-.16],[.04,-.62],[.26,-.95]],'#ffe1a187',.084)
+    }
     if(r>2.25){
       line([[-.87,.32],[-.47,.81],[-.3,.85],[.1,1.1]],'#fff7d8e8',.13)
       cell(.35,1.11,.67,'#dda061')
