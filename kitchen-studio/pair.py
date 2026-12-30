@@ -20,7 +20,7 @@ def arrange_pair():
     # serving around the foot, including the spread and the finish frame.
     axis=rz(rad(126)-turn)
     near=axis@move(0,-90,10.003)@Matrix.Scale(.832,4)
-    far=axis@rz(rad(-5))@move(11,12,10)
+    far=axis@rz(rad(-10))@move(19,14.6,10)
     rear.matrix_basis=far@Matrix.Rotation(-pi/2,4,'X')
     seat=10.003-min(v.z for v in vertices(rear))
     rear.location.z+=seat*.001
@@ -74,7 +74,8 @@ def arrange_pair():
             v=original.inverted()@obj.matrix_basis.translation*1000
             # Keep the loose crumbs in the tapering gap on the porcelain.
             u=.85*v.x+8
-            obj.location=axis@V((u,5-.06*u+.26*(v.y+66),v.z+10))*.001
+            trail=6-.07*u-.0014*u*u
+            obj.location=axis@V((u,trail+.26*(v.y+66),v.z+10))*.001
         elif layer.startswith('garnish:'):
             kind=layer.split(':')[1]
             x,y=centre[kind]

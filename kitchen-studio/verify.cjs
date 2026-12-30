@@ -68,14 +68,22 @@ async function checkServingGap(bytes){
   // entire loaf within a narrow strip. A reversed crown cannot pass.
   if(!perspective){
    const span=a=>Math.max(...a)-Math.min(...a)
+   const bearings=[126,116].map(a=>a*Math.PI/180)
+   const heelCentres=[]
    const widths=outlines.map((points,i)=>{
     // Check each heel on its own bearing so a parallel pair fails.
-    const angle=[126,121][i]*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+    const angle=bearings[i],c=Math.cos(angle),s=Math.sin(angle)
     const u=points.map(([x,y])=>x*c+y*s),h=points.map(([x,y])=>y*c-x*s)
     const sole=Math.min(...h),width=span(u)
     assert(span(u.filter((_,i)=>h[i]<sole+.005))>.76*width,'Heel facing the wrong way')
+    const mid=(Math.min(...u)+Math.max(...u))/2
+    heelCentres.push(new T.Vector2(mid*c-sole*s,mid*s+sole*c))
     return width
    })
+   const along=new T.Vector2(Math.cos(bearings[0]),Math.sin(bearings[0]))
+   const offset=heelCentres[1].clone().sub(heelCentres[0]).dot(along)
+   assert(offset>.018&&offset<.026,'Check the stagger between the two heels')
+   console.log('Heel offset in mm',(offset*1000).toFixed(1))
    assert(Math.min(...widths)>.94*Math.max(...widths),'Plated slices differ in width')
    console.log('Heel widths in mm',widths.map(w=>(w*1000).toFixed(1)))
   }
@@ -400,7 +408,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.32, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.33, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
