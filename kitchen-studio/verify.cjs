@@ -292,10 +292,16 @@ async function checkServingGap(bytes){
  const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await fit()
  const shapes=['Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval']
- assert.deepEqual(await p.locator('#dough option').evaluateAll(list=>list.map(o=>o.value)),shapes.map(k=>k.toLowerCase()))
+ assert.deepEqual(await p.locator('#dough option').evaluateAll(list=>list.map(o=>o.value)),shapes.flatMap(k=>k==='Sheet'?['sheet','fill']:[k.toLowerCase()]))
  await p.selectOption('#dough','rolling');await frame('A','rolling')
  await p.click('#inspect');await frame('all','rolling','Rolling')
  for(const key of shapes.slice(4)){
+  if(key==='Fold'){
+   await p.click('#later');await frame('all','fill','Sheet')
+   await p.waitForSelector('canvas[data-layer="spread"]')
+   await p.click('#later')
+   await p.waitForSelector('canvas[data-layer="sprinkle"]')
+  }
   await p.click('#later');await frame('all',key.toLowerCase(),key)
   assert.equal(await p.inputValue('#objects'),key)
   await fit()
@@ -318,7 +324,7 @@ async function checkServingGap(bytes){
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),54)
+ assert.equal(await p.locator('#roll a').count(),56)
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())
@@ -414,7 +420,7 @@ async function checkServingGap(bytes){
  await p.click('#overview')
  await p.waitForSelector('#studies:not([hidden])')
  await fit()
- assert.equal(await p.locator('#studyGrid a').count(),10)
+ assert.equal(await p.locator('#studyGrid a').count(),12)
  await p.click('#studyGrid a[href="#Fold-fold"]')
  await p.waitForSelector('#single:not([hidden])')
  assert.equal(await p.inputValue('#jump'),'Fold-fold')
@@ -430,6 +436,6 @@ async function checkServingGap(bytes){
  await p.waitForSelector('a#model[href$="stage=serve&view=C&recipe=Cheese"]')
  await fit()
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 54 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 56 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

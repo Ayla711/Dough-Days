@@ -11,8 +11,8 @@ const ready=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestA
 const shots=process.argv.length>2?process.argv.slice(2):fs.readFileSync('views.txt','utf8').trim().split(/\s+/)
 const out=process.env.OUT||'studio/views/'
 fs.mkdirSync(out,{recursive:true})
-const {recipes}=require('./menu.cjs')
-const route=name=>{let [k,s='rise']=name.split('-');if(k!=='C'&&recipes[k])return '#stage=serve&view=C&recipe='+k;return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}
+const {recipes,fillings}=require('./menu.cjs')
+const route=name=>{if(fillings[name])return fillings[name][1];let [k,s='rise']=name.split('-');if(k!=='C'&&recipes[k])return '#stage=serve&view=C&recipe='+k;return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}
 if(!process.env.URL)await p.route('http://127.0.0.1:31415/Kitchen.html',r=>r.fulfill({path:'studio/Kitchen.html'}))
 await p.goto((process.env.URL||'http://127.0.0.1:31415/Kitchen.html')+route(shots[0]))
 await p.waitForSelector('canvas[data-ready]',{timeout:150000})
@@ -23,7 +23,7 @@ for(const [i,name] of shots.entries()){
  await p.waitForSelector(marker+'[data-recipe="'+(routeInfo.get('recipe')||'C')+'"]',{timeout:150000})
  await ready()
  const clip=await p.locator('#display').boundingBox()
- await p.screenshot({clip,type:'jpeg',quality:['C-serve','Tartine-serve'].includes(name)?96:91,path:out+name+'.jpg',timeout:150000});console.log(name)
+ await p.screenshot({clip,type:'jpeg',quality:['C-serve','Tartine-serve'].includes(name)?96:name.endsWith('-fill')?90:91,path:out+name+'.jpg',timeout:150000});console.log(name)
  if(errs.length)throw errs[0]
 }
 if(process.env.FULL)await p.screenshot({path:'tests/viewer.jpg',quality:95})

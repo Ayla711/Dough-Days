@@ -1,7 +1,7 @@
 // The prep menu uses the game's flavour.ts, spreads.ts and fill.ts ids.
 // Plating has its own menu. In particular, jam here means rose preserve.
 const flours={
- plain:['原味白面包','#f6e3c6','#ffffff','#ffffff'],
+ plain:['原味白面包','#ffffff','#ffffff','#ffffff'],
  rose:['玫瑰','#eec3b8','#ffcec7','#ffedf1'],
  cocoa:['可可','#ae7256','#b47959','#bb927d'],
  matcha:['抹茶','#a6b95b','#b8db7e','#d2edaf'],

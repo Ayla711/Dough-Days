@@ -9,7 +9,7 @@ const tau=2*PI
 function ribbon(c,pass,kind){
  const [,body,rim,shine]=pastes[kind]
  const runny=['jam','preserve','lemon'].includes(kind)
- const width=(runny?1.38:1.83)*(1-.038*pass)
+ const width=(runny?2.12:2.58)*(1-.038*pass)
  function band(begin,end,scale,col,bias=0){
   c.beginPath()
   for(const side of [-1,1]){
@@ -20,7 +20,7 @@ function ribbon(c,pass,kind){
     const r=(1-.8*f)*(.98-.054*pass)
     const ripple=.45*sin(24*a+pass)+.24*sin(51*a)+.55*sin(8*a)
     const w=Math.pow(Math.max(0,sin(t*PI)),.46)*width*
-        (bias+side*scale*(.82+.24*cos(7*a+.4*pass)+.11*sin(37*a)))
+        (bias+side*scale*(.93+.29*cos(7*a+.4*pass)+.46*sin(3.5*a+pass)+.124*sin(37*a)))
     const x=-5+sin(pass*1.4)*4+(83*r+w+ripple)*cos(a)+4*sin(2.2*a)
     const z=42+2*cos(pass*1.3)+(42*r+w+ripple*.64)*sin(a)+2.7*cos(3*a+.3*pass)
     c.lineTo(x,z)
@@ -30,10 +30,10 @@ function ribbon(c,pass,kind){
  }
  const gap=.36+.038*cos(pass*1.4)
  for(const [s,e] of [[-.31+.02*pass,-.098],[.014,gap],[gap+.018,.734],[.77,.991]]){
-  band(s,e,1.53,rim+'37')
+  band(s,e,1.57,rim+'41')
   band(s,e,1.07,rim)
-  band(s,e,.76,body,.08)
-  band(s+.018,e-.046,.22,shine+'a8',.33)
+  band(s,e,.83,body,.07)
+  band(s+.018,e-.046,.27,shine+'ba',.31)
  }
 }
 
@@ -69,7 +69,7 @@ function piece(c,{x,z,angle,a,b,id,kind}){
  shape(1.24,rim+'31');shape(1.06,rim);shape(.90,body,.03,-.04)
  c.clip()
  if(nut){
-  for(const q of [-.62,.04,.66]){
+  for(const q of id%3===0?[-.41,.34]:[-.62,.04,.66]){
    shape(.47,'#d38646',q,.02);shape(.31,shine,q,-.09)
    stroke('#ffe4a5',.095,[q-.16,.18],[q-.07,.02],[q+.08,-.23])
    stroke(rim+'c4',.089,[q-.45,-.87],[q-.26,-.41],[q-.34,.12])

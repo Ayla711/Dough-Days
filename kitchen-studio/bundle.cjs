@@ -17,7 +17,7 @@ const local=js.replace("fetch('scene.json?v=1535').then(r=>r.json())",()=>get(ro
 const offline=html.replace('<script>/*code*/</script>',()=>data+files+'<script>'+bundle(local)+'</script>')
 fs.writeFileSync(root+'Kitchen.html',offline.replace(/<a class="dl".*?<\/a>/,'').replace('ink.html?v=1535','ink.html'))
 const shots=get('views.txt').trim().split(/\s+/)
-fs.writeFileSync(root+'ink.html',get('ink.html').replace('/*styles*/',()=>css).replace('/*shots*/[]',JSON.stringify(shots)).replace('/*breakfast*/{}',JSON.stringify(require('./menu.cjs').captions)))
+fs.writeFileSync(root+'ink.html',get('ink.html').replace('/*styles*/',()=>css).replace('/*shots*/[]',JSON.stringify(shots)).replace('/*fillings*/{}',JSON.stringify(require('./menu.cjs').fillings)).replace('/*breakfast*/{}',JSON.stringify(require('./menu.cjs').captions)))
 if(fs.existsSync('README.md')) fs.copyFileSync('README.md',root+'guide.md')
 fs.mkdirSync('preview',{recursive:true})
 if(!fs.existsSync('preview/kitchen-3d'))fs.symlinkSync('../studio','preview/kitchen-3d','dir')

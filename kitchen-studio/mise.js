@@ -36,8 +36,8 @@ function smear(x,y,kind){
  if(kind==='none')return 0
  const s=y-.00065*x*x+.096*x+4.1*sin(.034*x+.4)+1.2*sin(.08*x+.045*y)
  const v=(y+.055*x-3*sin(.031*x)+3)/101
- const u=(x-5-8*sin(.087*y)-3*sin(.18*y+.45))/165
- const sprig=.024*sin(.41*y+.13*x)+.032*sin(.18*x-.13*y)
+ const u=(x-5-6*sin(.072*y+.012*x)-2*sin(.18*y+.45))/165
+ const sprig=.014*sin(.41*y+.13*x)+.024*sin(.18*x-.13*y)
  const body=1-abs(u)**3.85-abs(v)**4.15+sprig
  if(body<=0)return 0
  const jelly=kind==='jam'||kind==='preserve'
@@ -46,7 +46,7 @@ function smear(x,y,kind){
  const pulp=max(0,.43*cos(.38*x+.37*y)+.63*sin(.31*y-.12*x)+.45*cos(.63*y))
  const relief=1.07*blade+.48*cos(.59*s-.03*x)+.25*sin(1.23*s)
  return smooth(body/.19)*((thick?5.7:4.4)+(thick?1.23:.86)*relief+
-    (jelly?1.86:.37)*pulp+.83*cos(.046*x+.18*y)+.45*sin(.09*x))
+    (jelly?1.05:.37)*pulp+.83*cos(.046*x+.18*y)+.45*sin(.09*x))
 }
 
 function builder(){
@@ -78,14 +78,18 @@ function builder(){
 
 function coat(top,kind){
  const m=builder(),width=241,rows=158
+ const cover=new Uint8Array(width*(rows+1))
  // The perimeter dips just below the top. Only the rounded wet edge
  // shows, never the rectangular support grid.
  for(let j=0;j<=rows;j++)for(let i=0;i<width;i++){
   const x=1.55*(i-120),y=(j-rows/2)*1.55
   const h=smear(x,y,kind)
-  m.vertex(x,y,top(x,y)+h-.28)
-  if(i&&j){
-   const p=j*width+i
+  const p=j*width+i
+  cover[p]=h>.09
+  // Discard the grid completely outside the brush. On a rounded corner
+  // the top sampler would otherwise drop to the table and draw a curtain.
+  m.vertex(x,y,top(x,y)+h-.42)
+  if(i&&j&&(cover[p]||cover[p-1]||cover[p-width]||cover[p-width-1])){
    m.quad(p-width-1,p-width,p-1,p)
   }
  }
@@ -97,7 +101,7 @@ function coat(top,kind){
 function sites(){
  const points=[]
  recipe.forEach(([lane,,,,rx],id)=>{
-  const r=6.6+.41*rx+1.9*noise(id+66)
+  const r=6.9+.41*rx+1.9*noise(id+66)
   for(let j=0;j<800;j++){
    const k=id*823+j
    const x=151*(2*noise(k)-1)+3,y=89*(2*noise(k+31111)-1)-.066*x
@@ -113,12 +117,13 @@ function sites(){
 const positions=sites()
 function scatter(top,paste,chosen){
  const m=builder()
- for(const {x,y,id,lane,r} of positions){
+ for(const {x,y,id,lane,r:radius} of positions){
+  const r=radius*(.59+.47*noise(913+id))
   const kind=chosen[lane%chosen.length],angle=tau*noise(id*5+.9)
   const [,base,dark,light]=bits[kind].map((q,i)=>i?new T.Color(q):q)
   function dot(a,b,h,shade){
    const px=x+a*cos(angle)-b*sin(angle),py=y+a*sin(angle)+b*cos(angle)
-   const surface=top(px,py)+max(0,smear(px,py,paste)-.28)
+   const surface=top(px,py)+max(0,smear(px,py,paste)-.42)
    m.vertex(px,py,surface+h,base.clone().lerp(shade>0?light:dark,clip(abs(shade))))
   }
   const variant=noise(581+id)
@@ -137,14 +142,16 @@ function scatter(top,paste,chosen){
    })
   }else if(kind==='walnuts'){
    // Two deeply cleft lobes, with amber pellicle caught in each valley.
-   for(const side of [-1,1]){
+   const broken=variant<.4
+   for(const side of broken?[1]:[-1,1]){
     m.ring(40,15,(t,v)=>{
      const a=v*2.06-.49,q=cos(a),u=q*cos(t),b=q*sin(t)
-     const furrow=(.5+.5*cos(10.3*u+side*1.1+id+1.7*b))**3
+     const groove=(7.8+3.2*variant)*u+side*(.4+.6*variant)+id+2.4*b+1.4*sin(3*u+side+id)
+     const furrow=(.5+.5*cos(groove))**3
      const cleft=sin(6*t+id)*q*.065
      const w=(.49-.146*furrow+cleft)*b
-     dot(r*(u+.037*side),r*(side*(.397+.084*cos(4*u))+w),
-       r*(.202+.491*sin(a)+.086*cos(u*4+id)-.168*furrow),
+     dot(r*(u*(1+.14*side)+.08*side),r*((broken?0:side*(.397+.084*cos(4*u)))+w+.11*u*u),
+       r*(.16+(.42+.23*variant)*sin(a)+.086*cos(u*4+id)-.189*furrow),
        .45+.29*sin(a)-1.49*furrow+.18*cos(22*u+b*4))
     })
    }
@@ -210,7 +217,10 @@ export const miseShader=`
     col+=vec3(.16,.12,.015)*light*smoothstep(.91,.96,spec);
     col*=1.-.38*smoothstep(.26,.42,dust);
   #endif
-  edge=.31;
+  #if defined(JAM) || defined(PRESERVE)
+    col=mix(col,diffuseColor.rgb*(.62+.39*light+.25*dust),.26);
+  #endif
+  edge=.37;
   formN.xy*=.55;
  }
 #endif
@@ -221,7 +231,7 @@ export const miseShader=`
   float gloss=smoothstep(.925,.94,spec+.054*grain);
   col*=.83+.16*fold+.065*grain;
   col+=light*vec3(.48,.32,.17)*(.12*gloss+.51*smoothstep(.979,.995,spec));
-  edge=.58;
+  edge=.46;
  }
 #endif
 `

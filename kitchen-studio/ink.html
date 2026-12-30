@@ -54,7 +54,7 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 <header><h1>Dough Days</h1><span>厨房细节 · 15.35</span><a id="overview" href="#dough">面团一览</a><a id="breakfasts" href="#breakfast">摆盘一览</a><a id="model" class="dl">在 3D 中查看 ↗</a></header>
 <main>
 <div id="studies" hidden>
-<h2>面团的十种状态</h2>
+<h2>面团与铺馅</h2>
 <p>点开近景看表皮和褶皱。在 3D 俯视下切换状态，可以对照大小。</p>
 <div id="studyGrid"></div>
 </div>
@@ -71,6 +71,7 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 <nav id="roll" aria-label="厨房机位与细节"></nav>
 </main>
 <script>
+const fillings=/*fillings*/{}
 const breakfast=/*breakfast*/{}
 const shots=/*shots*/[]
 const names={Fresh:'光滑生面团',Knead:'翻揉收褶',Press:'掌根压开',Rolling:'擀到一半',Sheet:'擀薄铺开',Fold:'三折叠面',Roll:'卷起收口',Rise:'碗中发酵',Round:'整形成圆包',Oval:'整形成长包',C:'成品 · 无花果欧包与咖啡',B:'斜俯视',A:'正俯视',sun:'窗光的方向',plan:'空间平面',all:'厨房全景',table:'餐盘与面包板',Camomile:'纸包洋甘菊',Butter:'黄油切面与瓷碟',Salt:'盐罐与糖罐',Rim:'糖罐 · 瓶口特写',Sugar:'糖罐与软木塞',Tea:'铁红釉咖啡杯',Towel:'墙面挂杆与厨具',Hob:'燃气灶与锅架',Oven:'烤箱与旋钮',Sink:'水槽与双开柜',Worktop:'下柜与侧拉手',Pin:'擀面杖',Spreader:'抹刀与黄油',RestServe:'木板上的欧包',Tartine:'无花果开心果欧包',Bread:'手切欧包与面包屑',KnifeSlice:'切片用锯齿刀',Pot:'白珐琅铸铁锅',Remainder:'剩余的欧包',BreadKnife:'面包刀',KnifeServe:'刀刃与木柄',RestRise:'胡桃木面包板',Bowl:'发酵碗'}
@@ -131,6 +132,7 @@ $('compare').onclick=()=>{comparing=!comparing;compare(shots[current])}
 $('split').oninput=()=>{$('frame').style.setProperty('--split',$('split').value+'%')}
 function caption(shot){
  const [id,stage='rise']=shot.split('-')
+ if(fillings[shot])return fillings[shot][0]
  if(breakfast[id])return breakfast[id]
  return names[id]+(['all','A','B'].includes(id)?' · '+phases[stage]:'')
 }
@@ -148,9 +150,9 @@ function overviewGrid(isFood){
  const grid=$('studyGrid')
  grid.replaceChildren()
  grid.classList.toggle('meals',isFood)
- $('studies').querySelector('h2').textContent=isFood?'八款手切欧包':'面团的十种状态'
+ $('studies').querySelector('h2').textContent=isFood?'八款手切欧包':'面团与铺馅'
  $('studies').querySelector('p').textContent=isFood?'点开一款看细节，或在 3D 里自由搭配抹酱、水果和盘边装饰。':'点开近景看表皮和褶皱。在 3D 俯视下切换状态，可以对照大小。'
- const list=isFood?meals:studies
+ const list=isFood?meals:shots.filter(k=>studies.includes(k)||fillings[k])
  list.forEach((shot,i)=>{
  const link=document.createElement('a'),img=new Image(),num=document.createElement('em')
  link.href='#'+shot;img.src=viewURL(shot);img.alt='';img.loading='lazy'
@@ -177,6 +179,7 @@ function show(){
  const shot=shots[current], [id,stage='rise']=shot.split('-')
  const path=(location.protocol==='file:'?'Kitchen.html':'./?v=1535')+'#stage='+stage+'&'
  $('model').href=path+(['B','A','C','all','plan','table','sun'].includes(id)?'view=':'part=')+id
+ if(fillings[shot])$('model').href=path.split('#')[0]+fillings[shot][1]
  if(breakfast[id]&&id!=='C')$('model').href=path+'view=C&recipe='+id
  $('name').textContent=$('hero').alt=caption(shot)
  if(studies.includes(shot)||meals.includes(shot))scrollTo(0,0)

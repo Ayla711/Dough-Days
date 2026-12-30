@@ -166,12 +166,19 @@ async function start(){
   const dims=bounds.Tartine.makeEmpty()
   for(const child of groups.Tartine.children)if(child.visible)dims.expandByObject(child)
  }
- $('#glb').addEventListener('click',event=>{
-  if(step!=='serve'||(menu.id==='C'&&!menu.decorations.length))return
+ $('#glb').addEventListener('click',async event=>{
+  if(step==='rise'&&bake.state.flavour==='plain')return
   event.preventDefault()
   const link=document.createElement('a')
-  link.href=URL.createObjectURL(servingModel(source,menu.selection,menu.decorations))
-  link.download='Dough-Days-'+menu.id+'.glb';link.click()
+  const serving=step==='serve'
+  const tints=new Map()
+  for(const id of ['Sheet','Bread'])for(const {material:m,userData} of groups[id].children)
+   if(m.defines.RAW||m.defines.BAKED)tints.set(userData.surface,m.color.toArray())
+  const batch={state:bake.state,maps:crumb.maps,tints}
+  const extras=serving?menu.decorations:groups.Sheet.children.filter(m=>m.visible&&!m.material.defines.RAW)
+  const model=step==='rise'?await (await fetch(modelLink('Dough-Days.glb'))).arrayBuffer():source
+  link.href=URL.createObjectURL(servingModel(model,serving?menu.selection:null,extras,batch))
+  link.download='Dough-Days-'+(serving?menu.id:step)+'-'+bake.state.flavour+'.glb';link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  })
  function writeRoute(){

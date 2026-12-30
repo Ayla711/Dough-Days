@@ -2,17 +2,20 @@ import {recipes,choices,title,finishes,defaults} from './menu.cjs'
 
 // Export the visible serving. Keep the original GLB buffers byte-for-byte,
 // selecting only the requested children of the toast and the active stage.
-export function servingModel(buffer,chosen,decorations=[]){
+export function servingModel(buffer,chosen,decorations=[],batch=null){
  const view=new DataView(buffer)
  const end=20+view.getUint32(12,true)
  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,end-20)))
  const nodes=json.nodes
  const scene=json.scenes[json.scene||0]
- const toast=nodes.find(n=>n.name==='Tartine')
- toast.children=toast.children.filter(i=>!nodes[i].extras?.topping||chosen.has(nodes[i].extras.topping))
- scene.nodes=scene.nodes.filter(i=>[undefined,'fixed','serve'].includes(nodes[i].extras?.stage))
+ if(chosen){
+  const toast=nodes.find(n=>n.name==='Tartine')
+  toast.children=toast.children.filter(i=>!nodes[i].extras?.topping||chosen.has(nodes[i].extras.topping))
+  scene.nodes=scene.nodes.filter(i=>[undefined,'fixed','serve'].includes(nodes[i].extras?.stage))
+ }
  const index=new Map()
  function retain(id){
+  if(index.has(id))return
   index.set(id,index.size)
   nodes[id].children?.forEach(retain)
  }
@@ -33,18 +36,41 @@ export function servingModel(buffer,chosen,decorations=[]){
   return json.accessors.push({bufferView,componentType:floats?5126:5125,
     count:array.length/itemSize,type:floats?'VEC3':'SCALAR',...limits})-1
  }
+ // Reuse the source geometry. The maps are shared between facing cuts,
+ // so swap the image once rather than baking a flat copy of every slice.
+ if(batch){
+  scene.extras={...scene.extras,bake:batch.state}
+  for(const material of json.materials){
+   const pbr=material.pbrMetallicRoughness
+   if(batch.tints.has(material.name))pbr.baseColorFactor=[...batch.tints.get(material.name),1]
+   const face=batch.maps.get(material.name.slice(4))
+   if(!face||!material.name.startsWith('tex_'))continue
+   const image=json.images[json.textures[pbr.baseColorTexture.index].source]
+   const uri=face.canvas.toDataURL('image/png')
+   const pixels=Uint8Array.from(atob(uri.slice(uri.indexOf(',')+1)),c=>c.charCodeAt(0))
+   image.mimeType='image/png'
+   image.bufferView=json.bufferViews.push({buffer:0,byteOffset:length,byteLength:pixels.length})-1
+   const pad=(-pixels.length)&3
+   binary.push(pixels,new Uint8Array(pad));length+=pixels.length+pad
+  }
+ }
  for(const {geometry:g,userData,material:mat} of decorations){
-  const name=userData.finish
+  const name=userData.finish||userData.surface
   g.computeBoundingBox()
   const attributes={POSITION:accessor(g.attributes.position.array,3,{
     min:g.boundingBox.min.toArray(),max:g.boundingBox.max.toArray()}),
     NORMAL:accessor(g.attributes.normal.array,3)}
+  if(g.attributes.color)attributes.COLOR_0=accessor(g.attributes.color.array,3)
   const indices=accessor(new Uint32Array(g.index.array),1)
   const liquid=name==='maple'
   const material=json.materials.push({name,alphaMode:liquid?'BLEND':'OPAQUE',pbrMetallicRoughness:{
     baseColorFactor:[...mat.color.toArray(),liquid?.48:1],metallicFactor:0,roughnessFactor:liquid?.12:.88}})-1
   const mesh=json.meshes.push({name,primitives:[{attributes,material,indices}]})-1
-  scene.nodes.push(json.nodes.push({mesh,name,extras:{finish:name}})-1)
+  if(userData.finish)scene.nodes.push(json.nodes.push({mesh,name,extras:{finish:name}})-1)
+  else{
+   const sheet=json.nodes.find(n=>n.name==='Sheet')
+   sheet.children.push(json.nodes.push({mesh,name,translation:sheet.translation.map(v=>-v),extras:{filling:name}})-1)
+  }
  }
  json.buffers[0].byteLength=length
  const text=new TextEncoder().encode(JSON.stringify(json))
