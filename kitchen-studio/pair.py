@@ -23,6 +23,15 @@ def arrange_pair():
     rear.location.z+=(10-min(v.z for v in vertices(rear)))*.001
     b.context.view_layer.update()
     back=vertices(rear)
+    # Slide by the shortest distance that clears the upturned rim.
+    samples=[v for v in back if v.z<11]
+    shifts=sorted(((dx,dy) for dx in range(-18,19) for dy in range(-20,6)),
+                  key=lambda d:d[0]**2+1.4*d[1]**2)
+    dx,dy=next((dx,dy) for dx,dy in shifts if
+               all((v.x+dx)**2+(v.y+dy)**2<120.6**2 for v in samples))
+    rear.location+=V((dx,dy,0))*.001
+    b.context.view_layer.update()
+    back=vertices(rear)
     support=tree(rear,back)
     # Pivot about the actual straight section of the near crust. Solve
     # for the first surface contact, rather than guessing a stack height.
