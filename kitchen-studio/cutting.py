@@ -6,7 +6,7 @@ def cutting(served=False):
     if served:
         group('Remainder','木板上的余面包',anchor,'serve','取出第一片和第四片后，中间两片靠在一起，旁边留着余下的欧包。')
     else:
-        group('Bread','手切蔓越莓核桃欧包',anchor,'slice',
+        group('Bread','手切欧包',anchor,'slice',
               '四片欧包依次切向圆尾，切口的斜度、厚薄、气孔与馅料各有不同。')
     heel=bread_piece(place(-90,7,0),angle+rad(67),False)
     # Build in the board frame. A slice turns about the bottom edge of

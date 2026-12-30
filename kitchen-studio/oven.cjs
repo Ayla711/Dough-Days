@@ -1,5 +1,4 @@
-// The millimetre coordinates here are shared with bread.py. Intersect the
-// inclusions with the actual knife planes, including the underside of the slice.
+// Bake a neutral open crumb. The kitchen adds the selected filling per cut.
 const {createCanvas} = require('@napi-rs/canvas')
 const fs = require('node:fs')
 const {PI, sin, cos, sqrt, abs, max, min, exp} = Math, TAU=2*PI
@@ -30,77 +29,7 @@ function line(points,c,w){
   for(const [x,y] of points)ctx.lineTo(x,y)
   ctx.lineWidth=w;ctx.strokeStyle=c;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke()
 }
-// kind, x, height, position along loaf, three radii, tilt. The same recipe
-// persists when the unserved loaf moves to the right hand board.
-const recipe=[
- ['berry',-82,22,1,4.5,2.5,5,.52],['berry',-65,35,-3,5.9,2.9,7,.66],
- ['berry',-58,37,1,2.8,2.1,5,.34],['berry',-33,64,-1,5.1,4.4,6,.35],
- ['nut',12,78,2,9.4,4.9,8,-.37],['nut',20,82,-1,3,1.9,4,.26],
- ['berry',40,39,1,3.8,5.9,6,.1], ['nut',74,19,-4,7.2,3.4,7,.48],
- ['nut',-6,28,4.7,3.7,2,5,.17],['berry',-23,57,-5.7,2.3,1.4,6,.36],
- ['berry',-83,20,-19,3.6,2.9,5,.42],['berry',-58,36,-22,5.4,4.2,5,.61],
- ['berry',-50,40,-25,2.9,2.2,6,.08],['nut',-32,69,-24,6.5,3.6,5,.29],
- ['berry',-7,82,-23,4.4,3.9,6,-.45],['nut',39,67,-20,9,5.2,7,-.24],
- ['nut',48,69,-23,2.6,1.9,6,.23],['berry',25,32,-25,4.9,3.8,6,-.54],
- ['nut',68,18,-22,6.1,2.9,6,.52],['berry',-11,28,-17.4,3.5,2,5,.1]
-]
-// Each knife pass is a depth at the centre plus slopes along the
-// horizontal and vertical axes. Adjacent slices share a cut surface.
-oven.cuts=[[-1,0,0],[-21,.035,-.024],[-38.8,-.017,.026],[-62,.024,.008],[-81,-.027,-.033]]
-recipe.push(
- ['berry',-79,21,-40,4.8,3.9,6.5,.27],['nut',-49,53,-36,7.3,4.7,6.2,.34],
- ['berry',-22,22,-38,4.1,5.3,7,-.48],['berry',-15,26,-43,2.7,2.1,5,-.31],
- ['nut',24,57,-41,7.9,4.3,7,.8],['berry',56,29,-37,5.7,3.2,7,-.3],
- ['berry',65,32,-34,2.4,2.2,5,.23],['berry',-6,85,-37,3.8,3.1,5,.43],
- ['nut',-74,25,-65,6.9,3.9,8,.18],['berry',-32,63,-65,3.7,5.4,6.1,.95],
- ['berry',-29,52,-66,3.2,2.7,5,.43],['nut',-8,39,-59,7.8,4.8,7.7,-.52],
- ['berry',36,23,-60,4,3.7,7.6,.68],['berry',41,21,-56,2.2,2.6,6.1,1],
- ['nut',58,50,-60,6.5,4.2,6,-.68],['berry',14,77,-65,4.8,3.3,5.9,-.31],
- ['berry',-58,18,-79,4.9,4.1,6,.48],['nut',-27,48,-81,8.8,4,9,-.58],
- ['nut',-17,51,-82,3.9,2.6,7,.76],['berry',-7,23,-80,3.2,3.8,6,-.69],
- ['berry',4,63,-84,4.3,3.9,6.2,.4],['nut',37,25,-82,5.4,4.2,7.3,.46],
- ['berry',53,37,-83,4.7,2.8,6,-.48],['berry',57,32,-84,2,2.8,6,-.13]
-)
-function inclusion(kind,x,z,a,b,angle,variant){
-  const nut=kind==='nut'
-  ctx.save()
-  ctx.translate(x,z);ctx.rotate(angle);ctx.scale(a,b)
-  // A torn berry has a folded skin. Kernels have a cleft with two or
-  // three lobes and a pale centre under the toasted brown pellicle.
-  const phase=variant*2.891
-  function path(s,dx=0,dy=0){
-    ctx.beginPath()
-    for(let j=0;j<54;j++){
-      const t=j*TAU/54
-      const r=s*(1+.113*sin(3*t+phase)+.085*cos(5*t+phase)+.052*sin(9*t-phase)+.043*cos(13*t+phase))
-      ctx.lineTo(dx+r*cos(t),dy+r*sin(t)*(nut?.86-.129*cos(4*t+.53)+.098*sin(7*t):.88+.09*cos(3*t)))
-    }
-    ctx.closePath()
-  }
-  const fill=c=>{ctx.fillStyle=c;ctx.fill()}
-  path(1.28,.02,.02);fill(nut?'#a961252f':'#b2402730')
-  path(1.09,0,.045);fill('#6a331b77')
-  path(1);fill(nut?'#78371f':'#6f2022')
-  path(.925,0,.03);fill(nut?'#b5602c':variant%2?'#a62732':'#af3035')
-  ctx.clip()
-  if(nut){
-    for(const q of [-.54,.14,.66]){
-      path(.41,q,.04);fill('#c77a3c')
-      path(.27,q,-.07);fill('#e6ac62')
-      line([[q-.16,.18],[q-.07,.02],[q+.08,-.23]],'#ffd38a',.085)
-      line([[q-.45,-.87],[q-.26,-.41],[q-.34,.07],[q-.29,.21]],'#80341fa3',.072)
-    }
-    line([[-1,.35],[-.63,.5],[-.17,.28],[.5,.55],[1,.06]],'#69311692',.08)
-  }else{
-    path(.65,.21,-.16);fill('#d94a406c')
-    line([[-.83,-.37],[-.49,-.08],[-.38,.28],[.11,.55],[.56,.29]],'#631829b2',.105)
-    line([[-.16,-.83],[-.32,-.55],[.04,-.4],[.6,-.41]],'#72162f94',.083)
-    line([[-.61,-.48],[-.43,-.59],[-.23,-.47]],'#ff977380',.105)
-    oval(.33,-.28,.22,.11,-.46,'#ffb28897')
-  }
-  for(let i=0;i<17;i++)oval(pick(-1,1),pick(-1,1),pick(.012,.069),.042,pick(-1,1),i%2?'#5c182652':'#ffdea45e')
-  ctx.restore()
-}
+oven.cuts=require('./batch.cjs').cuts
 // A cell has a few stretched walls and a pale, open side. Draw the
 // neighbours in the same frame so groups follow a strand of gluten.
 function openCrumb(pockets){
@@ -163,7 +92,7 @@ function openCrumb(pockets){
     }
   }
 }
-function cut(name,depth,n,slope=0,tiltZ=0){
+function cut(name,n){
   const w=1000,h=500
   paper(w,h,'#f9e7c5',n)
   const pockets=oven.faces[name]=[]
@@ -185,22 +114,13 @@ function cut(name,depth,n,slope=0,tiltZ=0){
     oval(x,z+.12,a,a*pick(.44,.87),tilt,i%4?'#dbad72ac':'#ce9d66b0')
   }
   openCrumb(pockets)
-  recipe.forEach(([kind,x,z,y,rx,rz,ry,tilt],id)=>{
-    const d=(depth+slope*x+tiltZ*(z-43)-y)/ry
-    if(abs(d)>=1)return
-    const size=sqrt(1-d*d)
-    const u=x+.28*d*rx,v=z-.17*d*rz
-    pockets.push([u,v,rx*size,rz*size,kind==='berry'?.94:.73])
-    inclusion(kind,u,v,rx*size*1.09,rz*size*1.12,tilt+.33*d,id)
-  })
   finish(name,9)
 }
-cut('crumbLoaf',0,72527)
-cut('crumbFront',-21,12163)
-cut('crumbBack',-1,43893)
+cut('crumbLoaf',72527)
+cut('crumbFront',12163)
+cut('crumbBack',43893)
 for(let i=1;i<oven.cuts.length;i++){
-  const [depth,slope,tiltZ]=oven.cuts[i]
-  cut('crumbPass'+i,depth,31733+457*i,slope,tiltZ)
+  cut('crumbPass'+i,31733+457*i)
 }
 
 // Unroll the skin. The two scores have moving centres and asymmetric
