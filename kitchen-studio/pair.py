@@ -17,10 +17,10 @@ def arrange_pair():
     # Work in the axis of the straight edge. The crusts face opposite
     # sides of the dish. Leave the wider end of the gap for the garnish.
     axis=rz(rad(119)-turn)
-    near=axis@rz(pi)@move(3,13,10)
+    near=axis@rz(pi)@move(3,13,10.003)
     far=axis@rz(rad(-8))@move(4,29,10)
     rear.matrix_basis=far@Matrix.Rotation(-pi/2,4,'X')
-    seat=10-min(v.z for v in vertices(rear))
+    seat=10.003-min(v.z for v in vertices(rear))
     rear.location.z+=seat*.001
     original=rz(angle)@move(0,0,10)
     lift=near@move(0,48,0)@original.inverted()

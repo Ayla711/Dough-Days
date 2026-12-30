@@ -112,7 +112,7 @@ export function toppings(group,redraw){
   get info(){
    const garnish=selected.garnish==='none'?'':'，盘边配'+choices.garnish[selected.garnish]
    const extra=($('maple').checked?'，淋枫糖浆':'')+($('powder').checked?'，撒糖粉':'')
-   return '两片蔓越莓核桃欧包，前片配'+title(selected)+extra+(selected.herb==='mint'?'，点缀薄荷':'')+garnish+'。'
+   return '两片蔓越莓核桃欧包，大片配'+title(selected)+extra+(selected.herb==='mint'?'，点缀薄荷':'')+'，小片配'+choices.second[selected.second]+garnish+'。'
   },
   get hash(){
    const query=new URLSearchParams()

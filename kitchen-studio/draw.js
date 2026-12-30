@@ -18,7 +18,7 @@ export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
  const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  const lift=new T.Matrix4().set(...meta.parts.Tartine.lift.flat())
- const flat=lift.clone().invert(),identity=new T.Matrix4()
+ const flat=lift.clone().invert(),companion=new T.Matrix4().set(...meta.parts.Tartine.companion.flat()).invert(),identity=new T.Matrix4()
  gltf.scene.updateMatrixWorld(true)
  for(const id of Object.keys(meta.parts)){
   const key=id==='PinServe'?'Pin':id
@@ -94,7 +94,7 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Camomile')weight=.49
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
-   const original=tilted?flat:identity
+   const original=tilted?flat:topping?.startsWith('second:')?companion:identity
    const area=areas(key,slot)
    if(band)defs.CUT_ID=band
    if(name==='steel'&&(key==='KnifeServe'||key==='KnifeSlice'))defs.USED_BLADE=1
@@ -104,7 +104,7 @@ export function paint(gltf,meta,scene,renderer){
    if(painted)defs.WHOLE_BERRY=1
    if(fullBerry&&/^calyx/.test(name))defs.SEPAL=1
    const flake=['crumbRusk','crumbFlake','crumbSoft'].includes(name)
-   if(key==='Tartine'&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
+   if(tilted&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
       /^(fruit|spread):/.test(topping)))defs.DUSTABLE=1
    if(joint)defs.JOINERY=1
    if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
@@ -155,7 +155,7 @@ export function paint(gltf,meta,scene,renderer){
    const profile=defs.CAST?null:structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,painted,{toObject:{value:toObject.clone().multiply(original)},toFlat:{value:original},inkArea:{value:new T.Vector4(...area)},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
+    Object.assign(s.uniforms,u,painted,{toObject:{value:toObject.clone().multiply(original)},inkArea:{value:new T.Vector4(...area)},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef MAPLE
     attribute vec4 section;attribute vec3 pourAxis;
@@ -213,7 +213,7 @@ export function paint(gltf,meta,scene,renderer){
       layout(location=2) out highp vec4 vessel;
       layout(location=3) out highp vec4 shape;
       uniform vec4 inkArea;
-      uniform mat4 toObject,toFlat;
+      uniform mat4 toObject;
       #if defined(DINNER) || defined(PLATED)
        uniform float powdered;
        uniform sampler2D tabletop;
@@ -438,7 +438,7 @@ export function paint(gltf,meta,scene,renderer){
      ${millwork}
      ${decorate}
      #if defined(DINNER) || defined(PLATED)
-      vec3 imprint=texture2D(tabletop,((toFlat*vec4(pos,1.)).xz-plateArea.xy)/plateArea.zw).rgb;
+      vec3 imprint=texture2D(tabletop,(pos.xz-plateArea.xy)/plateArea.zw).rgb;
       #ifdef DINNER
        col*=1.-vec3(.49,.57,.62)*imprint.r;
       #elif defined(CREAM) || defined(SPREAD)
@@ -544,10 +544,13 @@ export function paint(gltf,meta,scene,renderer){
    }
    const mesh=new T.Mesh(geo,mat)
    if(tilted){
-    // Work in the unpropped pose for drips and short contact shadows.
+    // Use the recipe frame for drizzle and individual sugar grains.
     mesh.userData.flatPosition=geo.attributes.position.clone().applyMatrix4(flat)
    }
-   if(topping)mesh.userData.topping=topping
+   if(topping){
+    mesh.userData.topping=topping
+    mesh.userData.contact=topping.startsWith('second:')?(defs.SPREAD?'spread:':'fruit:'):topping
+   }
    if(flake)mesh.userData.flake=true
    if(finish){mesh.userData.finish=finish;mesh.visible=false}
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}

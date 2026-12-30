@@ -11,7 +11,7 @@ function surface(group,plate){
  const point=(x,y,h)=>vec(centre.x+.001*(c*x-s*y),base+.001*h,centre.z-.001*(s*x+c*y))
  const high=new Float32Array(n*n),low=new Float32Array(n*n).fill(1)
  const receivers=group.children.filter(m=>m.visible&&m.userData.flatPosition&&!/^herb:/.test(m.userData.topping))
- const stamp=meshes=>projector(meshes,left,back,base,n,pitch)(1,0,0,low,high)
+ const stamp=meshes=>projector(meshes,left,back,base,n,pitch,true)(1,0,0,low,high)
  stamp(receivers)
  function height(x,y){
   const i=(half+.001*(c*x-s*y))/pitch,j=(half-.001*(s*x+c*y))/pitch
@@ -122,17 +122,17 @@ function sift({height,point},lift){
  let seed=874321
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  for(const [cx,cy,rx,ry,count] of [[-52,-9,50,28,710],[-14,18,35,24,395],
-     [22,-17,57,21,635],[62,3,41,24,455],[-75,-57,19,9,64],[58,-55,15,7,33]]){
+     [22,-17,57,21,635],[62,3,41,24,455]]){
   for(let i=0;i<count;i++){
    const a=random()*2*Math.PI,d=Math.sqrt(random())*(.52+random()*.59)
    const x=cx+rx*d*Math.cos(a),y=cy+ry*d*Math.sin(a)
    const z=height(x,y),size=.16+.61*random()**3,turn=random()*Math.PI
-   if(z<10&&cy>-50)continue
+   if(z<10)continue
    const dx=height(x+.39,y)-height(x-.39,y),dy=height(x,y+.39)-height(x,y-.39)
    if(Math.hypot(dx,dy)>1.08)continue
-   // Dust on the porcelain stays down. Carry complete grains, including
-   // their lower tips, with the tilted slice.
-   const place=(x,y,h)=>z>5?point(x,y,h).applyMatrix4(lift):point(x,y,h)
+   // Only dust the selected slice. The opposite dish edge now holds
+   // the second serving instead of an empty patch of porcelain.
+   const place=(x,y,h)=>point(x,y,h).applyMatrix4(lift)
    const top=g.add(place(x,y,z+size*.84)),bottom=g.add(place(x,y,z-size*.66))
    const rim=[]
    for(let j=0;j<5;j++){
