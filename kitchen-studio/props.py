@@ -71,6 +71,44 @@ for original in groups['Pin'].children:
     copy=original.copy()
     copy.parent=root
     coll.objects.link(copy)
+def caught_crumbs(f):
+    # Bits catch along the cutting bevel. Reuse the same fragments for
+    # serving, when neither the blade nor its crumbs have moved.
+    if root==groups.get('KnifeServe'):
+        for piece in groups['KnifeSlice'].children:
+            if piece.get('edgeCrumb'):
+                chip=piece.copy()
+                coll.objects.link(chip)
+                chip.parent=root
+        return
+    rng=random.Random(47905)
+    rv=rng.uniform
+    batches={c:([],[]) for c in ('ffe6ad','efbd72','ac5424')}
+    for x,y,reach,count in [(-183,-11,6,6),(-153,-8,3,3),(-128,-10,10,12),
+                             (-92,-6,13,9),(-76,-11,4,4),(-39,-11,7,5)]:
+        marks=[]
+        for i in range(count):
+            r=rv(1.06,1.79) if i==0 else rv(.18,.92)
+            a=x+rv(-reach,reach)
+            d=max(-11.4+r,y+rv(-2.9,5.7))
+            if any(math.hypot(a-u,d-v)<r+w for u,v,w in marks):continue
+            marks.append((a,d,r))
+            pts,polys=batches[rng.choice(['ffe6ad','efbd72','ffe6ad','ac5424'])]
+            start=len(pts)
+            n=6
+            h=r*rv(.37,.81)
+            ring=[(r*cos(t)*rv(.68,1.41),r*sin(t)*rv(.32,.92)) for t in [j*pi/3+rv(-.23,.23) for j in range(n)]]
+            for scale,rise in [(1,0),(.72,.64),(.33,1)]:
+                pts.extend(f(a+u*scale,d+v*scale,8.54+rise*h*rv(.82,1.08)) for u,v in ring)
+            polys.append(tuple(start+j for j in reversed(range(n))))
+            for k in range(2):
+                for j in range(n):
+                    u=start+k*n+j;v=start+k*n+(j+1)%n
+                    polys.append((u,v,v+n,u+n))
+            polys.append(tuple(start+2*n+j for j in range(n)))
+    for color,(pts,faces) in batches.items():
+        if pts:mesh('Saw crumbs',pts,faces,color)['edgeCrumb']=True
+
 def knife(key,o,a,stage,long=True):
     group(key,'锯齿面包刀' if long else '圆头抹刀',o,stage)
     f=at(o,a)
@@ -85,6 +123,7 @@ def knife(key,o,a,stage,long=True):
     blade+=[(-10,-w),(6,-9),(7,9),(-14,w*.87),(-L*.85,w*.9),(-L+8,w*.64),(-L+2,w*.42),(-L,0),(-L+2,-w*.33)]
     flat('Blade',f(0,0,6),blade,2.55,'steel',.58,a)
     tube('Honed edge',[f(x,y+1.33,8.68) for x,y in blade[:-6]],.74,'fff5d6',n=5)
+    if long and stage in ('slice','serve'):caught_crumbs(f)
     flat('Tang',f(h*.5,0,6.5),rounded(h,22,8),2.2,'929692',.54,a)
     for z in [0,8.7]:flat('Scale',f(h*.5,0,z),rounded(h,21.6,8),6.5,'743823' if long else 'b36b35',1.9,a)
     box('Bolster',f(2,0,7.8),(13,23,14),'b6ad92',3,a)

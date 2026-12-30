@@ -10,7 +10,7 @@ def plate():
     profile=[(52,2),(74,2),(77,.5),(78,0),(82,0),(85,1),(87,3),(114,4),(121,5),
              (127,7),(139,12),(148,16),(151,18),(151.6,19.6),(151,21),(149.5,22),
              (147,22.3),(144,22),(140,21),(136,19.3),(128,14),(124,11.8),
-             (120,10.5),(116,10),(109,10),(80,10),(40,10)]
+             (123,10.55),(121,10),(109,10),(80,10),(40,10)]
     def petal(r,z,a):
         t=max(0,min(1,(r-119)/31))**1.5
         w=cos(12*a+.39)
@@ -19,7 +19,7 @@ def plate():
     skin('Petal dish',[[petal(r,z,i*pi/144)for i in range(288)]for r,z in profile],'porcelain',setting)
 plate()
 
-group('Tartine','手切欧包',setting,'serve',desc='取自木板上的蔓越莓核桃欧包，配开心果酱、鲜切无花果、碎果仁和薄荷。')
+group('Tartine','手切欧包',setting,'serve',desc='前片配酱和水果，后片露出蔓越莓与核桃。')
 root.rotation_euler.z=turn
 angle=-.115
 plated=at((*setting[:2],910),angle)
@@ -128,7 +128,8 @@ for a,L,w,ma,h in [(1.42,29,8,'fresh',9),(.27,23,6.3,'tip',4),(2.61,18,6,'tip',6
 def morsel(loc,d,a,ma):
     pts=[(cos(i*2*pi/6)*rv(.53,1.1),sin(i*2*pi/6)*rv(.64,1.12))for i in range(6)]
     rows=[[(x*d*s,y*d*s*.68,d*(z+.11*y*z))for x,y in pts]for z,s in [(0,.76),(.48,1.0),(.9,.53)]]
-    option(skin('Crushed nut',rows,ma,loc,(0,0,a),smooth=False),'spread:pistachioCream')
+    chip=option(skin('Crushed nut',rows,ma,loc,(0,0,a),smooth=False),'spread:pistachioCream')
+    if loc.z<911:chip['onPlate']=True
 for cx,cy,n in [(-77,8,7),(-25,-25,6),(48,14,5),(68,-27,6),(-76,-59,4),(75,-64,4),(82,-55,3)]:
     for i in range(n):
         x=cx+rv(-11,11);y=cy+rv(-7,7)

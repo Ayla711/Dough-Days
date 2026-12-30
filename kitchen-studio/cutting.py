@@ -4,7 +4,7 @@ def cutting(served=False):
     angle=.07
     place=at(anchor,angle)
     if served:
-        group('Remainder','木板上的余面包',anchor,'serve','取出第一片后，另外三片靠在一起，旁边留着余下的欧包。')
+        group('Remainder','木板上的余面包',anchor,'serve','取出第一片和第四片后，中间两片靠在一起，旁边留着余下的欧包。')
     else:
         group('Bread','手切蔓越莓核桃欧包',anchor,'slice',
               '四片欧包依次切向圆尾，切口的斜度、厚薄、气孔与馅料各有不同。')
@@ -26,7 +26,7 @@ def cutting(served=False):
     # Knife passes count from the exposed heel towards the smaller end.
     # Lifting the broad first piece removes support for the next one.
     # Settle the same linked meshes again, retaining their individual cuts.
-    layout=[(1,46,2,72),(2,91,-21,65),(3,142,-4,79)] if served else [
+    layout=[(1,46,2,72),(2,91,-21,65)] if served else [
         (0,24,-7,60),(1,78,2,72),(2,111,-21,65),(3,156,-4,79)]
     for index,x,y,yaw in layout:
         if served:
@@ -61,6 +61,7 @@ def cutting(served=False):
         if slices:
             assert lower>0 and clashes(pose(lower)[0]) and upper-lower<.012
         print('Cut',index+1,'pitch',round(upper,2))
+        obj['sliceBand']=index%2
         obj['pitch_degrees']=round(upper,3)
         obj.location=(place(*offset)-anchor)*.001
         obj.rotation_euler=(Matrix.Rotation(angle,3,'Z')@rotation).to_euler()

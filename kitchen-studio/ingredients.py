@@ -133,6 +133,8 @@ fresh_fig(5,29,-79,-1.09,15,22,13,.16,True)
 
 include('plate_crumbs.py')
 
+include('pair.py')
+
 def verify_toppings():
     """Test actual cut surfaces, including the non-default pairings."""
     import itertools
