@@ -6,33 +6,31 @@ def arrange_pair():
     root.users_collection[0].objects.link(rear)
     rear.parent=root
     rear['sliceBand']=1
-    rear['pitch_degrees']=0.
-    # The rear cut (local y=0) is the flat support. Keep the narrower
-    # shoulder towards the far rim, with the broad cut facing the diner.
-    rear.rotation_euler=(Matrix.Rotation(angle+rad(12),3,'Z')@
-                         Matrix.Rotation(-pi/2,3,'X')).to_euler()
-    rear.location=plated(6,24,0)*.001-root.location
-    b.context.view_layer.update()
     def vertices(obj):
         return [obj.matrix_basis@v.co*1000 for v in obj.data.vertices]
     def tree(obj,pts):
         return BVHTree.FromPolygons(pts,[tuple(t.vertices) for t in obj.data.loop_triangles],all_triangles=True)
     points=vertices(main)
-    # A hand-cut base has small undulations. Its lowest point sits
-    # on the flat well, not the nominal knife plane.
-    rear.location.z+=(10-min(v.z for v in vertices(rear)))*.001
-    b.context.view_layer.update()
+    # The far crust rides on the scalloped rim. Find a second point
+    # of support on that real surface while the near edge sits in the well.
+    dish=b.data.objects['Petal dish']
+    ceramic=tree(dish,vertices(dish))
+    rear.location=plated(-17,46,0)*.001-root.location
+    def seat(pitch):
+        rear.rotation_euler=(Matrix.Rotation(angle+rad(15),3,'Z')@
+                             Matrix.Rotation(pitch-pi/2,3,'X')).to_euler()
+        rear.location.z+=(10.002-min(v.z for v in vertices(rear)))*.001
+        return tree(rear,vertices(rear))
+    low,high=0.,rad(24)
+    assert ceramic.overlap(seat(low)) and not ceramic.overlap(seat(high))
+    for _ in range(15):
+        mid=.5*(low+high)
+        if ceramic.overlap(seat(mid)):low=mid
+        else:high=mid
+    support=seat(high)
     back=vertices(rear)
-    # Slide by the shortest distance that clears the upturned rim.
-    samples=[v for v in back if v.z<11]
-    shifts=sorted(((dx,dy) for dx in range(-18,19) for dy in range(-20,6)),
-                  key=lambda d:d[0]**2+1.4*d[1]**2)
-    dx,dy=next((dx,dy) for dx,dy in shifts if
-               all((v.x+dx)**2+(v.y+dy)**2<120.6**2 for v in samples))
-    rear.location+=V((dx,dy,0))*.001
-    b.context.view_layer.update()
-    back=vertices(rear)
-    support=tree(rear,back)
+    rear['pitch_degrees']=round(math.degrees(high),3)
+    print('End slice pitch',rear['pitch_degrees'])
     # Pivot about the actual straight section of the near crust. Solve
     # for the first surface contact, rather than guessing a stack height.
     axis=V((cos(angle),sin(angle),0))
@@ -68,5 +66,6 @@ def arrange_pair():
     main['pitch_degrees']=round(math.degrees(high),3)
     print('Paired slices, contact pitch',main['pitch_degrees'])
     b.context.view_layer.update()
-    assert not support.overlap(tree(main,vertices(main)))
+    face=tree(main,vertices(main))
+    assert not support.overlap(face) and not ceramic.overlap(face) and not ceramic.overlap(support)
 arrange_pair()

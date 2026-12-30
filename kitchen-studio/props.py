@@ -88,15 +88,15 @@ def caught_crumbs(f):
                              (-92,-6,13,9),(-76,-11,4,4),(-39,-11,7,5)]:
         marks=[]
         for i in range(count):
-            r=rv(1.06,1.79) if i==0 else rv(.18,.92)
+            r=rv(1.35,2.2) if i==0 else rv(.25,1.1)
             a=x+rv(-reach,reach)
             d=max(-11.4+r,y+rv(-2.9,5.7))
             if any(math.hypot(a-u,d-v)<r+w for u,v,w in marks):continue
             marks.append((a,d,r))
-            pts,polys=batches[rng.choice(['ffe6ad','efbd72','ffe6ad','ac5424'])]
+            pts,polys=batches['ac5424' if i==0 and x in (-183,-92,-76) else rng.choice(['ffe6ad','efbd72','ac5424'])]
             start=len(pts)
             n=6
-            h=r*rv(.37,.81)
+            h=r*rv(.51,.98)
             ring=[(r*cos(t)*rv(.68,1.41),r*sin(t)*rv(.32,.92)) for t in [j*pi/3+rv(-.23,.23) for j in range(n)]]
             for scale,rise in [(1,0),(.72,.64),(.33,1)]:
                 pts.extend(f(a+u*scale,d+v*scale,8.54+rise*h*rv(.82,1.08)) for u,v in ring)

@@ -344,13 +344,13 @@ export function paint(gltf,meta,scene,renderer){
        float brushed=along+.44*into+27.*dot(V,vec3(.93,.1,.05));
        float pane=smoothstep(-176.,-172.,brushed)*(1.-smoothstep(-146.,-144.,brushed))
                   +.65*stripe(brushed+139.,2.4,.84)+.51*stripe(brushed+67.,7.,2.);
-       float film=smoothstep(.44,.79,.41*patchy+.39*wipe+.2*fine);
+       float film=smoothstep(.39,.73,.41*patchy+.39*wipe+.2*fine);
        float run=smoothstep(-216.,-183.,along)*(1.-smoothstep(-45.,-6.,along));
-       float dust=run*(1.-smoothstep(3.,17.,into))*film;
+       float dust=run*(1.-smoothstep(4.,20.,into))*film;
        float grit=smoothstep(.58,.81,fine+.13*patchy);
        col*=1.-.13*(1.-smoothstep(3.,5.,into))*face;
        col+=face*vec3(.22,.21,.17)*pane*(.7+.3*light);
-       col=mix(col,vec3(.93,.696,.348),face*dust*min(1.,.34+1.16*grit));
+       col=mix(col,mix(vec3(.585,.286,.093),vec3(1.,.816,.455),grit),face*dust*min(1.,.55+grit));
        col+=vec3(.065,.057,.041)*face*dust*wipe;
      #endif
      #ifdef TURNED

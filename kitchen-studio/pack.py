@@ -80,7 +80,7 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         nodes={n['name']:n for n in scene['nodes']}
         assert 'Left slice 4' not in nodes
         assert 0<nodes['Served slice']['extras']['pitch_degrees']<38
-        assert nodes['End slice']['extras']['pitch_degrees']==0
+        assert 0<nodes['End slice']['extras']['pitch_degrees']<24
         assert any(n.get('extras',{}).get('edgeCrumb') for n in scene['nodes'])
         rest=[nodes['Left slice '+str(i)] for i in (2,3)]
         lean=[n['extras']['pitch_degrees'] for n in rest]
