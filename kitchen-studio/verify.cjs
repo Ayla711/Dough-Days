@@ -38,6 +38,7 @@ async function checkServingGap(bytes){
   const dish=frame(cam).invert().multiply(frame(root))
   const axis=Array.from({length:90},(_,i)=>[Math.cos(i*Math.PI/90),Math.sin(i*Math.PI/90)])
   const bounds=[0,1].map(()=>axis.map(()=>[Infinity,-Infinity]))
+  const outlines=[[],[]]
   const v=new T.Vector3()
   for(const i of root.children){
    const n=nodes[i],e=n.extras||{}
@@ -45,6 +46,7 @@ async function checkServingGap(bytes){
    const side=e.onToast?0:n.name==='End slice'||e.topping?.startsWith('second:')?1:-1
    if(side<0||e.onPlate||e.plateCrumb)continue
    const transform=dish.clone().multiply(frame(n))
+   const isBread=n.name==='Served slice'||n.name==='End slice'
    for(const prim of meshes[n.mesh].primitives){
     const a=accessors[prim.attributes.POSITION],b=bufferViews[a.bufferView]
     assert.equal(a.componentType,5126)
@@ -53,6 +55,7 @@ async function checkServingGap(bytes){
      const offset=start+j*(b.byteStride||12)
      v.set(bytes.readFloatLE(offset),bytes.readFloatLE(offset+4),bytes.readFloatLE(offset+8)).applyMatrix4(transform)
      if(perspective)v.divideScalar(-v.z)
+     if(!perspective&&isBread)outlines[side].push([v.x,v.y])
      for(let k=0;k<axis.length;k++){
       const d=v.x*axis[k][0]+v.y*axis[k][1],range=bounds[side][k]
       range[0]=Math.min(range[0],d)
@@ -60,6 +63,20 @@ async function checkServingGap(bytes){
      }
     }
    }
+  }
+  // Measure the two cuts in plan. The long flat edge spans almost the
+  // entire loaf within a narrow strip. A reversed crown cannot pass.
+  if(!perspective){
+   const angle=126*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+   const span=a=>Math.max(...a)-Math.min(...a)
+   const widths=outlines.map(points=>{
+    const u=points.map(([x,y])=>x*c+y*s),h=points.map(([x,y])=>y*c-x*s)
+    const sole=Math.min(...h),width=span(u)
+    assert(span(u.filter((_,i)=>h[i]<sole+.005))>.76*width,'Heel facing the wrong way')
+    return width
+   })
+   assert(Math.min(...widths)>.94*Math.max(...widths),'Plated slices differ in width')
+   console.log('Aligned heel widths in mm',widths.map(w=>(w*1000).toFixed(1)))
   }
   const [p,q]=bounds
   const gap=Math.max(...p.map(([lo,hi],k)=>Math.max(lo-q[k][1],q[k][0]-hi)))
@@ -328,14 +345,14 @@ async function checkServingGap(bytes){
         await image.decode()
         const ctx=document.createElement('canvas').getContext('2d')
         // Register the same leaf in the two macro shots. The projected
-        // blade axis changes from -39° to +20° and the footprint shrinks
-        // by about 10% in area. Keep the archival samples at native size.
+        // blade axis changes from -39° to +46° and the footprint shrinks
+        // by about 21% in area. Keep the archival samples at native size.
         if(index===2){
           ctx.imageSmoothingEnabled=false
           ctx.translate(30.5,27)
-          ctx.rotate(-Math.PI/3)
-          ctx.scale(1/.95,1/.95)
-          ctx.drawImage(image,-784,-552)
+          ctx.rotate(-85*Math.PI/180)
+          ctx.scale(1/.89,1/.89)
+          ctx.drawImage(image,-690,-381)
         }else ctx.drawImage(image,663,299,61,54,0,0,61,54)
         const {data}=ctx.getImageData(0,0,61,54)
         // The window shadow scales both the ink brightness and the green
