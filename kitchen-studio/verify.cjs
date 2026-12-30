@@ -96,6 +96,27 @@ async function checkServingGap(bytes){
  }
 }
 ;(async()=>{
+ const {flours,pastes,bits,section,readBake,encodeBake,initial}=require('./batch.cjs')
+ const kinds=Object.keys(bits)
+ assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,9,7])
+ const pairs=[[],...kinds.map(id=>[id]),...kinds.flatMap((a,i)=>kinds.slice(i+1).map(b=>[a,b]))]
+ let count=0
+ for(const selected of pairs){
+  assert.deepEqual(section('crumbLoaf',selected),section('crumbBack',selected))
+  assert.deepEqual(section('crumbFront',selected),section('crumbPass1',selected))
+  for(let cut=1;cut<=4;cut++){
+   const {pieces}=section('crumbPass'+cut,selected)
+   assert.deepEqual(new Set(pieces.map(p=>p.kind)),new Set(selected))
+   assert(pieces.every(p=>p.a>0&&p.b>0))
+  }
+  for(const flavour in flours)for(const paste in pastes){
+   const state={flavour,paste,bits:selected}
+   assert.deepEqual(readBake(new URLSearchParams(encodeBake(state))),state)
+   count++
+  }
+ }
+ assert.deepEqual(readBake(new URLSearchParams('flavour=bad&paste=bad&bits=walnuts,walnuts,unknown,chips,olives')),{...initial,bits:['walnuts','chips']})
+ console.log(count,'bake combinations and five shared knife planes checked')
  await checkBouquet()
  const {choices,recipes}=require('./menu.cjs')
  const {servingModel}=await import('./toppings.js')
@@ -223,6 +244,7 @@ async function checkServingGap(bytes){
  const [file]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
  const out=fs.readFileSync(await file.path()),end=20+out.readUInt32LE(12)
  assert.equal(out.readUInt32LE(8),out.length)
+ await file.delete()
  const doc=JSON.parse(out.subarray(20,end))
  assert.equal(doc.buffers[0].byteLength+end+8,out.length)
  const extras=doc.scenes[doc.scene||0].nodes.map(i=>doc.nodes[i]).filter(n=>n.extras?.finish)
@@ -309,6 +331,46 @@ async function checkServingGap(bytes){
  assert(await p.isDisabled('#later'))
  await p.click('#earlier');await frame('all','round','Round')
  await p.setViewportSize({width:1172,height:823})
+ // Follow one edited loaf through the two prep tools, export and plate.
+ await p.click('[data-step=fill]');await frame('A','fill')
+ await p.waitForSelector('canvas[data-layer="spread"]')
+ assert(await p.isHidden('#bits'))
+ assert.equal(await p.locator('#flavour option').count(),6)
+ assert.equal(await p.locator('#paste option').count(),9)
+ await p.selectOption('#flavour','matcha')
+ await p.selectOption('#paste','cheese')
+ await p.click('[data-layer=sprinkle]')
+ await p.click('#clearBits')
+ assert(p.url().includes('bits=none'))
+ await p.check('#bits input[value=cranberries]')
+ await p.check('#bits input[value=pistachios]')
+ assert.equal(await p.locator('#bits input:disabled').count(),5)
+ const expectedBake={flavour:'matcha',paste:'cheese',bits:['cranberries','pistachios']}
+ const confirmBake=async()=>{
+  await p.waitForFunction(expected=>document.querySelector('canvas').dataset.batch===JSON.stringify(expected),expectedBake)
+  assert.deepEqual(readBake(new URLSearchParams(new URL(p.url()).hash.slice(1))),expectedBake)
+ }
+ await confirmBake()
+ const [bakeFile]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
+ const baked=fs.readFileSync(await bakeFile.path())
+ const bakedDoc=JSON.parse(baked.subarray(20,20+baked.readUInt32LE(12)))
+ assert.equal(baked.readUInt32LE(8),baked.length)
+ assert.deepEqual(bakedDoc.scenes[0].extras.bake,expectedBake)
+ const sheet=bakedDoc.nodes.find(n=>n.name==='Sheet')
+ assert.deepEqual(sheet.children.map(i=>bakedDoc.nodes[i].extras?.filling).filter(Boolean),['smear','scatter'])
+ for(const name of ['tex_crumbLoaf','tex_crumbFront','tex_crumbPass1']){
+  const map=bakedDoc.materials.find(m=>m.name===name).pbrMetallicRoughness.baseColorTexture.index
+  assert.equal(bakedDoc.images[bakedDoc.textures[map].source].mimeType,'image/png')
+ }
+ await bakeFile.delete()
+ await p.click('[data-step=slice]');await frame('A','slice');await confirmBake()
+ await p.click('[data-step=serve]');await frame('C','serve');await confirmBake()
+ assert.equal(await p.inputValue('#spread'),'pistachioCream')
+ await p.selectOption('#recipe','Chocolate')
+ await confirmBake()
+ assert.equal(await p.inputValue('#paste'),'cheese')
+ await fit()
+ console.log('Filling tools, mixed recipe, export and independent serving checked')
  await p.goto(local('Kitchen.html')+'?shadows=classic#stage=rise&view=B')
  await frame('B')
  const classic=await swatch()
@@ -325,6 +387,9 @@ async function checkServingGap(bytes){
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
  assert.equal(await p.locator('#roll a').count(),56)
+ await p.selectOption('#jump','B-fill')
+ await p.waitForSelector('a#model[href*="flavour=matcha&paste=cheese"]')
+ await p.selectOption('#jump','Camomile')
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())

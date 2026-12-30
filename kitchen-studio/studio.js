@@ -23,11 +23,17 @@ async function start(){
  const canvas=renderer.domElement;display.prepend(canvas)
  const loader=new GLTFLoader()
  const embedded=$('#stages')
- let data=null
+ let data=null,entries
+ async function unpack(text,codec){
+  const packed=Uint8Array.from(atob(text),c=>c.charCodeAt(0))
+  if(!codec)return packed.buffer
+  const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream(codec))
+  return new Response(stream).arrayBuffer()
+ }
  if(embedded){
-  const packed=Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0))
-  const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream(embedded.dataset.codec))
-  data=await new Response(stream).arrayBuffer()
+  entries=JSON.parse($('#exports').textContent)
+  data=await unpack(embedded.textContent,embedded.dataset.codec)
+  for(const entry of Object.values(entries))entry.header=new Uint8Array(await unpack(entry.header,entry.codec))
  }
  const full=data?URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})):'stages.glb'
  // The offline kit reuses the full model's unmodified vertex and image
@@ -36,9 +42,9 @@ async function start(){
  function modelLink(name){
   if(!data||name==='stages.glb')return name==='stages.glb'?full:name
   if(!localModels.has(name)){
-   const entry=JSON.parse($('#exports').textContent)[name]
+   const entry=entries[name]
    const bytes=new Uint8Array(entry.size)
-   bytes.set(Uint8Array.from(atob(entry.header),c=>c.charCodeAt(0)))
+   bytes.set(entry.header)
    for(const [src,dst,n] of entry.copies)bytes.set(new Uint8Array(data,src,n),dst)
    localModels.set(name,URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'})))
   }

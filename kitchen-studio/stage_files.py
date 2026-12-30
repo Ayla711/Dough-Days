@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import zlib
 
 FILES = ('Dough-Days.glb', 'Dough-Days-Serve.glb')
 LABEL = b'<script type="application/json" id="exports">'
@@ -36,8 +37,9 @@ def index(folder):
                 copies[-1][2] += n
             else:
                 copies.append([source, i, n])
-        header = base64.b64encode(data[:copies[0][1]]).decode('ascii')
-        result[name] = dict(header=header, size=len(data), copies=copies,
+        # Compress the repeated node/accessor names before base64 encoding.
+        header = base64.b64encode(zlib.compress(data[:copies[0][1]], 9)).decode('ascii')
+        result[name] = dict(header=header, codec='deflate', size=len(data), copies=copies,
                             sha=hashlib.sha256(data).hexdigest())
     return result
 
@@ -49,6 +51,8 @@ def exports(html, full):
         info = entries[name]
         data = bytearray(info['size'])
         header = base64.b64decode(info['header'], validate=True)
+        if info.get('codec') == 'deflate':
+            header = zlib.decompress(header)
         data[:len(header)] = header
         for source, dest, n in info['copies']:
             data[dest:dest+n] = full[source:source+n]
