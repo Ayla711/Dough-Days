@@ -122,7 +122,7 @@ async function start(){
    $('#detail').append(strong,'拖动旋转，查看瓶口顶面与下方透明卷边。')
    return
   }
-  const dims=bounds[k].getSize(V())
+  const dims=bounds[owner(k)].getSize(V())
   $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
  }
  function updatePlate(){
