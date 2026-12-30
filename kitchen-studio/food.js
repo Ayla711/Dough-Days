@@ -148,7 +148,19 @@ export const fruitFlesh=`
      // golden kernels and their dark wells attached even in shade.
      vec2 st=uv/vec2(96.,60.);
      vec3 paint=texture2D(berryColour,st).rgb;
-     vec2 daub=st+vec2(pulp-.5,grain-.5)*vec2(.005,.004);
+     // The broken window shapes are authored at the plate camera. Bend
+     // them in the skin's tangent frame using the actual relief of each
+     // pit, and move the reflection independently of the painted seeds.
+     vec3 hull=normalize(berryHull);
+     vec3 T=normalize(berryAxis-hull*dot(berryAxis,hull));
+     vec3 B=normalize(cross(hull,T));
+     vec3 slope=N-hull;
+     vec3 rest=normalize(ray+normalize(vec3(.59,.67,.45)));
+     vec3 bend=3.25*slope+7.6*(rest-hv);
+     vec2 shift=vec2(dot(bend,T),dot(bend,B));
+     vec2 daub=st+(shift+vec2(pulp-.5,grain-.5)*vec2(.35,.19))/vec2(96.,60.);
+     // Preserve the ink silhouette without tracing the inside of every pit.
+     formN=normalize(mat3(viewMatrix)*mix(hull,N,.22));
      float ink=texture2D(berryLight,daub).r;
      float tilt=ndl+.23*(pulp-.48)+.115*(grain-.45);
      float shade=1.-smoothstep(.19,.37,tilt);
@@ -157,14 +169,17 @@ export const fruitFlesh=`
      col*=mix(.81,1.,ddLight)*(.92+.11*grain+.065*pulp+.079*dust);
      col+=vec3(.24,.058,.056)*blush*shade*smoothstep(.18,.46,pulp);
      col+=vec3(.055,.018,.012)*smoothstep(.63,.8,tilt);
-     float glass=smoothstep(.39,.86,spec+.05*(grain-.48));
-     float white=smoothstep(.008,.965,ink)*mix(.26,1.,glass)*(.39+.61*sun);
+     col*=1.+.62*dot(slope,ray);
+     float glass=smoothstep(.36,.86,spec+.05*(grain-.48));
+     float white=smoothstep(.008,.965,ink)*mix(.06,1.,glass)*(.39+.61*sun);
      float haze=textureLod(berryLight,daub,3.9).r;
      white=mix(white,textureLod(berryLight,daub,2.25).r*glass,.16);
+     white*=smoothstep(.32,.73,spec)*(1.-.89*smoothstep(.18,.41,paint.g));
      col+=vec3(.40,.22,.184)*haze*glass;
      col=mix(col,vec3(1.12,1.025,.981),white);
      // A thin second reflection follows the turning edge of the fruit.
      gleam=.53*shoulder*smoothstep(.47,.65,grain)*smoothstep(.52,.8,pulp);
+     gleam+=.55*smoothstep(.989,.999,spec)*smoothstep(.048,.15,length(slope))*sun;
      edge=.35;
    #elif defined(BERRYSKIN)
        vec2 field=uv/vec2(6.86,5.85);

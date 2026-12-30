@@ -1,4 +1,4 @@
-import {strawberryPaint} from './berry.js'
+import {strawberryPaint,sculptSkin} from './berry.js'
 import {finishing} from './finishing.js'
 import {freshCuts} from './food.js'
 import {breakfast,decorate} from './breakfast.js'
@@ -63,6 +63,7 @@ export function paint(gltf,meta,scene,renderer){
    const rail=joint&&['sage','recess','stone'].includes(slot)&&g.attributes.edgeSize.getX(0)>g.attributes.edgeSize.getY(0)
    const batchId=rail?slot+'-cross':joint?slot+'-joinery':slot
    const topping=o.userData.topping||o.parent.userData.topping
+   if(slot==='berrySkin'&&topping==='garnish:strawberry')g=sculptSkin(g)
    const bucket=topping?batchId+'|'+topping:batchId
    if(!by.has(bucket))by.set(bucket,{src:mat,items:[],joint,topping,slot:batchId})
    const batch=by.get(bucket)
@@ -152,6 +153,10 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     #ifdef CUT_FRUIT
     attribute vec2 foodUV;varying vec2 cutUv;
+    #ifdef WHOLE_BERRY
+    attribute vec3 hullNormal,skinAxis;
+    varying vec3 berryHull,berryAxis;
+    #endif
     #endif
     #ifdef RAW
     attribute vec2 fold;varying vec2 tuck;
@@ -167,6 +172,9 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef WHOLE_BERRY
+    berryHull=hullNormal;berryAxis=skinAxis;
+    #endif
     #ifdef MAPLE
     stream=section;axis=pourAxis;
     #endif
@@ -210,6 +218,7 @@ export function paint(gltf,meta,scene,renderer){
       #endif
       #ifdef WHOLE_BERRY
        uniform sampler2D berryColour,berryLight;
+       varying vec3 berryHull,berryAxis;
       #endif
       uniform float sheetScale;
       #ifdef JOINERY

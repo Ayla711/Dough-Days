@@ -1,7 +1,7 @@
 // Fruit surface coordinates in mm, measured from the tip of the mesh.
 // Unroll the shoulder to draw points and knife-thin shapes between its
 // seed beds. The two maps wrap at the same meridian.
-import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
+import {BufferAttribute,BufferGeometry,Vector3,CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
 
 const glints=[
   'M21 46 Q24.5 45.8 25.21 44.65 L24.81 45.48 Q23.8 46.3 21 46 Z',
@@ -55,11 +55,24 @@ function fill(c,color,d){
  c.fillStyle=color
  c.fill(new Path2D(d))
 }
+const seedAngle=(x,y,tilt)=>tilt-.25+.24*Math.cos(x*.8+y)
+function kernels(){
+ const result=pits.slice()
+ // Smaller kernels beyond the turning edge and around the underside.
+ for(let row=0;row<6;row++){
+  const count=row<1?5:8
+  for(let j=0;j<count;j++){
+   const v=Math.sin(2.87*j+row*5)
+   result.push([38+(j+.6+.24*v)*56/count,9+6.9*row+1.73*v,.86+.16*v,.34*v,.085])
+  }
+ }
+ return result
+}
 function seed(c,light,[x,y,k,tilt,gold]){
  for(const layer of [c,light]){
   layer.save()
   layer.translate(x,y)
-  layer.rotate(tilt-.25+.24*Math.cos(x*.8+y))
+  layer.rotate(seedAngle(x,y,tilt))
   layer.scale(.88*k,(.7+.13*Math.sin(y+2*x))*k)
  }
  // A bevel of translucent pulp, a tapered dark upper lip and a warm pip.
@@ -102,18 +115,107 @@ export function strawberryPaint(){
      [29.3,34,.21],[26.1,25,.17],[10.1,35.1,.22],[29,27,.3],[28.7,18,.23]]){
   light.beginPath();light.ellipse(u,v,r,r*1.4,.38,0,2*Math.PI);light.fill()
  }
- for(const pit of pits)seed(c,light,pit)
+ for(const pit of kernels())seed(c,light,pit)
  // The well crossing the wrapping meridian continues into the other side.
  seed(c,light,[96.38,33.63,.68,.12,0])
- // Smaller kernels beyond the turning edge and around the underside.
- for(let row=0;row<6;row++){
-  const count=row<1?5:8
-  for(let j=0;j<count;j++){
-   const v=Math.sin(2.87*j+row*5)
-   seed(c,light,[38+(j+.6+.24*v)*56/count,9+6.9*row+1.73*v,.86+.16*v,.34*v,.085])
-  }
- }
  const skin=texture(c)
  skin.colorSpace=SRGBColorSpace
  return {berryColour:{value:skin},berryLight:{value:texture(light)}}
+}
+
+// Densify only the whole berry. Each kernel has a shallow socket, a
+// displaced lip and a raised centre in the same coordinates as the paint.
+// Keep the smooth hull normal for the curvature of the window reflection.
+export function sculptSkin(base){
+ const {position,normal,foodUV}=base.attributes
+ const rows=new Map()
+ for(let i=0;i<position.count;i++){
+  const u=foodUV.getX(i),v=1-foodUV.getY(i)
+  if(!rows.has(v))rows.set(v,[])
+  rows.get(v)[u/2]=i
+ }
+ const levels=[...rows.keys()].sort((a,b)=>a-b)
+ const source=levels.map(v=>rows.get(v))
+ // strawberry.py exports a closed ring, including the duplicate UV seam.
+ const n=source[1].length-1,sub=6,w=n*sub,h=(levels.length-1)*sub
+ if(n!==48||source.some(row=>row.length!==n+1||row.includes(undefined)))
+  throw new Error('Expected complete strawberry meridians')
+ const p=new Float32Array(3*(w+1)*(h+1)),uv=new Float32Array(2*(w+1)*(h+1))
+ const normals=new Float32Array(p.length),indices=[]
+ const a=new Vector3(),b=new Vector3(),d=new Vector3(),e=new Vector3(),dir=new Vector3(),vtx=new Vector3()
+ for(let j=0;j<=h;j++){
+  const y=Math.min(levels.length-2,Math.floor(j/sub)),s=j/sub-y
+  const v=levels[y]*(1-s)+levels[y+1]*s
+  for(let i=0;i<=w;i++){
+   const x=Math.min(n-1,Math.floor(i/sub)),t=i/sub-x,k=j*(w+1)+i
+   const interp=(data,result)=>{
+    a.fromBufferAttribute(data,source[y][x]);b.fromBufferAttribute(data,source[y][x+1])
+    d.fromBufferAttribute(data,source[y+1][x]);e.fromBufferAttribute(data,source[y+1][x+1])
+    result.copy(a).lerp(b,t).lerp(d.lerp(e,t),s)
+   }
+   interp(position,vtx)
+   interp(normal,dir);dir.normalize()
+   vtx.toArray(p,k*3);dir.toArray(normals,k*3)
+   uv[2*k]=96*i/w;uv[2*k+1]=1-v
+   if(i<w&&j<h)indices.push(k,k+1,k+w+2,k,k+w+2,k+w+1)
+  }
+ }
+ for(let i=1;i<w-1;i++){
+  indices.push(0,i+1,i,h*(w+1),h*(w+1)+i,h*(w+1)+i+1)
+ }
+ const g=new BufferGeometry()
+ g.setIndex(indices)
+ g.setAttribute('position',new BufferAttribute(p,3))
+ g.setAttribute('foodUV',new BufferAttribute(uv,2))
+ g.setAttribute('hullNormal',new BufferAttribute(normals,3))
+ // Smooth azimuth axis for moving highlights. Use the neighbouring
+ // meridians of the undeformed shell even at a grazing view.
+ const tangents=new Float32Array(p.length)
+ for(let j=0;j<=h;j++){
+  const row=j*(w+1)
+  for(let i=0;i<=w;i++){
+   a.fromArray(p,3*(row+(i+1)%w))
+   b.fromArray(p,3*(row+(i+w-1)%w))
+   a.sub(b).normalize().toArray(tangents,3*(row+i))
+  }
+ }
+ g.setAttribute('skinAxis',new BufferAttribute(tangents,3))
+ g.computeVertexNormals()
+ const facets=g.attributes.normal.array.slice()
+ const wells=kernels().map(([x,y,k,tilt])=>{
+  const angle=seedAngle(x,y,tilt)
+  return {x,y,k,cs:Math.cos(angle),sn:Math.sin(angle)}
+ })
+ for(let i=0;i<uv.length/2;i++){
+  const u=uv[2*i],v=1-uv[2*i+1]
+  let lift=0
+  for(const {x,y,k,cs,sn} of wells){
+   const dy=v-y
+   if(Math.abs(dy)>3)continue
+   const dx=u-x-96*Math.round((u-x)/96)
+   if(Math.abs(dx)>3)continue
+   const r=((cs*dx+sn*dy)**2*1.33+(.78*(cs*dy-sn*dx))**2)/(k*k)
+   lift+=k*(.074*Math.exp(-.66*r)-.335*Math.exp(-1.8*r)+.173*Math.exp(-6.5*r))
+  }
+  // Keep the contact patch still. A very slight swell breaks up the
+  // surface between seeds without moving the tip or the collar.
+  const fade=Math.max(0,Math.min(1,(p[3*i+1]-.9102)*320,v*.26,(levels.at(-1)-v)*.2))
+  lift+=.046*Math.sin(.91*u+.26*v)*Math.sin(v*.76-.19*u)*Math.sin(Math.PI*u/96)
+  for(let l=0;l<3;l++)p[3*i+l]+=normals[3*i+l]*lift*fade*.001
+ }
+ g.computeVertexNormals()
+ const raised=g.attributes.normal
+ for(let i=0;i<raised.count;i++){
+  const k=3*i
+  dir.fromArray(normals,k).add(a.fromBufferAttribute(raised,i).sub(b.fromArray(facets,k))).normalize()
+  raised.setXYZ(i,dir.x,dir.y,dir.z)
+ }
+ // Average both sides of the UV seam, which have only one-sided slopes.
+ for(let j=0;j<=h;j++){
+  const i=j*(w+1)
+  dir.fromBufferAttribute(raised,i).add(a.fromBufferAttribute(raised,i+w)).normalize()
+  raised.setXYZ(i,dir.x,dir.y,dir.z)
+  raised.setXYZ(i+w,dir.x,dir.y,dir.z)
+ }
+ return g
 }
