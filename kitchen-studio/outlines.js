@@ -4,6 +4,9 @@ import {freshCuts,spreads} from './food.js'
 // inherit the parent area so a texture cannot sprout a second outline.
 export function areas(key, name) {
  const base=[0,1,0,0], body=[1,0,0,0], seam=[1,0,1,0], detail=[1,0,1,1]
+ // Crumb and pale inner crust have a soft join. Keep the dark nib at
+ // the actual outer shell where the knife plane turns away.
+ if(name.startsWith('tex_crumb'))return [1,0,.46,0]
  if(name==='tex_dough')return body
  switch(key){
   case 'Board': case 'RestKnead': case 'RestRise': case 'RestServe':
@@ -19,7 +22,7 @@ export function areas(key, name) {
   case 'PotLid': return name==='brass' ? seam : body
   case 'Bread': case 'Remainder':
    if(!name.startsWith('tex_'))return base // crumbs sit on the board
-   return name==='tex_country' ? body : seam
+   return body
   case 'Butter':
    return name==='dish' ? base : name==='block' ? body : seam
   case 'Tea':
@@ -34,7 +37,6 @@ export function areas(key, name) {
    if(freshCuts.includes(name))return detail
    if(name==='figSkin')return detail
    if(name==='tex_honeyfig'||name==='pith')return [1,0,0,1]
-   if(name.startsWith('tex_crumb'))return seam
    if(['nut','kernel','crumbGold','shell'].includes(name))return body
    return [0,0,0,0]
   case 'Spreader': case 'KnifeSlice': case 'KnifeKnead': case 'BreadKnife': case 'KnifeServe':
