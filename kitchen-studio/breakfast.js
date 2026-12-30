@@ -49,7 +49,7 @@ export const decorate = `
     // Glaze pools just under the rim. The painted frieze bends along the
     // twelve lobes, one fine brush stem and two tapering leaves per repeat.
     float phi=12.*a+.39,crest=cos(phi);
-    float b=r-(1.93*crest-.24*cos(2.*phi)+.24*sin(3.*a))*pow(clamp((r-119.)/31.,0.,1.),1.5);
+    float b=r-(1.93*crest-.24*cos(2.*phi)+.24*sin(3.*a))*pow(clamp((r-128.)/22.,0.,1.),1.5);
     b+=.122*jitter.y;
     float lip=smoothstep(147.7,148.37,b)*smoothstep(15.,20.,h);
     float fine=stripe(b-145.5,.46+.15*jitter.x,pixelMm*.65);
