@@ -1,3 +1,4 @@
+import {miseShader} from './mise.js'
 import {strawberryPaint,sculptSkin} from './berry.js'
 import {finishing} from './finishing.js'
 import {freshCuts} from './food.js'
@@ -16,7 +17,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
+ const u={bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  const lift=new T.Matrix4().set(...meta.parts.Tartine.lift.flat())
  const flat=lift.clone().invert(),companion=new T.Matrix4().set(...meta.parts.Tartine.companion.flat()).invert(),identity=new T.Matrix4()
  gltf.scene.updateMatrixWorld(true)
@@ -76,13 +77,18 @@ export function paint(gltf,meta,scene,renderer){
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
   })
+  if(key==='Sheet'){
+   for(const slot of ['smear','scatter']){
+    by.set(slot,{src:{name:slot,color:new T.Color(0xffffff),map:null,userData:{}},slot,prep:true})
+   }
+  }
   if(key==='Tartine'){
    for(const [slot,color] of [['maple',0xc46a13],['powder',0xfff9ed]]){
     by.set(slot,{src:{name:slot,color:new T.Color(color),map:null,userData:{}},slot,finish:slot})
    }
   }
-  for(const {src,items,joint,topping,slot,finish,band,tilted} of by.values()){
-   const geo=finish?new T.BufferGeometry():mergeGeometries(items),name=src.name,glass=name==='glass'
+  for(const {src,items,joint,topping,slot,finish,band,tilted,prep} of by.values()){
+   const geo=finish||prep?new T.BufferGeometry():mergeGeometries(items),name=src.name,glass=name==='glass'
    // Blend only the near wall of the syrup. Double-sided translucency
    // paints the same liquid twice and darkens the thin hanging threads.
    const clear=glass||finish==='maple'
@@ -94,6 +100,7 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Camomile')weight=.49
    if(/wheat|efd49b|dabe82/.test(name))weight=.13
    const defs=mat.defines={...mat.defines}
+   if(slot==='scatter'){defs.SCATTER=1;mat.vertexColors=true}
    const original=tilted?flat:topping?.startsWith('second:')?companion:identity
    const area=areas(key,slot)
    if(band)defs.CUT_ID=band
@@ -242,7 +249,7 @@ export function paint(gltf,meta,scene,renderer){
       ${timberMotion}
       ${pen}
       uniform vec3 ray,halfBlock,foot;
-      uniform float weight,glaze,kind;
+      uniform float weight,glaze,kind,bran;
       uniform float tableHeight;uniform vec4 area;uniform sampler2D flowerShade;
       #ifdef BUTTER
       varying vec3 localBlock;
@@ -434,6 +441,7 @@ export function paint(gltf,meta,scene,renderer){
        col=vec3(1.1,.96,.78);
      #endif
      ${rawDough}
+     ${miseShader}
      ${casserole}
      ${millwork}
      ${decorate}
@@ -543,6 +551,8 @@ export function paint(gltf,meta,scene,renderer){
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
+   mesh.userData.surface=slot
+   if(prep){mesh.visible=false;mat.shadowSide=T.DoubleSide}
    if(tilted){
     // Use the recipe frame for drizzle and individual sugar grains.
     mesh.userData.flatPosition=geo.attributes.position.clone().applyMatrix4(flat)
@@ -581,5 +591,5 @@ export function paint(gltf,meta,scene,renderer){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,dress,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,bran:u.bran,focus:u.focus,pixelSize:u.pixelSize}
 }

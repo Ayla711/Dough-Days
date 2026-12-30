@@ -82,10 +82,17 @@ export const rawDough = `
    float patches=smoothstep(.57,.805,cloud+.20*dust+.28*specks-.24*pinch+.039*stretch);
    vec3 doughColour=diffuseColor.rgb;
    #ifdef FRESH
-     doughColour=mix(vec3(.893,.707,.456),doughColour,.29);
+     doughColour=mix(vec3(.893,.707,.456)*diffuse,doughColour,.29);
    #elif defined(TAUT)
-     doughColour=mix(vec3(.895,.701,.442),doughColour,.68);
+     doughColour=mix(vec3(.895,.701,.442)*diffuse,doughColour,.68);
    #endif
+   if(bran>0.){
+     // Dark sesame flecks and longer, flatter amber shards of wheat husk.
+     vec3 axes=vec3(q.x+.4*q.z,q.y,q.z-.4*q.x);
+     float fleck=bloom(axes*(bran>1.5?vec3(.37,1.2,.99):vec3(.92,1.,.72)));
+     float stain=smoothstep(.72,.87,fleck+.08*dust)*(1.-smoothstep(.72,1.72,stepMM));
+     doughColour*=1.-(bran>1.5?vec3(.38,.57,.68):vec3(.73,.79,.78))*stain;
+   }
    doughColour=mix(doughColour,flourTint,flour*patches);
    col=doughColour*milk*(1.+noise+.072*stretch);
    col*=1.-vec3(.195,.263,.329)*pinch;

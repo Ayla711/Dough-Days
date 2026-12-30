@@ -7,6 +7,8 @@ export function areas(key, name) {
  // Crumb and pale inner crust have a soft join. Keep the dark nib at
  // the actual outer shell where the knife plane turns away.
  if(name.startsWith('tex_crumb'))return [1,0,.46,0]
+ if(name==='smear')return [1,0,.56,0]
+ if(name==='scatter')return detail
  if(name==='tex_dough')return body
  switch(key){
   case 'Board': case 'RestKnead': case 'RestRise': case 'RestServe':

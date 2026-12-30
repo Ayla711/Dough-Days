@@ -1,3 +1,6 @@
+import {bakeMenu} from './bakeMenu.js'
+import {fillSheet} from './mise.js'
+import {crumbPainter} from './cutFill.js'
 import {toppings,servingModel} from './toppings.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -8,8 +11,8 @@ const $=q=>document.querySelector(q),$$=q=>Array.from(document.querySelectorAll(
 const V=(...v)=>new T.Vector3(...v),world=([x,y,z])=>V(x,z,-y)
 const states=['Fresh','Knead','Press','Rolling','Sheet','Fold','Roll','Rise','Round','Oval']
 const stageKey=Object.fromEntries(states.map(k=>[k.toLowerCase(),k]))
-Object.assign(stageKey,{serve:'Tartine',slice:'Bread'})
-const family=key=>['rise','round','oval'].includes(key)?'rise':['slice','serve'].includes(key)?key:'fresh'
+Object.assign(stageKey,{fill:'Sheet',serve:'Tartine',slice:'Bread'})
+const family=key=>['rise','round','oval'].includes(key)?'rise':['fill','slice','serve'].includes(key)?key:'fresh'
 const dough=document.querySelector('#dough')
 const display=$('#display'),select=$('#objects')
 async function start(){
@@ -41,11 +44,31 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1534').then(r=>r.json()),data||fetch('stages.glb?v=1534').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1535').then(r=>r.json()),data||fetch('stages.glb?v=1535').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
- const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
- states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
+ const order=states.map(k=>k.toLowerCase())
+ order.splice(order.indexOf('fold'),0,'fill')
+ order.forEach((id,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+(id==='fill'?'铺馅':meta.parts[stageKey[id]].title),id)))
+ const fill=fillSheet(groups.Sheet),crumb=crumbPainter(groups)
+ const bake=bakeMenu(()=>{
+  applyBake()
+  describe(part||stageKey[step])
+  relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  writeRoute();draw()
+ })
+ function applyBake(layer){
+  bake.sync(step,layer)
+  const choice=bake.state
+  bran.value=choice.flavour==='wheat'?2:choice.flavour==='sesame'?1:0
+  fill(choice,step==='fill'?bake.phase:null)
+  crumb.apply(choice)
+  const filling=step==='fill'
+  meta.parts.Sheet.title=filling?'铺馅 · '+(bake.phase==='spread'?'抹酱':'撒料'):'擀薄铺开'
+  const label=select.querySelector('option[value="Sheet"]')
+  if(label)label.textContent=meta.parts.Sheet.title
+ }
  const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[68,56,.383,.271],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const berries=new Map([
@@ -71,6 +94,8 @@ async function start(){
    if(arrows.visible){renderer.autoClear=false;renderer.clearDepth();renderer.render(arrows,cam);renderer.autoClear=true}
    const a=cam.position.clone().sub(ctrl.target).normalize()
    $('#angle').textContent='俯角 '+Math.round(180/Math.PI*Math.asin(a.y))+'°'
+   canvas.dataset.batch=JSON.stringify(bake.state)
+   canvas.dataset.layer=step==='fill'?bake.phase:''
    canvas.dataset.recipe=menu.id
    canvas.dataset.finishes=menu.decorations.map(m=>m.userData.finish).join(',')
    canvas.dataset.part=part||'';canvas.dataset.ready=view+'-'+step
@@ -112,6 +137,10 @@ async function start(){
   select.value=k
   $('#detail').replaceChildren()
   const strong=document.createElement('strong');strong.textContent=obj.title
+  if(step==='fill'&&k==='Sheet'){
+   $('#detail').append(strong,bake.phase==='spread'?'选一种酱料，留出边缘。点击「② 撒料」添加果仁或果干。':bake.label+'。点击下一步折起面皮，或直接查看切片。')
+   return
+  }
   if(berries.has(k)){
    strong.textContent=berries.get(k).title
    $('#detail').append(strong,k==='Berry'?'拖动旋转，查看果肩、籽窝和翻卷的萼片。':'拖动旋转，查看果粉、露出的果皮和星形果脐。')
@@ -123,7 +152,7 @@ async function start(){
    return
   }
   const dims=bounds[owner(k)].getSize(V())
-  $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
+  $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),['Bread','Remainder','Tartine'].includes(owner(k))?bake.label+'。':'',obj.info)
  }
  function updatePlate(){
   dress(menu.finishes)
@@ -146,25 +175,26 @@ async function start(){
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  })
  function writeRoute(){
-  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view)+(step==='serve'?menu.hash:''))
+  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view)+(step==='serve'?menu.hash:'')+bake.hash(step))
  }
- function go(stage='rise',v='B',id=null){
+ function go(stage='rise',v='B',id=null,layer=null){
   if(!stageKey[stage])stage='rise'
   if(!meta.views[v]&&v!=='table')v='B'
   if(id&&!Object.hasOwn(groups,owner(id)))id=null
   if(berries.has(id)&&!hasFruit(id))id='Tartine'
   if(stage==='serve'&&id==='Pin')id='PinServe'
-  if(id&&!['fixed','prep'].includes(meta.parts[owner(id)].stage)&&
+  if(id&&!(id==='Sheet'&&stage==='fill')&&!['fixed','prep'].includes(meta.parts[owner(id)].stage)&&
     !(['RestKnead','KnifeKnead'].includes(id)&&!['slice','serve','rise'].includes(stage)))stage=meta.parts[owner(id)].stage
   if(!id&&['table','C'].includes(v))stage='serve'
   step=stage;view=id?'all':v;part=id
+  applyBake(layer)
   $('#breakfast').hidden=step!=='serve'
   if(step==='serve')updatePlate()
   display.dataset.shot=view
   select.replaceChildren()
   for(const [k,obj] of Object.entries(meta.parts)){
    const spare=k==='RestKnead'||k==='KnifeKnead'
-   const show=obj.stage==='prep'?step!=='serve':spare ? !['slice','serve','rise'].includes(step) : ['fixed',step].includes(obj.stage)
+   const show=obj.stage==='prep'?step!=='serve':spare ? !['slice','serve','rise'].includes(step) : ['fixed',step==='fill'?'sheet':step].includes(obj.stage)
    groups[k].visible=show&&!(k==='Vista'&&!part&&['plan','sun','all'].includes(view))&&!(k==='PotLid'&&open)
    if(show&&!['PotLid','Vista'].includes(k))select.add(new Option(obj.title,k))
    if(show&&k==='Tartine'){
@@ -193,6 +223,8 @@ async function start(){
    const q=meta.views[view];cam.position.copy(world(q.position));aim=world(q.target)
    if(q.el===90)cam.position.z+=.00001
    wide=q.ortho*(view==='A'?.84:1);tall=q.ortho/1.5
+   if(view==='A'&&step==='fill'){aim.z=.102;cam.position.z=.10201;tall=.391;wide=.574}
+   if(view==='B'&&step==='fill'){cam.position.sub(aim).setLength(.84);aim.y=.922;cam.position.add(aim)}
    if(view==='A'&&step==='slice'){aim.z=cam.position.z=.121;cam.position.z+=.00001;tall=.56;wide=.8}
    if(view==='A'&&step==='serve'){
     // Turn the overhead frame just enough to clear the knife handle.
@@ -213,11 +245,11 @@ async function start(){
   relight(aim,close?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   for(const q of $$('[data-view]'))q.setAttribute('aria-pressed',!part&&q.dataset.view===view)
   for(const q of $$('[data-step]'))q.setAttribute('aria-pressed',q.dataset.step===family(step))
-  const index=states.indexOf(stageKey[step])
+  const index=order.indexOf(step)
   $('#states').hidden=index<0
   dough.selectedIndex=index
   $('#earlier').disabled=index<=0
-  $('#later').disabled=index===states.length-1
+  $('#later').disabled=index===order.length-1
   const file=step==='serve'?'Dough-Days-Serve.glb':step==='rise'?'Dough-Days.glb':'stages.glb'
   $('#glb').href=modelLink(file)
   $('#glb').download=file
@@ -225,23 +257,24 @@ async function start(){
   describe(id||stageKey[step]);resize()
   writeRoute()
  }
- const read=()=>{const q=new URLSearchParams(location.hash.slice(1));menu.read(q);go(q.get('stage')||'rise',q.get('view')||(q.get('stage')==='serve'?'C':'B'),q.get('part'))}
+ const read=()=>{const q=new URLSearchParams(location.hash.slice(1));menu.read(q);bake.read(q);go(q.get('stage')||'rise',q.get('view')||(q.get('stage')==='serve'?'C':'B'),q.get('part'))}
  window.addEventListener('hashchange',read)
  for(const q of $$('[data-view]'))q.onclick=()=>go(step,q.dataset.view)
  for(const q of $$('[data-part]'))q.onclick=()=>go(step,'all',q.dataset.part)
  for(const q of $$('[data-step]'))q.onclick=()=>{
   const next=q.dataset.step
   const workingView=part||['table','C'].includes(view)?'B':view
-  go(next,next==='serve'?'C':workingView)
+  go(next,next==='serve'?'C':next==='fill'?'A':workingView,null,next==='fill'?'spread':null)
  }
  function changeDough(value){
   // Keep the selected camera. For a macro, focus on the new mesh instead.
-  if(part&&states.includes(part))go(value,'all',stageKey[value])
-  else go(value,part||['C','table'].includes(view)?'B':view)
+  const layer=value==='fill'&&step==='sheet'?'spread':null
+  if(part&&states.includes(part))go(value,'all',stageKey[value],layer)
+  else go(value,part||['C','table'].includes(view)?'B':view,null,layer)
  }
  dough.onchange=()=>changeDough(dough.value)
- $('#earlier').onclick=()=>changeDough(dough.options[dough.selectedIndex-1].value)
- $('#later').onclick=()=>changeDough(dough.options[dough.selectedIndex+1].value)
+ $('#earlier').onclick=()=>step==='fill'&&bake.phase==='sprinkle'?go(step,view,part,'spread'):changeDough(dough.options[dough.selectedIndex-1].value)
+ $('#later').onclick=()=>step==='fill'&&bake.phase==='spread'?go(step,view,part,'sprinkle'):changeDough(dough.options[dough.selectedIndex+1].value)
  $('#inspect').onclick=()=>go(step,'all',select.value)
  $('#reset').onclick=canvas.ondblclick=()=>go(step,view,part)
  $('#together').onclick=()=>go('serve','table')
