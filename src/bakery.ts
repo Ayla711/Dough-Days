@@ -46,6 +46,13 @@ export function card(r: Recipe): [string, string][] {
 const fillerName = (f: Filler) =>
   ({ ...sprinkles, ...spreads } as Record<string, { name: string } | undefined>)[f]?.name ?? String(f)
 
+/** A bake's name made different from the names already on the shelf: the
+ *  second "Country Loaf" is "Country Loaf 2". */
+export function freshName(name: string, taken: readonly string[]) {
+  if (!taken.includes(name)) return name
+  for (let n = 2; ; n++) if (!taken.includes(`${name} ${n}`)) return `${name} ${n}`
+}
+
 /** A typed name tidied up, or the bake's old name if nothing usable is left. */
 export function tidyName(typed: string, old: string) {
   return typed.replace(/\s+/g, ' ').trim().slice(0, 40) || old
@@ -71,7 +78,10 @@ export function when(at: number, now = Date.now()) {
 /** The 4:3 part of a w by h picture that a thumbnail shows, around the middle
  *  where the bake sits. */
 export function thumbCrop(w: number, h: number) {
-  const cw = Math.min(w, (h * 4) / 3) * 0.62,
+  // On a wide screen the bake takes up the middle of the picture; on an
+  // upright phone it reaches nearly from side to side.
+  const upright = Math.min(1, Math.max(0, (4 / 3 - w / h) / (4 / 3 - 3 / 4))),
+    cw = Math.min(w, (h * 4) / 3) * (0.62 + 0.34 * upright),
     ch = (cw * 3) / 4
   return { x: (w - cw) / 2, y: (h - ch) * 0.56, w: cw, h: ch }
 }

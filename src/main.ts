@@ -27,6 +27,7 @@ import {
   drawKinds,
   toast,
   modal,
+  byTouch,
 } from './view'
 import {
   flow,
@@ -77,7 +78,8 @@ import {
 } from './slice.ts'
 import { closeUp } from './card'
 import { pot, potSize, floor as potFloor, inside as potInside, deep as potDeep } from './pot'
-import { add, put, thumbCrop, type Bake } from './bakery.ts'
+import { add, all, put, thumbCrop, freshName, type Bake } from './bakery.ts'
+import { store, stored, forget, usable, reminder, type Progress } from './progress.ts'
 import { shelf } from './shelf'
 import { stretching, type Move, type Report } from './stretch'
 import { filling } from './filling'
@@ -299,7 +301,7 @@ function download(picture: HTMLCanvasElement, suffix = '') {
   a.href = picture.toDataURL()
   a.click()
 }
-function frontView(stay: boolean) {
+function frontView(stay: boolean, done?: () => void) {
   if (plated)
     return card.show('plate', new T.Vector3(0, well, 0), plateRadius, 'Front view', { stay })
   if (halved)
@@ -311,6 +313,7 @@ function frontView(stay: boolean) {
     stay ? 'Front view · drag to turn' : 'Fresh from the oven',
     {
       stay,
+      done,
       ms: 5200,
       steam: !stay,
       foot: footR,
@@ -1218,13 +1221,71 @@ function reset(m = false) {
   loaf.rotation.y = 0
   for (const plane of shadows) plane.scale.setScalar(m ? 0.68 : 1)
 }
+// A touch screen has no Alt, Shift or right button: a switch in the header
+// says what a drag does at Knead, and two fingers turn the dough.
+let fingers = matchMedia('(pointer: coarse)').matches
+let touchTool: 'press' | 'pull' | 'smooth' = 'press'
+byTouch(fingers)
 function pointerTool(e: PointerEvent): Tool {
   if (e.button === 2 || stage === 'photo') return 'rotate'
   if (stage === 'score') return mode === 'glaze' ? 'glaze' : 'dust'
-  return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : 'press'
+  return e.altKey ? 'pull' : e.shiftKey ? 'smooth' : fingers ? touchTool : 'press'
+}
+// Fingers on the dough, and the two that are turning it.
+const touching = new Map<number, [number, number]>()
+let twist: { a: number; b: number; angle: number; x: number } | undefined
+/** The last stroke a finger began, so that a second finger coming down
+ *  right after it can take its mark back. */
+let lastTouch = { id: -1, at: 0, marks: 0 }
+const turnable = () => !plated && !halved && (stage === 'knead' || stage === 'score')
+function twistStart(first: number, second: number) {
+  // The first finger had already begun to press, dust or cut: that ends,
+  // and what it left in the moment before the second came down is undone.
+  const fresh = lastTouch.id === first && performance.now() - lastTouch.at < 450
+  if (drawing.delete(first)) {
+    history.pop()
+    button('undo').disabled = !history.length
+    showFinish()
+  } else {
+    clay.end(first)
+    if (fresh && history.length > lastTouch.marks) undo()
+  }
+  const [ax, ay] = touching.get(first)!,
+    [bx, by] = touching.get(second)!
+  twist = { a: first, b: second, angle: Math.atan2(by - ay, bx - ax), x: (ax + bx) / 2 }
+}
+function twistMove() {
+  if (!twist) return
+  const [ax, ay] = touching.get(twist.a)!,
+    [bx, by] = touching.get(twist.b)!
+  const angle = Math.atan2(by - ay, bx - ax),
+    x = (ax + bx) / 2
+  // The shorter way round, so the turn doesn't jump where the angle wraps.
+  const turned = Math.atan2(Math.sin(angle - twist.angle), Math.cos(angle - twist.angle))
+  // Twisting turns the dough with the fingers; sliding both sideways turns
+  // it as a right-drag does.
+  loaf.rotation.y += (x - twist.x) * 0.011 - turned
+  twist.angle = angle
+  twist.x = x
+  dirty = true
 }
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
+  if (e.pointerType === 'touch') {
+    if (!fingers) {
+      fingers = true
+      byTouch(true)
+      view()
+    }
+    touching.set(e.pointerId, [e.clientX, e.clientY])
+    if (twist) return
+    if (touching.size === 2 && turnable()) {
+      canvas.setPointerCapture(e.pointerId)
+      const [first] = touching.keys()
+      return twistStart(first, e.pointerId)
+    }
+    lastTouch = { id: e.pointerId, at: performance.now(), marks: history.length }
+  }
   if (potted && !lifted && progress >= 0.5) {
     canvas.setPointerCapture(e.pointerId)
     lifting = { id: e.pointerId, from: e.clientY + lidOff * 2.2 * scale() }
@@ -1281,6 +1342,11 @@ canvas.onpointerdown = (e) => {
   begin(e.pointerId, pointerTool(e), x, y)
 }
 canvas.onpointermove = (e) => {
+  if (touching.has(e.pointerId)) touching.set(e.pointerId, [e.clientX, e.clientY])
+  if (twist) {
+    if (e.pointerId === twist.a || e.pointerId === twist.b) twistMove()
+    return
+  }
   if (plated) return dragPlated(e)
   if (lifting?.id === e.pointerId)
     setLid(Math.min(0.5, (lifting.from - e.clientY) / (2.2 * scale())))
@@ -1304,7 +1370,16 @@ canvas.onpointermove = (e) => {
   folder.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
   shaper.move(e.pointerId, e.clientX / innerWidth, e.clientY / innerHeight)
 }
+// A finger that lifts (or is taken over by the system) is no longer on the
+// dough; the turn ends with either of its two fingers.
+const liftFinger = (e: PointerEvent) => {
+  touching.delete(e.pointerId)
+  if (twist && (e.pointerId === twist.a || e.pointerId === twist.b)) twist = undefined
+}
+addEventListener('pointerup', liftFinger)
+addEventListener('pointercancel', liftFinger)
 canvas.onlostpointercapture = (e) => {
+  liftFinger(e)
   if (dragging?.id === e.pointerId) {
     dragging = undefined
     keep()
@@ -1898,6 +1973,12 @@ type Snapshot = {
 }
 const snapshots: Partial<Record<Step, Snapshot>> = {},
   history: Snapshot[] = []
+// The bake in the making is kept in this browser (see `stash`), but not
+// before the one kept earlier has been looked at, nor while it is being
+// picked up.
+let stashing = false,
+  resuming = false,
+  stashSoon = 0
 // Which powders and glaze ended up on the dough.
 const toppingsUsed = () => [...finish.powders, ...(finish.glaze ? [finish.glaze] : [])]
 function selectDough(f: Flavour) {
@@ -1946,6 +2027,7 @@ function remember(save: Snapshot) {
   touched = true
   el('hint').hidden = true
   button('undo').disabled = false
+  stashSoon ||= setTimeout(stash, 1500, false)
 }
 function begin(id: number, tool: Tool, x: number, y: number) {
   const save = tool !== 'rotate' && clay.cast(x, y) ? snapshot() : null
@@ -2342,6 +2424,9 @@ function view() {
     })
   }
   el('fillTools').hidden = stage !== 'fill'
+  el('touchTools').hidden = stage !== 'knead' || !fingers
+  for (const [name, tool] of [['Press', 'press'], ['Pull', 'pull'], ['Smooth', 'smooth']] as const)
+    button(name).setAttribute('aria-pressed', String(touchTool === tool))
   if (stage !== 'score' && stage !== 'fill' && !topped) {
     el('ingredient').hidden = el('cutCount').hidden = true
     el('kinds').hidePopover()
@@ -2407,7 +2492,7 @@ function view() {
   if (last) {
     if (plated || topped || halved || knife)
       el('stepName').textContent = plated ? plateMode : topped ? 'Toppings' : 'Slice'
-    el('stepNote').textContent = plated ? 'Drag to move · Shift-drag to turn' : topped ? 'Drag to add toppings' : halved ? 'Cut again or decorate' : knife ? 'Draw a straight line' : 'Drag to turn'
+    el('stepNote').textContent = plated ? (fingers ? 'Drag to move · arrows to turn' : 'Drag to move · Shift-drag to turn') : topped ? 'Drag to add toppings' : halved ? 'Cut again or decorate' : knife ? 'Draw a straight line' : 'Drag to turn'
     if (plateMode === 'Garnish') el('stepNote').textContent = 'Tap the plate to add or remove'
     if (plateMode === 'Eat') el('stepNote').textContent = 'Back to plate restores everything'
     button('cut').setAttribute('aria-label', button('cut').title)
@@ -2622,11 +2707,120 @@ function go(next: number) {
   }
   view()
   update(started, 0)
+  stash()
   if (stage === 'photo' && arrived) {
-    keep()
+    // Once the close-up has gone, say where the bake was put.
+    const saved = keep()
     spin = 2 * Math.PI
-    frontView(false)
+    frontView(false, async () => {
+      if ((await saved) && stage === 'photo')
+        toast('Saved to My Bakery', 6500, { label: 'View', run: openShelf })
+    })
   }
+}
+/** Keeps the bake in the making in this browser, so that a reloaded page,
+ *  or a tab a phone put away, can pick it up: the dough as each hands-on
+ *  step so far was left, and as it is now. Called on every change of step
+ *  and when the page is hidden. A finished bake is in My Bakery, and
+ *  untouched dough is nothing to come back to. */
+function stash(whole = true) {
+  clearTimeout(stashSoon)
+  stashSoon = 0
+  if (!stashing || resuming) return
+  if (stage === 'photo' || (stage === 'knead' && !touched)) return void forget()
+  const left: Partial<Record<Step, Snapshot>> = {}
+  if (whole) for (const s of steps.slice(0, at)) if (snapshots[s]) left[s] = snapshots[s]
+  store({
+    v: 1,
+    when: Date.now(),
+    quick: !full,
+    muffin,
+    recipe: { ...recipe },
+    step: stage,
+    left,
+    live: timed(stage) ? undefined : snapshot(),
+    home: (dough.home.array as Float32Array).slice(),
+  } satisfies Progress<Snapshot>, whole)
+}
+// Leaving the page may not give the browser time to keep anything, so the
+// dough is also kept a moment after each stroke.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stash(false)
+})
+addEventListener('pagehide', () => stash(false))
+addEventListener('pointerup', () => {
+  if (touched && !timed(stage) && stage !== 'photo') stashSoon ||= setTimeout(stash, 1500, false)
+})
+/** Picks up a bake that was kept: plays it through again from the dough
+ *  each step was left with, as going on from step to step does, so that
+ *  everything a step works out on arriving is worked out again. */
+function resume(p: Progress<Snapshot>) {
+  resuming = true
+  try {
+    if (p.quick === full) useBake(p.quick)
+    selectDough(p.recipe.flavour)
+    startOver(p.muffin)
+    const to = steps.indexOf(p.step)
+    // The sheet's surface is fixed while it is stretched, and the steps
+    // after it take it from there.
+    const surface = () => {
+      if (stage !== 'stretch' || p.home?.length !== dough.home.array.length) return
+      dough.home.array.set(p.home)
+      dough.home.needsUpdate = true
+    }
+    for (let i = 0; i < to; i++) {
+      const was = p.left[steps[i]]
+      if (was) restore(was)
+      // A wait that was over.
+      else if (stage === 'rise') rise(1)
+      else if (stage === 'proof') proofing(1)
+      surface()
+      go(i + 1)
+    }
+    if (p.live) restore(p.live)
+    surface()
+    recipe = { ...p.recipe }
+    touched = true
+    el('hint').hidden = true
+    view()
+  } finally {
+    resuming = false
+  }
+}
+/** On opening the game: offers the bake that was left, if there is one. */
+async function pickUp() {
+  const p = await stored<Snapshot>()
+  if (!usable(p, clay.rest.length) || !p) {
+    stashing = true
+    return
+  }
+  let taken = false
+  modal(
+    'Continue your bake?',
+    `<p>${reminder(p)}</p>`,
+    'Continue',
+    () => {
+      taken = true
+      try {
+        resume(p)
+      } catch {
+        startOver(false)
+        toast("That bake couldn't be picked up, so here is fresh dough.", 5000)
+      }
+    },
+    'Start fresh',
+  )
+  // Enter takes the bake up again, rather than closing the question.
+  button('ok').focus()
+  el('modal').addEventListener(
+    'close',
+    () => {
+      stashing = true
+      if (!taken) forget()
+      else stash()
+    },
+    { once: true },
+  )
 }
 function startOver(m = muffin) {
   spread = 'jam'
@@ -2639,6 +2833,18 @@ function startOver(m = muffin) {
   stage = steps[0]
   reset(m)
   go(0)
+}
+/** From Finish, a new bake. The finished one stays in My Bakery, but slices
+ *  cut, topped and plated on the counter would go without a word. */
+function bakeAgain() {
+  if (!halved) return startOver()
+  modal(
+    'Bake again?',
+    '<p>This bake and its photo stay in My Bakery. The slices on your counter are cleared.</p>',
+    'Bake again',
+    () => startOver(),
+    'Keep this one',
+  )
 }
 function confirmReset(m = muffin) {
   if (stage === 'knead' && !touched) return startOver(m)
@@ -2702,6 +2908,11 @@ for (const kind of ['round', 'oval'] as Loaf[])
     shaper.make(kind)
   }
 button('Spread').onclick = () => setScoop('spread')
+for (const [name, tool] of [['Press', 'press'], ['Pull', 'pull'], ['Smooth', 'smooth']] as const)
+  button(name).onclick = () => {
+    touchTool = tool
+    view()
+  }
 button('Dust').onclick = () => setMode('dust')
 button('Glaze').onclick = () => setMode('glaze')
 button('Score').onclick = () => setMode('cut')
@@ -2710,11 +2921,13 @@ button('next').onclick = () => {
   if (canSkip(stage, progress, potted && !lifted)) {
     // Run the same final frame as the clock. This also finishes the filling
     // simulation before the next stage reads it. Lid lifting stays manual.
+    // Skipping ends the wait, not the step: the risen or baked dough is
+    // there to look at, and the button now leads on.
     advanceTimer(performance.now(), true)
-    if (progress < 1) return
+    return
   }
   if (potted && !lifted) liftLid()
-  else if (at === steps.length - 1) startOver()
+  else if (at === steps.length - 1) bakeAgain()
   else go(at + 1)
 }
 button('back').onclick = () => {
@@ -2727,15 +2940,19 @@ button('toggle').onclick = () => {
   guidance(stage, camState === 'on', g2)
 }
 button('undo').onclick = undo
-button('reset').onclick = () => stage === 'photo' ? startOver() : confirmReset()
+button('reset').onclick = () => stage === 'photo' ? bakeAgain() : confirmReset()
 button('help').onclick = () =>
   modal(
     'How to play',
     `
-<p><b>Start</b> · Open the flavour at the top to choose a full loaf or a quick bake. Drag to knead, hold Alt / Option to pull or Shift to smooth. Right-drag to turn.</p>
+<p><b>Start</b> · Open the flavour at the top to choose a full loaf or a quick bake. ${
+      fingers
+        ? 'Drag to knead. Choose Pull or Smooth at the top to change what a drag does. Twist with two fingers to turn.'
+        : 'Drag to knead, hold Alt / Option to pull or Shift to smooth. Right-drag to turn.'
+    }</p>
 <p><b>Follow the recipe</b> · The bottom bar shows your next move. Tap the step name for the full list. Use Skip during Rise, Proof or Bake to finish the wait.</p>
 <p><b>Decorate</b> · Pick a powder or glaze and drag to apply it. Use Score to make up to five cuts that open in the oven.</p>
-<p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Add toppings, tap a slice, then drag to add toppings. Plate up, then open the slice list to add or remove pieces. Drag to place, use the arrows or Shift-drag to turn. Choose Share for a clean photo.</p>
+<p><b>Serve</b> · Select Cut it and drag across the loaf. Choose Add toppings, tap a slice, then drag to add toppings. Plate up, then open the slice list to add or remove pieces. Drag to place, use the arrows${fingers ? '' : ' or Shift-drag'} to turn. Choose Share for a clean photo.</p>
 <p><b>More controls</b> · Open the menu for gestures at each step, camera controls on desktop and saved bakes in My Bakery.</p>`,
     'Got it',
     () => {},
@@ -2773,11 +2990,12 @@ const jpeg = (c: HTMLCanvasElement) =>
   new Promise<Blob>((done, fail) =>
     c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', 0.9),
   )
-async function keep() {
+/** Keeps the bake's picture; answers whether this put a new bake on the shelf. */
+async function keep(): Promise<boolean> {
   // The picture waits for the kitchen painting, or the bake would be kept
   // on an empty, black background.
   await ready
-  if (stage !== 'photo') return
+  if (stage !== 'photo') return false
   const shot = snap(),
     crop = thumbCrop(shot.width, shot.height),
     small = document.createElement('canvas')
@@ -2787,28 +3005,51 @@ async function keep() {
   try {
     const photo = await jpeg(shot),
       thumb = await jpeg(small)
-    if (kept) return await put(Object.assign(kept, { photo, thumb }))
-    const bake = { at: Date.now(), name: recipeName(recipe), recipe: { ...recipe }, photo, thumb }
+    if (kept) {
+      await put(Object.assign(kept, { photo, thumb }))
+      return false
+    }
+    // A second Country Loaf is "Country Loaf 2", so the wall tells them apart.
+    const name = freshName(recipeName(recipe), (await all()).map((b) => b.name))
+    const bake = { at: Date.now(), name, recipe: { ...recipe }, photo, thumb }
     const id = await add(bake)
-    if (id === undefined)
-      return toast('My Bakery is full. Delete a bake there to keep new ones.', 6000)
+    if (id === undefined) {
+      toast('My Bakery is full. Delete a bake there to keep new ones.', 6000)
+      return false
+    }
     kept = { ...bake, id }
+    return true
   } catch {
     toast("This browser wouldn't keep the bake in My Bakery.", 5000)
+    return false
   }
 }
 let openedAt = 0,
   waiting = false
-button('shelf').onclick = shelf({
-  again(r) {
-    selectDough(r.flavour)
-    // A muffin is a Quick bake.
-    if (r.shape === 'muffin' && full) useBake(true)
-    startOver(r.shape === 'muffin')
+const openShelf = shelf({
+  again(r, close) {
+    const start = () => {
+      close()
+      selectDough(r.flavour)
+      // The same kind of bake as the one kept; a muffin is a Quick bake.
+      const quick = r.quick !== false || r.shape === 'muffin'
+      if (quick === full) useBake(quick)
+      startOver(r.shape === 'muffin')
+    }
+    // A finished bake is already kept; dough still being made would be lost.
+    if (stage === 'photo' || (stage === 'knead' && !touched)) return start()
+    modal(
+      'Start fresh?',
+      '<p>This will replace the dough on your counter.</p>',
+      'Start over',
+      start,
+      'Keep baking',
+    )
   },
   // Rise and bake wait while the window is open.
   open: pause,
 })
+button('shelf').onclick = openShelf
 button('sharePlate').onclick = button('shareBake').onclick = async () => {
   await ready
   if (stage !== 'photo' || !settled) return
@@ -2976,6 +3217,7 @@ function advanceTimer(t: number, skip = false) {
 drawSteps(steps)
 selectDough(recipe.flavour)
 startOver(false)
+pickUp()
 let lastDust = 0
 canvas.addEventListener('pointermove', (e) => {
   const stroke = clay.strokes.get(e.pointerId)
