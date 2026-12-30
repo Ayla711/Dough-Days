@@ -327,10 +327,16 @@ async function checkServingGap(bytes){
       const measure=async (image,index)=>{
         await image.decode()
         const ctx=document.createElement('canvas').getContext('2d')
-        // Follow the same leaf on the rotated slice. Both archival crops
-        // and the size of the sample stay fixed.
-        const [x,y]=index===2?[753,525]:[663,299]
-        ctx.drawImage(image,x,y,61,54,0,0,61,54)
+        // Register the same leaf in the two macro shots. The projected
+        // blade axis changes from -39° to +20° and the footprint shrinks
+        // by about 10% in area. Keep the archival samples at native size.
+        if(index===2){
+          ctx.imageSmoothingEnabled=false
+          ctx.translate(30.5,27)
+          ctx.rotate(-Math.PI/3)
+          ctx.scale(1/.95,1/.95)
+          ctx.drawImage(image,-784,-552)
+        }else ctx.drawImage(image,663,299,61,54,0,0,61,54)
         const {data}=ctx.getImageData(0,0,61,54)
         // The window shadow scales both the ink brightness and the green
         // channel differences. Compare both in the same sunlit exposure.
@@ -349,7 +355,8 @@ async function checkServingGap(bytes){
       return Promise.all([earlier,document.getElementById('old'),document.getElementById('hero')].map(measure))
     })
     const weight=(now.dark-faint.dark)/(thick.dark-faint.dark)
-    assert(now.green>faint.green*.9 && weight>.20 && weight<.60,'Check mint visibility and ink weight')
+    assert(now.green>faint.green*.9 && weight>.20 && weight<.60,
+      'Check mint visibility and ink weight '+JSON.stringify({thick,faint,now}))
     console.log('Mint detail, dark pixels in 15.8 / 15.9 / current',thick.dark,faint.dark,now.dark)
   }
   await fit()
