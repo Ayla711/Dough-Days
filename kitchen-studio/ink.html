@@ -109,6 +109,7 @@ function compare(shot){
  if(['Peanut-serve','Lemon-serve'].includes(shot))options.unshift('1518')
  if(shot==='Peanut-serve')options.unshift('1519')
  if(['Chocolate-serve','Jam-serve','Cheese-serve'].includes(shot))options.unshift('1520')
+ if(['Bread-slice','KnifeSlice-slice','C-serve'].includes(shot))options.unshift('1528')
  const supported=options.length>0
  const requested=new URLSearchParams(location.search).get('from')
  const version=options.includes(requested)?requested:options[0]||'150'

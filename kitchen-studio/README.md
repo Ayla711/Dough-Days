@@ -8,7 +8,7 @@
 
 - 取出第一片和靠近圆尾的第四片。前片抹酱、摆水果，后片露出麦色切面和果仁。余下两片重新靠拢。切片边界单独勾线，保留浅色内皮。
 - 用切片网格求前片靠在后片上的角度，配料和淋面跟随前片。盘边水果和碎屑留在瓷面。切片与摆盘阶段，刀齿附近留有零星面包屑和切痕。
-- `Kitchen.html#stage=serve&view=C` 看两片摆盘，`Kitchen.html#stage=slice&part=KnifeSlice` 近看刀刃。
+- `Kitchen.html#stage=serve&view=C` 看两片摆盘，`Kitchen.html#stage=slice&part=KnifeSlice` 近看刀刃。图集里的切片特写、刀刃和摆盘成品可直接与 15.28 拖动对比。
 
 ## 15.28 面包芯
 
