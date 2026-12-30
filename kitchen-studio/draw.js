@@ -381,12 +381,21 @@ export function paint(gltf,meta,scene,renderer){
        float h=cutMm.y;
        float rim=length(vec2((cutMm.x+.063*h)/106.,(h-6.)/95.));
        float blush=max(smoothstep(.87,1.025,rim),1.-smoothstep(2.,12.,h));
-       col*=1.-vec3(.106,.205,.31)*blush;
+       // Honey along the cut, with small islands toasted more deeply.
+       float toast=bloom(pos*320.)*.54+.46*bloom(pos*93.);
+       float caramel=smoothstep(.25,.79,toast+.37*blush);
+       col*=1.-vec3(.155,.387,.60)*blush*(.48+.8*caramel);
+       col*=1.-vec3(.036,.115,.22)*caramel;
        col*=.86+.137*smoothstep(.921,.952,pos.y);
      #endif
      #ifdef BAKED
        // Warm bounce from the table gradually falls away into the heel.
        col*=vec3(1.11,1.079,1.027)*(.8+.20*smoothstep(.921,.935,pos.y));
+       // The exposed lip scatters more light than the caramelised heel.
+       // Pick up only broken flakes facing the window, never a glossy band.
+       float amber=smoothstep(.15,.53,diffuseColor.g);
+       float flake=smoothstep(.44,.64,bloom(pos*360.));
+       col+=vec3(.275,.14,.035)*amber*(.22+.78*flake)*(.37+.63*light);
        edge=.79;
      #endif
      #ifdef SKY
