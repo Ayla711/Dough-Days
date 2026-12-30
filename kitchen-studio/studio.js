@@ -48,16 +48,16 @@ async function start(){
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
  const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[95,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
- const berryBox=new T.Box3()
- for(const child of groups.Tartine.children){
-  if(child.userData.topping==='garnish:strawberry')berryBox.expandByObject(child)
- }
- const hasBerry=()=>menu.selection.has('garnish:strawberry')
- detail.Berry=[52,42,.094,.063]
+ const berries=new Map([
+  ['Berry',{layer:'garnish:strawberry',title:'带蒂草莓 · 特写',camera:[52,42,.094,.063]}],
+  ['Blueberry',{layer:'garnish:blueberry',title:'盘边蓝莓 · 特写',camera:[61,49,.083,.055]}],
+  ['Blueberries',{layer:'fruit:blueberry',title:'面包上的蓝莓 · 特写',camera:[69,45,.145,.097]}]
+ ])
+ const hasFruit=id=>menu.selection.has(berries.get(id).layer)
  const menu=toppings(groups.Tartine,()=>{
-  if(part==='Berry'&&!hasBerry())return go('serve','C')
+  if(berries.has(part)&&!hasFruit(part))return go('serve','C')
   updatePlate()
-  describe(part==='Berry'?'Berry':'Tartine')
+  describe(berries.has(part)?part:'Tartine')
   relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   writeRoute();draw()
  })
@@ -96,16 +96,23 @@ async function start(){
  const dish=world(meta.parts.Plate.point),cup=world(meta.parts.Tea.point)
  const targetOverrides={Bread:[0,.954,.102],Tea:[cup.x,cup.y+.073,cup.z],Tartine:[dish.x,dish.y+.03,dish.z],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.31,.95,.063]}
  // Keep the model and the inspection shots on the same transforms.
- targetOverrides.Berry=berryBox.getCenter(V())
- const owner=k=>k==='Rim'?'Sugar':k==='Berry'?'Tartine':k
+ for(const [id,{layer,camera}] of berries){
+  const box=new T.Box3()
+  for(const child of groups.Tartine.children){
+   if(child.userData.topping===layer)box.expandByObject(child)
+  }
+  targetOverrides[id]=box.getCenter(V())
+  detail[id]=camera
+ }
+ const owner=k=>k==='Rim'?'Sugar':berries.has(k)?'Tartine':k
  function describe(k){
   const obj=meta.parts[owner(k)]
   select.value=k
   $('#detail').replaceChildren()
   const strong=document.createElement('strong');strong.textContent=obj.title
-  if(k==='Berry'){
-   strong.textContent='带蒂草莓 · 特写'
-   $('#detail').append(strong,'拖动旋转，查看果肩、籽窝和翻卷的萼片。')
+  if(berries.has(k)){
+   strong.textContent=berries.get(k).title
+   $('#detail').append(strong,k==='Berry'?'拖动旋转，查看果肩、籽窝和翻卷的萼片。':'拖动旋转，查看果粉、露出的果皮和星形果脐。')
    return
   }
   if(k==='Rim'){
@@ -118,8 +125,9 @@ async function start(){
  }
  function updatePlate(){
   dress(menu.finishes)
-  const berryOption=select.querySelector('option[value="Berry"]')
-  if(berryOption)berryOption.hidden=berryOption.disabled=!hasBerry()
+  for(const opt of select.options){
+   if(berries.has(opt.value))opt.hidden=opt.disabled=!hasFruit(opt.value)
+  }
   const obj=meta.parts.Tartine
   obj.title=menu.label;obj.info=menu.info
   const label=select.querySelector('option[value="Tartine"]')
@@ -142,7 +150,7 @@ async function start(){
   if(!stageKey[stage])stage='rise'
   if(!meta.views[v]&&v!=='table')v='B'
   if(id&&!Object.hasOwn(groups,owner(id)))id=null
-  if(id==='Berry'&&!hasBerry())id='Tartine'
+  if(berries.has(id)&&!hasFruit(id))id='Tartine'
   if(stage==='serve'&&id==='Pin')id='PinServe'
   if(id&&!['fixed','prep'].includes(meta.parts[owner(id)].stage)&&
     !(['RestKnead','KnifeKnead'].includes(id)&&!['slice','serve','rise'].includes(stage)))stage=meta.parts[owner(id)].stage
@@ -158,9 +166,11 @@ async function start(){
    groups[k].visible=show&&!(k==='Vista'&&!part&&['plan','sun','all'].includes(view))&&!(k==='PotLid'&&open)
    if(show&&!['PotLid','Vista'].includes(k))select.add(new Option(obj.title,k))
    if(show&&k==='Tartine'){
-    const opt=new Option('带蒂草莓 · 特写','Berry')
-    opt.hidden=opt.disabled=!hasBerry()
-    select.add(opt)
+    for(const [key,{title}] of berries){
+     const opt=new Option(title,key)
+     opt.hidden=opt.disabled=!hasFruit(key)
+     select.add(opt)
+    }
    }
    if(k==='Sugar')select.add(new Option('糖罐 · 瓶口特写','Rim'))
   }
@@ -243,7 +253,9 @@ async function start(){
   const r=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((e.clientX-r.x)/w*2-1,1-2*(e.clientY-r.y)/h),cam)
   const hit=ray.intersectObjects(Object.values(groups).filter(o=>o.visible),true).find(hit=>hit.object.visible)
-  if(hit?.object.userData.topping==='garnish:strawberry')return describe('Berry')
+  for(const [id,{layer}] of berries){
+   if(hit?.object.userData.topping===layer)return describe(id)
+  }
   if(hit){const k=hit.object.userData.key;if(k!=='Vista')describe(k==='PotLid'?'Pot':k)}
  })
  read();new ResizeObserver(resize).observe(display)

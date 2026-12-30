@@ -276,23 +276,50 @@ export const fruitFlesh=`
      float shine=smoothstep(.893,.955,glisten)*smoothstep(.39,.63,grain);
      gleam=.89*silk*(.13+.87*wet)+.61*shine*smoothstep(.77,.94,r);
      gleam+=.35*stripe(ring-.61,.042,soft)*petal*wet;
-   #else
-     // A matte blue bloom surrounds the smaller, cool window flecks.
-     float crown=1.-smoothstep(.19,.34,cutUv.x);
-     float bloomSide=smoothstep(.16,.32,N.y+.28*(grain-.5));
-     col=mix(vec3(.025,.021,.077),vec3(.068,.111,.247),bloomSide);
-     col+=vec3(.056,.075,.13)*plane+vec3(.11,.15,.21)*facet;
-     col+=vec3(.047,.048,.094)*bounce;
-     col*=.78+.24*pulp+.16*cutUv.y;
-     col=mix(col,vec3(.017,.008,.034),.94*crown);
-     float rim=stripe(cutUv.x-.293,.045,.044)*smoothstep(.12,.71,ndl);
-     float shift=cutUv.y-.5;
-     float mark=stripe(xx+.098,.172+.085*shift,.064)
-               *stripe(yy+.035+xx*(.77*shift-.1),.104+.046*(grain-.5),aaPane);
-     float bead=1.-smoothstep(.053,.127,length(vec2(xx-.21,yy-.081+.186*shift)));
-     gleam=(1.14*mark+.98*bead)*facet*(1.-crown)+.36*rim+.31*shoulder;
-     col+=vec3(.845,.962,1.09)*gleam*(.7+.3*ddLight);
-     gleam=0.;
+   #elif defined(BLUEBERRY)
+     // Powdery wax scatters the window. A rubbed patch shows the much
+     // darker indigo skin underneath. All pigment stays in fruit space.
+     float variety=cutUv.y;
+     float pixelMM=max(length(dFdx(p)),length(dFdy(p)));
+     float fine=(bloom(1.61*p)-.5)*(1.-smoothstep(.34,.91,pixelMM));
+     float waxNoise=.62*(pulp-.5)+.38*(grain-.5)+.18*dust+.11*fine;
+     float rubbed=smoothstep(.108,.254,waxNoise+.092*(variety-.5));
+     float frost=smoothstep(-.14,.12,-waxNoise+.09*(variety-.5));
+     float daylight=.67*ndl+.33*N.y+.24*waxNoise+.032*fine;
+     float wash=.56*smoothstep(-.38,.82,daylight)+.44*smoothstep(.03,.22,daylight);
+     float crest=smoothstep(.52,.83,daylight-.18*waxNoise);
+     vec3 skin=mix(vec3(.019,.011,.041),vec3(.028,.042,.106),wash);
+     skin+=vec3(.022,.007,.016)*(1.-variety);
+     vec3 powder=mix(vec3(.027,.019,.067),vec3(.098,.151,.276),wash);
+     powder+=vec3(.083,.105,.146)*crest;
+     powder*=.88+.23*frost+.16*dust+.18*fine;
+     float wax=(.68+.32*frost)*(1.-.88*rubbed);
+     col=mix(skin,powder,wax);
+     col+=vec3(.031,.008,.012)*(1.-wash)*smoothstep(.12,.41,grain);
+     col+=vec3(.036,.03,.045)*bounce*(.52+.48*frost);
+     col*=mix(.69,1.,ddLight)*(.94+.12*variety);
+     // Blossom cup: plum-coloured folds, fine dry tips and a dull
+     // centre. Follow the irregular lobes instead of drawing a circle.
+     float scar=cutUv.x+.022*dust;
+     float cup=1.-smoothstep(.285,.381,scar);
+     float dry=stripe(scar-.209,.028,.036)*smoothstep(.11,.73,grain+.29*dust);
+     vec3 calyx=mix(vec3(.008,.004,.019),vec3(.055,.029,.056),
+                    smoothstep(.135,.284,scar)*(.4+.6*wash));
+     calyx+=vec3(.159,.096,.065)*dry*(.29+.71*light);
+     calyx+=vec3(.046,.018,.022)*(1.-smoothstep(.026,.063,scar));
+     col=mix(col,calyx,cup);
+     // A few short, torn glints on exposed skin and a softer sky wash
+     // through the wax. Keep the blossom end dry at every viewing angle.
+     float scatter=smoothstep(.79,.998,spec+.052*dust)*(.52+.48*frost);
+     float arc=yy-.37*xx*xx+.14*xx+.14*(variety-.5);
+     float flick=stripe(arc,.037+.018*grain,aaPane)
+                *(1.-smoothstep(.048,.21,abs(xx+.094-.11*variety)));
+     float tip=1.-smoothstep(.022,.074+aaPane,length(vec2(xx-.134,arc-.074)));
+     float intact=smoothstep(.37,.63,scar);
+     float shine=(flick+.66*tip)*(.18+.63*rubbed+.24*grain)*facet;
+     col+=(vec3(.065,.098,.147)*scatter+vec3(.66,.795,.93)*shine)
+          *intact*ddLight*smoothstep(.04,.35,ndl);
+     edge=mix(.51,.32,cup);
    #endif
    col+=vec3(1.11,1.,.93)*gleam*sun;
  }
@@ -357,6 +384,10 @@ export const lastTouches=`
    float clump=smoothstep(1.46,1.63,field+.68*scatter+.32*specks);
    float grains=smoothstep(.72,.92,scatter+.21*specks);
    float cover=drift*(.115+.74*clump+.68*grains);
+   #ifdef BLUEBERRY
+    // Let the icing catch on the shoulders without filling in the scar.
+    cover*=smoothstep(.21,.46,cutUv.x)*(.53+.27*scatter);
+   #endif
    vec3 white=mix(vec3(.79,.71,.67),vec3(1.25,1.18,1.07),.37+.63*light);
    col=mix(col,white,clamp(cover*smoothstep(.18,.84,N.y),0.,.98));
  }
