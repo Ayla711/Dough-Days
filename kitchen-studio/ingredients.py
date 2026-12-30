@@ -77,24 +77,33 @@ def cut_fruit(kind,index,x,y,yaw,w,d,height,slope):
                             for j,(r,h) in enumerate(profile)],'fruit')
 
 def berry(i,x,y,r,side=False):
-    # A recessed blossom scar in a five-point collar. Turn each scar on
-    # a different axis, then settle the lowest point against the support.
-    pitch=Euler((.9*sin(i*3.84),.68*cos(i*4.7),i*2.15)).to_matrix()
-    def point(a,rad,h):
-        t=r*rad*(1+.021*cos(5*a)+.012*sin(3*a+i))
-        z=h*r*(.96+.04*sin(i))
-        if h>.8:
-            tip=max(0,cos(5*a+.3))**2
-            t*=1+tip*.25
-            z+=tip*.14*r
-        p=pitch @ V((t*cos(a),t*sin(a),z))
-        # Use distance along the blossom instead of projecting both
-        # hemispheres through the same polar UV centre.
-        scar=rad+.04*cos(5*a+.3) if h>.69 else 1
-        return p,(scar,.5+.5*sin(i*2.1))
-    profile=[(.19,-.96),(.46,-.9),(.74,-.68),(.93,-.4),(1,-.05),(.97,.31),(.82,.60),(.60,.78),
-             (.38,.87),(.26,.94),(.19,.79),(.05,.72)]
-    rows=[[point(2*pi*j/30,a,h) for j in range(30)]for a,h in profile]
+    # The blossom end is a puckered, dry five-lobed cup. Turn some away
+    # from the viewer, with a different amount of flattening on each fruit.
+    poses=[(.57,-2.4),(.98,.51),(.83,-.58),(.46,2.85),(1.2,-1.9),
+           (.35,-.77),(.65,.68),(.87,-2.74),(1.24,-.1),(.32,-1.34)]
+    turn,az=([(.82,-2.82),(.53,-1.22),(1.07,.47)] if side else poses)[i]
+    pitch=Euler((0,turn,az)).to_matrix()
+    seed=2.41*(i+(12 if side else 0))
+    squash=.882+.051*sin(seed+.93)
+    # Radius, height, position along the scar, radial and axial curl.
+    # The short curved tips fold inwards around a shallow central pit.
+    profile=[(.11,-.98,1,0,0),(.38,-.947,1,0,0),(.63,-.82,1,0,0),
+             (.82,-.634,1,0,0),(.945,-.384,1,0,0),(.994,-.13,1,0,0),
+             (.998,.095,1,0,0),(.949,.365,.95,0,0),(.847,.591,.84,0,0),
+             (.701,.766,.7,0,0),(.54,.881,.54,.018,.008),(.422,.931,.43,.047,.015),
+             (.323,.927,.35,.07,.019),(.245,.888,.31,.09,.035),
+             (.196,.909,.269,.108,.087),(.176,.944,.235,.123,.152),
+             (.154,.953,.19,.111,.143),(.142,.909,.15,.068,.064),
+             (.127,.842,.11,.032,.025),(.086,.82,.075,.009,0),(.042,.856,.028,0,0)]
+    def point(a,rad,h,scar,curl,rise):
+        phase=a+seed+.045*sin(3*a+seed)+.034*cos(2*a-seed)
+        petal=(.5+.5*cos(5*phase))**1.65*(.81+.19*sin(a*3+.72*seed))
+        ripple=.021*sin(3*a+seed+.61*h)+.016*cos(2*a-seed)+.008*cos(6*a+3*h)
+        radius=rad*(1+ripple)+curl*petal
+        height=h*squash+rise*petal+.022*rad*sin(4*phase)
+        p=pitch @ V((r*(radius*cos(a)+.043*h*h), r*radius*sin(a), r*height))
+        return p,(scar,.5+.5*cos(seed+1.06))
+    rows=[[point(2*pi*j/45,*ring) for j in range(45)] for ring in profile]
     z=(0 if side else 23.52+slice_slope(x,y))-min(p.z for row in rows for p,uv in row)
     return fruit_mesh('blueberry',[[(plated(x+p.x,y+p.y,z+p.z),uv) for p,uv in row] for row in rows],
                       'garnish' if side else 'fruit')
@@ -118,7 +127,7 @@ for a,L,w,ma,h in [(-.68,23,7,'fresh',1.1),(.47,22,7,'tip',2.9),(2.93,17,5,'fres
     leaf(28,-76,a,L,w,ma,h,True)
 alternative('garnish:blueberry')
 for i,xyz in enumerate([(18,-76,8.7),(41,-72,10.2),(35,-91,7.2)]):
-    berry(12+i,*xyz,True)
+    berry(i,*xyz,True)
 alternative('garnish:fig')
 fresh_fig(5,29,-79,-1.09,15,22,13,.16,True)
 

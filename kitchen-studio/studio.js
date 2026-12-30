@@ -20,7 +20,12 @@ async function start(){
  const canvas=renderer.domElement;display.prepend(canvas)
  const loader=new GLTFLoader()
  const embedded=$('#stages')
- const data=embedded?Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0)).buffer:null
+ let data=null
+ if(embedded){
+  const packed=Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0))
+  const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream(embedded.dataset.codec))
+  data=await new Response(stream).arrayBuffer()
+ }
  const full=data?URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})):'stages.glb'
  // The offline kit reuses the full model's unmodified vertex and image
  // buffers. Assemble only the requested single-stage file, once.
@@ -36,7 +41,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1525').then(r=>r.json()),data||fetch('stages.glb?v=1525').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1526').then(r=>r.json()),data||fetch('stages.glb?v=1526').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
  const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
