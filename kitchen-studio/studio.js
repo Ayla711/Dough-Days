@@ -1,3 +1,4 @@
+import {solarPosition} from './solar.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -36,13 +37,60 @@ async function start(){
   return localModels.get(name)
  }
  const [meta,gltf]=await Promise.all([fetch('scene.json?v=1514').then(r=>r.json()),data?loader.parseAsync(data,''):loader.loadAsync('stages.glb?v=1514')])
- const scene=new T.Scene(),{groups,bounds,relight,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const scene=new T.Scene(),{groups,bounds,relight,setSun,sunRay,focus,pixelSize}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  states.forEach((k,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+meta.parts[k].title,k.toLowerCase())))
  const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[4,8,1.52,1.54],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[95,49,.353,.272],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const arrows=new T.Scene()
- for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
+ const anchors=[.15,.60,1.065].map(x=>world([x,.365,1.43]))
+ for(const point of anchors)arrows.add(new T.ArrowHelper(sunRay.clone().negate(),point,1.79,0xf0aa42,.085,.035))
+ const time=$('#time'),live=$('#live')
+ let preview=null,timer,previous='',direct=false
+ const pad=n=>String(n).padStart(2,'0')
+ const compass=['北','东北','东','东南','南','西南','西','西北']
+ function syncSun(){
+  clearTimeout(timer)
+  if(document.hidden&&previous)return
+  const now=new Date()
+  const minute=preview??(now.getHours()*60+now.getMinutes())
+  const key=[now.toDateString(),minute].join('/')
+  if(preview===null){
+   if(document.activeElement!==time)time.value=pad(now.getHours())+':'+pad(now.getMinutes())
+   timer=setTimeout(syncSun,60000-now.getSeconds()*1000-now.getMilliseconds()+20)
+  }
+  live.disabled=preview===null
+  $('#mode').textContent=live.disabled?'本地时间':'预览时间'
+  if(key===previous)return
+  previous=key
+  const state=solarPosition(now,minute)
+  setSun(state)
+  // The wide camera can see past the top of the sky mesh.
+  const sky=new T.Color(.018,.037,.102).lerp(new T.Color(1,.96,.78),state.dayLight)
+  sky.g+=.08*state.amber;sky.b-=.09*state.amber
+  display.style.background=state.dayLight===1 && !state.amber?'':sky.getStyle()
+  direct=state.beam>0
+  const {azimuth,elevation}=state
+  const label=elevation<=0?(state.dayLight>0?'晨昏微光':'夜间'):(direct?compass[Math.round(azimuth/45)%8]:'散射光')
+  $('#sunInfo').textContent=label+' · 太阳高度 '+elevation.toFixed(1)+'° · 北纬 35°'
+  arrows.children.forEach((arrow,i)=>{
+   arrow.position.copy(anchors[i]).addScaledVector(sunRay,.25)
+   arrow.setLength(.25+Math.min(1.15,.53/sunRay.y),.085,.035)
+   arrow.setDirection(sunRay.clone().negate())
+  })
+  arrows.visible=view==='sun'&&direct
+  draw()
+ }
+ time.onblur=()=>{if(preview===null)syncSun()}
+ time.onchange=()=>{
+  preview=time.value?time.valueAsNumber/60000:null
+  syncSun()
+ }
+ live.onclick=()=>{preview=null;syncSun()}
+ document.addEventListener('visibilitychange',syncSun)
+ window.addEventListener('pageshow',syncSun)
+ window.addEventListener('focus',syncSun)
+ syncSun()
  function draw(){
   if(queued||!cam)return
   queued=true
@@ -86,7 +134,7 @@ async function start(){
    return
   }
   const dims=bounds[k].getSize(V())
-  $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),obj.info)
+  $('#detail').append(strong,[dims.x,dims.z,dims.y].map(v=>(v*100).toFixed(1)).join(' × ')+' cm',document.createElement('br'),k==='Window'?'朝南的窗户。太阳位置随本地日期和时间变化。':obj.info)
  }
  function go(stage='rise',v='B',id=null){
   if(!stageKey[stage])stage='rise'
@@ -106,7 +154,7 @@ async function start(){
    if(show&&!['PotLid','Vista'].includes(k))select.add(new Option(obj.title,k))
    if(k==='Sugar')select.add(new Option('糖罐 · 瓶口特写','Rim'))
   }
-  arrows.visible=view==='sun'
+  arrows.visible=view==='sun'&&direct
   ctrl?.dispose()
   cam=['B','C'].includes(view)?P:O;cam.zoom=meta.views[view]?.zoom??1;cam.up.set(0,1,0)
   const close=id||view==='table'&&'table'

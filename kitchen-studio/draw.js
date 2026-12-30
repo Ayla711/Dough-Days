@@ -13,7 +13,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
+ const u={sunStrength:{value:1},dayLight:{value:1},amber:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  gltf.scene.updateMatrixWorld(true)
  for(const id of Object.keys(meta.parts)){
   const key=id==='PinServe'?'Pin':id
@@ -157,7 +157,7 @@ export function paint(gltf,meta,scene,renderer){
       uniform vec4 inkArea;
       uniform mat4 toObject;
       varying vec3 pos;
-      uniform float sheetScale;
+      uniform float sheetScale,sunStrength,dayLight,amber;
       #ifdef JOINERY
       varying vec4 corner,extent;
       uniform float focus,pixelSize;
@@ -251,10 +251,10 @@ export function paint(gltf,meta,scene,renderer){
        col*=1.-vec3(.82,.92,.98)*seat;
        #ifdef DD_WINDOW_LIGHT
          // The same ray intersects a raised fold of linen before the tabletop.
-         vec2 footUV=(pos.xz-ray.xz*(pos.y-tableHeight)/ray.y-area.xy)/area.zw;
+         vec2 footUV=(pos.xz-ray.xz*(pos.y-tableHeight)/max(.01,ray.y)-area.xy)/area.zw;
          float petals=texture2D(flowerShade,footUV).g;
          float skylight=(1.-ddLight)*smoothstep(.105,.26,ddCast.y);
-         float bouquet=receiving*skylight*smoothstep(.027,.92,petals)*(1.-.67*seat);
+         float bouquet=sunStrength*smoothstep(.42,.56,ray.y)*receiving*skylight*smoothstep(.027,.92,petals)*(1.-.67*seat);
          col*=1.-vec3(.545,.50,.39)*bouquet;
        #endif
      #endif
@@ -327,7 +327,8 @@ export function paint(gltf,meta,scene,renderer){
        edge=.79;
      #endif
      #ifdef SKY
-       col=vec3(1.1,.96,.78);
+       col=mix(vec3(.018,.037,.102),vec3(1.1,.96,.78),dayLight);
+       col+=amber*vec3(.43,.08,-.09);
      #endif
      ${rawDough}
      ${casserole}
@@ -417,6 +418,11 @@ export function paint(gltf,meta,scene,renderer){
        ${groundSeat}
        geom=vec4(0.);
      #endif
+     // The painted pigments replace Three's lighting, including on glass.
+     #ifndef SKY
+       outgoingLight*=mix(vec3(.44,.41,.53),vec3(1.),dayLight);
+       outgoingLight*=vec3(1.)+amber*vec3(.20,-.045,-.22);
+     #endif
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
@@ -426,12 +432,38 @@ export function paint(gltf,meta,scene,renderer){
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
  }
- const ao=bouquetOcclusion(groups,bounds,sunRay)
- u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
+
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
  scene.add(sun,sun.target,new T.AmbientLight(0xfff5ee,2))
  sun.castShadow=true
  const shadow=sun.shadow;shadow.mapSize.set(2048,2048);shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
+ // Close the cutaway for shadow rays only. The roof meets the beam
+ // and the side wall meets the right jamb (dimensions in kitchen.py).
+ shadow.camera.layers.enable(1)
+ const blocker=new T.MeshBasicMaterial({side:T.DoubleSide})
+ function shadeOnly(size,position){
+  const mesh=new T.Mesh(new T.BoxGeometry(...size),blocker)
+  mesh.layers.set(1);mesh.castShadow=true;mesh.position.set(...position)
+  scene.add(mesh)
+ }
+ shadeOnly([3.47,.05,1.81],[-.43,2.38,.45])
+ shadeOnly([.05,2.4,1.81],[1.31,1.2,.45])
+ const studioRay=sunRay.clone()
+ function setSun(state){
+  const {beam,dayLight,amber}=state
+  // The sun is off at night. Keep a stable direction for diffuse brushwork.
+  const sameShade=beam===0 && u.sunStrength.value===0
+  if(beam>0)sunRay.fromArray(state.direction)
+  else sunRay.copy(studioRay)
+  sun.intensity=2.76*beam
+  u.sunStrength.value=beam;u.dayLight.value=dayLight;u.amber.value=amber
+  if(sameShade)return
+  const ao=bouquetOcclusion(groups,bounds,sunRay,beam>0)
+  u.flowerShade.value?.dispose()
+  u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
+  sun.position.copy(sun.target.position).addScaledVector(sunRay,6)
+  shadow.needsUpdate=true
+ }
  function relight(p,r){
   u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)
@@ -439,5 +471,5 @@ export function paint(gltf,meta,scene,renderer){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,relight,sunRay,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,relight,setSun,sunRay,focus:u.focus,pixelSize:u.pixelSize}
 }

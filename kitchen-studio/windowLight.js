@@ -87,9 +87,11 @@ export const windowExposure = `
    vec3 ddUv=ddCoord.xyz/ddCoord.w;
    ddUv.z+=directionalLightShadows[0].shadowBias;
    vec2 ddCast=ddWindow(directionalShadowMap[0],ddUv);
-   ddLight=mix(1.,ddCast.x,directionalLightShadows[0].shadowIntensity);
+   ddLight=sunStrength*mix(1.,ddCast.x,directionalLightShadows[0].shadowIntensity);
    ddPlane=max(0.,ndl);
    k=ddPlane*ddLight;
+ #else
+   ddLight=sunStrength;
  #endif
 `
 
@@ -134,7 +136,7 @@ export const windowTint = `
    #endif
    // Keep the white of the glaze and roll off a saturated channel before clipping.
    driftTone*=1.-smoothstep(.67,1.,value);
-   col+=min(driftTone,max(vec3(0.),1.-col));
+   col+=sunStrength*min(driftTone,max(vec3(0.),1.-col));
  }
  #endif
 `

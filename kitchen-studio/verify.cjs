@@ -49,6 +49,8 @@ async function checkBouquet(){
    errors.push(url.slice(0,120));return route.abort()
  })
  p.setDefaultTimeout(120000)
+ // Keep the classic comparison on the same sunny afternoon at every CI hour.
+ await p.clock.setFixedTime(new Date(2026,2,21,14,0))
  const frame=async(view,step='rise',part='')=>{
    await p.waitForSelector('canvas[data-ready="'+view+'-'+step+'"][data-part="'+part+'"]')
    console.log('OK',view,step,part)
@@ -66,6 +68,16 @@ async function checkBouquet(){
    return Array.from(ctx.getImageData(0,0,96,64).data)
  })
  const daylight=await swatch()
+ assert.equal(await p.inputValue('#time'),'14:00')
+ assert.match(await p.innerText('#sunInfo'),/西南/)
+ await p.fill('#time','22:00')
+ await p.waitForFunction(()=>document.querySelector('#sunInfo').textContent.includes('夜间'))
+ const night=await swatch()
+ const brightness=image=>image.reduce((n,v,i)=>i%4===3?n:n+v,0)
+ assert(brightness(night)<brightness(daylight)*.85,'Night did not dim the kitchen')
+ await p.click('#live')
+ assert.equal(await p.inputValue('#time'),'14:00')
+ console.log('Local solar lighting, night preview and live reset OK')
  async function checkDownload(name){
   assert.equal(await p.getAttribute('#glb','download'),name)
   const hash=await p.evaluate(async()=>{
