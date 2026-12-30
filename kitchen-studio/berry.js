@@ -83,15 +83,20 @@ function seed(c,light,[x,y,k,tilt,gold]){
  c.globalAlpha=.27+.64*gold+.09*Math.cos(y*1.85)
  fill(c,'#efa64c','M-.22 -.64 Q-.78 -.18 -.13 .64 Q.06 .87 .39 .36 Q.51 -.3 -.22 -.64Z')
  fill(c,'#ffd689','M-.28 -.31 Q-.47 .26 .04 .62 Q.55 .32 .12 -.17Z')
+ // Red carries the travelling window, green the tiny stationary
+ // wet lip, blue the well that interrupts the window. Pack as data.
+ light.globalCompositeOperation='lighter'
+ light.globalAlpha=1
+ fill(light,'#00f','M-.21 -1.46 Q-1.52 -.05 -.25 1.29 Q.34 1.68 .82 .57 Q1.2 -.61 -.21 -1.46Z')
  if(gold>0){
-  light.globalAlpha=gold*.92
+  light.globalAlpha=gold*.89
   const crescent=(x+y)%3
-  fill(light,'white',crescent<1?
+  fill(light,'#0f0',crescent<1?
    'M-1.12 -.24 Q-.91 -1.86 .11 -1.45 L1.48 -.93 Q.2 -2.24 -.6 -1.97Z':
    crescent<2?'M-.85 -.97 L-.92 -1.92 L.88 -1.42 Q-.33 -1.42 -.85 -.97Z':
    'M-1.39 -.69 Q-.97 -1.68 .02 -1.49 L1.06 -1.21 Q.13 -1.93 -.68 -1.79Z')
-  light.globalAlpha=gold*.36
-  fill(light,'white','M-.2 -.26 Q-.46 .38 .04 .59 Q.31 .38 .12 .04Z')
+  light.globalAlpha=gold*.29
+  fill(light,'#0f0','M-.2 -.26 Q-.46 .38 .04 .59 Q.31 .38 .12 .04Z')
  }
  c.restore();light.restore()
 }
@@ -109,7 +114,7 @@ export function strawberryPaint(){
  fill(c,'#a31d1946','M3 31 Q6 36 10 34 Q8 31 11 27 C9 25 7 25 7 20 L3 18 Q4 24 3 31Z')
  fill(c,'#9b191b45','M3 14 C8 13 9 18 14 17 Q8 21 4 18 L1 19Z')
  fill(c,'#f4795a39','M1 24 L4 29 Q7 25 4 27 Q2 27 1 24Z')
- for(const stroke of glints)fill(light,'#fff',stroke)
+ for(const stroke of glints)fill(light,'#f00',stroke)
  // Fine flecks between the larger broken reflections.
  for(const [u,v,r] of [[18.8,39.2,.28],[22.2,36,.23],[26.3,30,.31],
      [29.3,34,.21],[26.1,25,.17],[10.1,35.1,.22],[29,27,.3],[28.7,18,.23]]){
@@ -191,16 +196,19 @@ export function sculptSkin(base){
   let lift=0
   for(const {x,y,k,cs,sn} of wells){
    const dy=v-y
-   if(Math.abs(dy)>3)continue
+   if(Math.abs(dy)>6)continue
    const dx=u-x-96*Math.round((u-x)/96)
-   if(Math.abs(dx)>3)continue
+   if(Math.abs(dx)>6)continue
    const r=((cs*dx+sn*dy)**2*1.33+(.78*(cs*dy-sn*dx))**2)/(k*k)
-   lift+=k*(.074*Math.exp(-.66*r)-.335*Math.exp(-1.8*r)+.173*Math.exp(-6.5*r))
+   // Compress the soft flesh around the hard seed. The broad hollow
+   // turns the reflected pane well before it reaches the sharper lip.
+   lift+=k*(-.159*Math.exp(-.19*r)+.096*Math.exp(-.73*r)
+            -.293*Math.exp(-1.8*r)+.156*Math.exp(-6.5*r))
   }
   // Keep the contact patch still. A very slight swell breaks up the
   // surface between seeds without moving the tip or the collar.
-  const fade=Math.max(0,Math.min(1,(p[3*i+1]-.9102)*320,v*.26,(levels.at(-1)-v)*.2))
-  lift+=.046*Math.sin(.91*u+.26*v)*Math.sin(v*.76-.19*u)*Math.sin(Math.PI*u/96)
+  const fade=Math.max(0,Math.min(1,(p[3*i+1]-.9102)*320,v*.26,(49-v)*.18))
+  lift+=.086*Math.sin(.91*u+.26*v)*Math.sin(v*.76-.19*u)*Math.sin(Math.PI*u/96)
   for(let l=0;l<3;l++)p[3*i+l]+=normals[3*i+l]*lift*fade*.001
  }
  g.computeVertexNormals()
