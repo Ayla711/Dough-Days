@@ -104,7 +104,9 @@ async function start(){
   targetOverrides[id]=box.getCenter(V())
   detail[id]=camera
  }
- const owner=k=>k==='Rim'?'Sugar':berries.has(k)?'Tartine':k
+ detail.BreadReverse=[-36,27,.458,.312]
+ targetOverrides.BreadReverse=targetOverrides.Bread
+ const owner=k=>k==='BreadReverse'?'Bread':k==='Rim'?'Sugar':berries.has(k)?'Tartine':k
  function describe(k){
   const obj=meta.parts[owner(k)]
   select.value=k
@@ -172,6 +174,7 @@ async function start(){
      select.add(opt)
     }
    }
+   if(show&&k==='Bread')select.add(new Option('面包片 · 反向特写','BreadReverse'))
    if(k==='Sugar')select.add(new Option('糖罐 · 瓶口特写','Rim'))
   }
   arrows.visible=view==='sun'

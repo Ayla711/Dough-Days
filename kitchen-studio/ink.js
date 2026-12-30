@@ -1,7 +1,7 @@
 import {coffeeSteam} from './steam.js'
 import {brush} from './brush.js'
 import {focusFalloff} from './joinery.js'
-import {penFit,objectStroke} from './outlines.js'
+import {penFit,objectStroke,sliceStrokes} from './outlines.js'
 import * as T from 'three'
 export function makeInk(renderer,focus,pixel,tea){
  const rt=new T.WebGLRenderTarget(1,1,{count:4,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
@@ -30,6 +30,7 @@ export function makeInk(renderer,focus,pixel,tea){
  ${focusFalloff}
  ${brush}
  ${penFit}
+ ${sliceStrokes}
  void main(){
   vec4 src=texture2D(paper,p);if(src.a<.007){gl_FragColor=vec4(0.);return;}
   vec3 col=src.rgb/max(.09,src.a);float z=dep(p);
@@ -98,6 +99,7 @@ export function makeInk(renderer,focus,pixel,tea){
   // position of its contour from integrated area, not just the contrast of
   // two neighbouring texels. Otherwise slanting edges pulse between 1 and 2 px.
   ${objectStroke}
+  col=contactLine(col,scale,blur);
   // The food contours belong behind the syrup. Fade their ink through
   // the liquid without disturbing either side of the crossing.
   vec3 coverage=texture2D(vessels,p).rgb;

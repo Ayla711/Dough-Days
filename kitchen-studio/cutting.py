@@ -30,7 +30,7 @@ def cutting(served=False):
         (0,24,-7,60),(1,78,2,72),(2,111,-21,65),(3,156,-4,79)]
     # The upright loaf shares a silhouette with the first visible cut
     # from the oblique camera, even when their bases do not touch.
-    heel['sliceBand']=1-layout[0][0]%2
+    heel['cutId']=1
     for index,x,y,yaw in layout:
         if served:
             obj=b.data.objects['Hand cut '+str(index+1)].copy()
@@ -64,7 +64,7 @@ def cutting(served=False):
         if slices:
             assert lower>0 and clashes(pose(lower)[0]) and upper-lower<.012
         print('Cut',index+1,'pitch',round(upper,2))
-        obj['sliceBand']=index%2
+        obj['cutId']=index+2
         obj['pitch_degrees']=round(upper,3)
         obj.location=(place(*offset)-anchor)*.001
         obj.rotation_euler=(Matrix.Rotation(angle,3,'Z')@rotation).to_euler()

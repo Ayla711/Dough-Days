@@ -68,7 +68,7 @@ export function paint(gltf,meta,scene,renderer){
    if(slot==='berrySkin'&&topping==='garnish:strawberry')g=sculptSkin(g)
    // Blender puts extras on the parent of a multi-material GLB mesh.
    // Keep each side of an overlap separate even for two identical crusts.
-   const band=o.userData.sliceBand||o.parent.userData.sliceBand||0
+   const band=o.userData.cutId||o.parent.userData.cutId||0
    const tilted=o.userData.onToast||o.parent.userData.onToast||false
    const bucket=[batchId,topping,band,tilted].join('|')
    if(!by.has(bucket))by.set(bucket,{src:mat,items:[],joint,topping,slot:batchId,band,tilted})
@@ -96,7 +96,7 @@ export function paint(gltf,meta,scene,renderer){
    const defs=mat.defines={...mat.defines}
    const original=tilted?flat:identity
    const area=areas(key,slot)
-   if(band)area[3]=1
+   if(band)defs.CUT_ID=band
    if(name==='steel'&&(key==='KnifeServe'||key==='KnifeSlice'))defs.USED_BLADE=1
    breakfast(key,name,slot,defs)
    const fullBerry=topping==='garnish:strawberry'
@@ -459,6 +459,9 @@ export function paint(gltf,meta,scene,renderer){
        if(pos.y<.92)shape=vec4(.0,1.,.0,.0);
      #endif
      vessel=vec4(0.,0.,0.,1.);
+     #ifdef CUT_ID
+       vessel.a=.1+float(CUT_ID-1)/7.;
+     #endif
      #ifdef PANTRY
        vessel.rg=vec2(1.-salt,salt);
      #endif
