@@ -1,3 +1,4 @@
+import { slide, sunGL } from './room.ts'
 import { biteGLSL, noBite } from './bites.ts'
 import * as T from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -116,6 +117,8 @@ export function buildLoaf() {
       // How deep the dough stands in a pot: the height of the pot's rim
       // above the dough's base, in the dough's own units. 0 is no pot.
       sunk: { value: 0 },
+      // The way to the camera from the dough: main.ts keeps it.
+      gaze: { value: new T.Vector3(0, 0.515, 0.857) },
       // How dark that shade is at its deepest, 0 to 1.
       shade: { value: 1 },
       // Set while the dough lies in a proofing basket: half the width and
@@ -191,6 +194,13 @@ export function buildLoaf() {
       // a clear paste holds within.
       smearTone: { value: new T.Vector2(1, 0) },
       fenceShow: { value: 0 },
+      // `inked`: the dough itself is drawn by the kitchen, in the scene's
+      // own dough and ink line, on a picture under this one. This shader
+      // then draws only what lies on the dough (paste, powder, glaze, a
+      // scored slit, the shade things throw on it) and leaves the rest
+      // clear. `wash` is how strongly a flavour's colour is laid over it.
+      inked: { value: 0 },
+      wash: { value: 0 },
       // While the sheet is folded and rolled (folding.ts) the paste stays
       // where it was put: with `smearFlat` on, it is looked up by the `laid`
       // attribute (where each point lay on the flat sheet, and whether it is
@@ -277,6 +287,7 @@ export function buildLoaf() {
       uniform sampler2D bloom;
       uniform float bloomed;
       uniform float under,overhang,sunk,shade,band;
+      uniform vec3 gaze;
       uniform vec4 nook;
       uniform sampler2D pinShade;
       uniform vec4 pinAt;
@@ -298,6 +309,7 @@ export function buildLoaf() {
       uniform vec4 smearLook;
       uniform vec2 smearTone;
       uniform float fenceShow;
+      uniform float inked,wash;
       varying float inner;
       // The crust photo seen from three sides and blended by which way the
       // surface faces, so it wraps any shape without stretching.
@@ -352,7 +364,7 @@ export function buildLoaf() {
             vec3 c=mix(crust,dark,.56)*bakeMark*mix(vec3(1.),grain,skinned*.73);
             c=mix(c,vec3(.93,.84,.69),.17*smoothstep(.57,.84,n(Y*5.+3.)*.7+fleck*.3));
             float h=(modelMatrix*vec4(Y,1.)).y-${well};
-            vec3 lamp=normalize(vec3(-.88,.93,-.48));
+            vec3 lamp=${sunGL};
             float relief=dot(grain,vec3(.003))+.001*fleck;
             vec3 realNormal=normalize(cross(dFdx((modelMatrix*vec4(Y,1.)).xyz),dFdy((modelMatrix*vec4(Y,1.)).xyz)));
             vec3 bump=normalize(mix(foot,realNormal,.76)-vec3(dFdx(relief),dFdy(relief)*.86,-dFdy(relief)*.5)/
@@ -421,17 +433,17 @@ export function buildLoaf() {
         vec3 u=dFdx(P),v=dFdy(P);
         vec3 grad=vec3(dFdx(textureH)/max(.0001,length(u)),dFdy(textureH)/max(.0001,length(v)),0.);
         normal=normalize(normal-vec3(grad.x,grad.y*.86,-grad.y*.5));
-        vec3 sun=normalize(vec3(-.88,.93,-.48));
+        vec3 sun=${sunGL};
         float key=dot(normal,sun);
         float hemi=normal.y*.5+.5;
-        float side=dot(normal,normalize(vec3(-1.,.42,.38)));
+        float side=dot(normal,normalize(vec3(1.,.42,.38)));
         float lit=.535+.29*hemi+.105*side+.196*smoothstep(-.18,.78,key);
         // A flat sheet lies square to the room, so it takes the window's
         // low light across it: every rise and dip in it shows, and it is
         // not as bright as the crown of a ball.
         // Only its broad shape is lit this way; its fine grain would glitter.
         vec3 broad=normalize(normalize(N)-vec3(dFdx(marks)/max(.0001,length(u)),dFdy(marks)/max(.0001,length(v))*.86,-dFdy(marks)/max(.0001,length(v))*.5));
-        lit+=sheet*(.62*clamp(dot(broad,vec3(-.45,0.,-.8)),-.2,.3)-.11*smoothstep(.6,1.,broad.y));
+        lit+=sheet*(.62*clamp(dot(broad,vec3(.45,0.,-.8)),-.2,.3)-.11*smoothstep(.6,1.,broad.y));
         // The exposed curve picks up both the window light and the sheet
         // light. Roll off their sum before it clips to a white stripe.
         float highlight=max(0.,lit-.79);
@@ -536,14 +548,16 @@ export function buildLoaf() {
         c+=vec3(.055,.063,.064)*(grain-.5)+.032*(crumbs-.5);
         c-=smoothstep(.745,.94,pores)*mix(.045,.095,bake)*(1.-baked);
         c+=vec3(.014,.068,.105)*smoothstep(.18,.88,key);
-        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),18.);
-        c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(-.51,1.,.21)))),5.);
+        c+=vec3(.9,.69,.42)*(.04+coat.y*glazeGloss*(1.-.7*cover)+.08*bake*(1.-cover))*(1.-.9*torn)*pow(max(0.,dot(normal,normalize(vec3(.51,1.,.21)))),18.);
+        c+=vec3(.06,.055,.045)*raw01*pow(max(0.,dot(normal,normalize(vec3(.51,1.,.21)))),5.);
         // The low edge of a sheet catches light thrown back up by the table.
         c*=mix(mix(mix(vec3(.48,.32,.20),vec3(.66,.5,.36),sheet),vec3(.8,.7,.6),seated*(1.-capped)),vec3(1.),ao);
         // A paste spread on the sheet. It is a photo of the real thing, as
         // thick as the spoon left it: its edge wanders, the side of it that
         // faces the window catches light and the far side is in its own
         // shade, with a little shadow on the dough beside it.
+        // What lies on the dough, and how much light is kept off it.
+        float mark=max(max(cover,coat.y*(1.-bake)),(1.-smoothstep(0.,.95,q))*raw01),dim=1.;
         if(smearLook.x+fenceShow>0.){
           vec2 spot=mix(W.xz,F.xy,smearFlat);
           vec2 at=(spot+vec2(3.4,2.6))/vec2(6.8,5.2);
@@ -562,7 +576,7 @@ export function buildLoaf() {
             vec2 grain=vec2(dFdx(pulp),-dFdy(pulp));
             vec2 slope=rise*(.115/.04)+clamp(grain*1.25,vec2(-.27),vec2(.27));
             vec3 wet=normalize(normal-vec3(slope.x,0.,slope.y));
-            vec3 eye=normalize(vec3(0.,5.15,8.57));
+            vec3 eye=gaze;
             float gleam=max(0.,dot(wet,normalize(eye+sun)));
             float gloss=smearLook.y*(.3+.7*thick);
             photo=mix(photo,pow(photo,vec3(.86))*1.06,smearTone.y);
@@ -581,6 +595,8 @@ export function buildLoaf() {
             c*=1.-contact*up*smoothstep(.38,.54,room);
             paste*=1.-.23*smoothstep(.05,.29,near-t);
             c=mix(c,paste,on);
+            mark=max(mark,on);
+            dim*=1.-contact*up*smoothstep(.38,.54,room)*(1.-on);
           }
           // (Folded, the paste keeps the light it had lying flat.)
           // The margin to keep clear, as faint dashes.
@@ -612,6 +628,7 @@ export function buildLoaf() {
           // The inside of a fold is closed in as its third comes down.
           over=max(over,F.z*.54*(step(F.x,flaps.x)*smoothstep(1.7,3.,flaps.z)+step(flaps.y,F.x)*smoothstep(1.7,3.,flaps.w)));
           c*=1.-over*smoothstep(-.2,.3,normal.y)*vec3(.8,.9,1.);
+          dim*=1.-.9*over*smoothstep(-.2,.3,normal.y);
         }
         // Down in a pot its walls keep the light off the dough's sides.
         c*=mix(vec3(1.),mix(mix(vec3(1.),vec3(.44,.34,.27),shade),vec3(1.),smoothstep(-.25*sunk,1.05*sunk,P.y)),step(.001,sunk));
@@ -624,25 +641,34 @@ export function buildLoaf() {
           float lost=smoothstep(.62,1.12,pow(pow(through.x,nook.w)+pow(through.y,nook.w),1./nook.w));
           float close=smoothstep(.6,1.,pow(pow(here.x,nook.w)+pow(here.y,nook.w),1./nook.w))*smoothstep(0.,.35,below);
           c*=mix(vec3(1.),vec3(.6,.49,.4),.7*lost)*mix(vec3(1.),vec3(.7,.58,.47),.75*close);
+          dim*=(1.-.35*lost)*(1.-.31*close);
         }
         // A rolling pin on the dough keeps the window's light off it: the
         // shadow worked out for the pin on the table, slid along the light
         // for dough lower than the pin's underside.
         if(pinAt.w>0.){
           float below=max(0.,pinAt.z-W.y);
-          vec2 offset=W.xz-pinAt.xy-vec2(.4,.8)*below;
+          vec2 offset=W.xz-pinAt.xy-vec2(${slide.join(',')})*below;
           vec2 q=vec2(dot(offset,pinAxis),dot(offset,vec2(-pinAxis.y,pinAxis.x)))/vec2(9.6,4.8);
           vec2 from=vec2(.5+q.x,.5-q.y),edge=smoothstep(0.,.06,from)*smoothstep(0.,.06,1.-from);
           // Dough is pale: only the deep of the shadow, close to the pin,
           // shows on it, or the whole sheet in front would turn grey.
           float lost=pow(texture2D(pinShade,from,log2(1.+9.*below)).r,1.8)*edge.x*edge.y*pinAt.w/(1.+5.*below);
           c*=pow(vec3(.5,.41,.33),vec3(lost));
+          dim*=pow(.41,lost);
         }
         c*=glow;
         c+=fire*vec3(.13,.022,-.064);
         // Sheer dough glows a little with the light coming through it, and
         // lets the table behind it show.
         c=mix(c,c*vec3(1.07,1.02,.92)+vec3(.03,.018,0.),sheerness);
+        if(inked>.5){
+          // Clear where the bare dough is, so the kitchen's picture of it
+          // shows; a warm dark where something shades it.
+          float a=max(mark,wash*raw01);
+          gl_FragColor=vec4(c*a+vec3(.2,.11,.05)*(1.-a)*(1.-dim),a+(1.-a)*(1.-dim));
+          return;
+        }
         float solid=(1.-.42*sheerness)*(1.-gap);
         // In a hole the table is seen, a little shaded by the dough round it.
         float pit=.07*gap;

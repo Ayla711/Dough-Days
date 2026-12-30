@@ -6,25 +6,20 @@ const up = new Vector3(0, 1, 0)
 // A slight angle exposes the crumb between the remaining slices.
 const yaw = 0.15
 export const cutGap = 0.075
-const rowFront = 0.12
-const front = rowFront + 0.4
 const maxRowHalf = 2.24, maxRadius = 1.56, maxHeight = 1.5
+// Between the row and the slice lying in front of it.
+const between = 0.25
 
-// Reserve the whole row and one flat slice from the first cut. The
-// board does not change size or move when the pieces are rearranged.
-export function boardBounds(radius: number, size: number) {
-  const standing = (radius + mostCuts * cutGap / 2) * size
-  // Project the angled row and the flat slice onto the two board axes.
-  // Keep the crust inside the channel, including at the rounded corners.
-  const c = Math.cos(yaw), s = Math.sin(yaw)
-  const behind = 2 * maxRadius - rowFront
-  const rim = 0.29
-  return {
-    half: Math.max(standing, maxRowHalf * c + behind * s) + rim,
-    back: -Math.max(standing, behind * c + maxRowHalf * s) - rim,
-    front: Math.max(standing, (front + maxHeight) * c + maxRadius * s) + rim,
-  }
-}
+/** How much board there is round the bake, in the game's units about where
+ *  the bake stands: to either side, behind (negative) and in front. */
+export type Room = { half: number; back: number; front: number }
+/** The kitchen's cutting board, as it measures at room.ts's `metre`: 39 cm
+ *  by 27 cm of flat wood about the bake. main.ts measures the real one. */
+export const table: Room = { half: 3.39, back: -2.34, front: 2.34 }
+// The slices stay this far inside the board's edge; the far corners of the
+// row, out of sight behind the bread, may pass its back edge by `hidden`.
+const edge = 0.06,
+  hidden = 0.1
 
 const forward = new Vector3(0, 0, 1)
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -44,6 +39,7 @@ export function serving(
   turn: number,
   originalSize: number,
   gaps: number[] = [],
+  room: Room = table,
 ) {
   const last = edges.length - 1
   const middle = (edges[0] + edges[last]) / 2
@@ -54,8 +50,24 @@ export function serving(
   for (let i = 1; i < last; i++) padding.push(padding[i - 1] + Math.max(0.15, gaps[i - 1] ?? 0))
   const total = padding[last - 1]
   const halfRow = (edges[last] - edges[0] + total) / 2
-  const size = Math.min(originalSize, maxRowHalf / halfRow, maxRadius / radius, maxHeight / height)
+  // The row stands along the back of the board and one slice lies flat in
+  // front of it, all turned a little (`yaw`): together they have to fit
+  // the board from back to front, and the row from side to side.
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw),
+    far = room.back - hidden,
+    near = room.front - edge
+  const size = Math.min(
+    originalSize,
+    maxRowHalf / halfRow,
+    maxRadius / radius,
+    maxHeight / height,
+    (near - far - between * c) / ((2 * radius + height) * c + (radius + halfRow) * s),
+    (room.half - edge - Math.max(-far, near) * s) / (Math.max(halfRow, radius) * c),
+  )
   const depth = radius * size
+  const rowFront = (far + halfRow * size * s) / c + 2 * depth,
+    front = rowFront + between
   const rowZ = rowFront - depth
   const angle = Math.atan2(nz, nx) - turn
   const delta = Math.atan2(Math.sin(angle), Math.cos(angle))

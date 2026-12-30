@@ -125,6 +125,14 @@ test('the whole dough folds without going through the table', () => {
   const r = rollRadius(s.z1 - s.z0, stackHeight(s, 1))
   assert.ok(top > floor + r * 1.5 && top < floor + r * 2.01)
   assert.ok(wide > (s.xb - s.xa) / 2)
+  // It lies on the table along all of its length: no part of it hangs in
+  // the air, the ends neither.
+  const lowest = new Array(10).fill(Infinity)
+  for (let i = 0; i < out.length; i += 3) {
+    const k = Math.min(9, Math.floor((0.5 + (out[i] - (s.xa + s.xb) / 2) / (2 * wide)) * 10))
+    lowest[k] = Math.min(lowest[k], out[i + 1])
+  }
+  for (const low of lowest) assert.ok(low < floor + r * 0.03, `a part of the roll is ${low - floor} above the table`)
 })
 
 test('sprinkles go out of sight as their part of the sheet turns over or is covered', () => {

@@ -1,3 +1,4 @@
+import { sunGL } from './room.ts'
 import * as T from 'three'
 import { fruits, type Fruit } from './topping.ts'
 import { inside, type Section } from './section.ts'
@@ -143,7 +144,7 @@ export function fruitMesh(kind: Fruit, photo: HTMLImageElement, cell: number,
             return fract((p.x+p.y)*p.z);
           }
           void main(){
-            vec3 sun=normalize(vec3(-.88,.93,-.48));
+            vec3 sun=${sunGL};
             vec3 eye=normalize(cameraPosition-P);
             vec3 c=texture2D(map,coord,-.72).rgb;
             float grain=hash(floor(local*330.))-.5;

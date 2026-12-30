@@ -4,6 +4,14 @@ import { buildLoaf } from '../src/loaf.ts'
 import { rolling } from '../src/rolling.ts'
 import { lipAt, survey, slab, enough, roller, steer } from '../src/sheet.ts'
 
+// A flat camera looking down at the table from the front, 31 degrees
+// down: where a point of the window is on the table at a height.
+const cam = { left: -5, right: 5, top: 3.24, bottom: -2.4 }
+const flat = (x, y, height) => ({
+  x: cam.left + x * (cam.right - cam.left),
+  z: (y * (cam.top - cam.bottom) - cam.top + height * 0.857) / 0.515,
+})
+
 test('the axle turns across a curved stroke and stays put when it reverses', () => {
   const r = roller()
   for (const [x, z] of [
@@ -26,21 +34,28 @@ test('pickup leaves the dough intact, then a single continuous drag can roll a f
     rest = dough.pos.array.slice()
   for (let i = 0; i < rest.length; i += 3) dough.lip.array[i / 3] = lipAt(dough.unit[i + 1])
   const clay = { rest, wake() {}, smooth() {} }
-  let pose
+  let pose,
+    parked = false
+  // The pin lies where the kitchen keeps it: behind the dough, to the right.
   const roll = rolling(
     dough,
     clay,
-    { left: -5, right: 5, top: 3.24, bottom: -2.4 },
+    flat,
     {
       lay(...a) {
         pose = a
+        parked = false
       },
+      rest() {
+        parked = true
+      },
+      home: { x: 3, z: -1.9, angle: 0.84 },
       shade: null,
     },
   )
   roll.frame(0.05)
-  const dock = pose.slice(0, 3)
-  assert.ok(roll.hitPin(0.07, 0.63))
+  assert.ok(parked)
+  assert.ok(roll.hitPin(0.8, 0.342))
   assert.ok(!roll.hitPin(0.5, 0.5))
   assert.ok(!roll.begin(1, 0.5, 0.5))
   roll.take()
@@ -65,7 +80,7 @@ test('pickup leaves the dough intact, then a single continuous drag can roll a f
   assert.equal(holes, 0)
   roll.putAway()
   roll.frame(0.5)
-  assert.deepEqual(pose.slice(0, 3), dock)
+  assert.ok(parked)
 })
 
 test('extra diagonal passes level a full sheet without emptying the middle or tearing corners', async () => {
@@ -73,7 +88,7 @@ test('extra diagonal passes level a full sheet without emptying the middle or te
   const dough = buildLoaf(), clay = sculpt(dough, null)
   const rest = clay.rest
   for (let i = 0; i < rest.length; i += 3) dough.lip.array[i / 3] = lipAt(dough.unit[i + 1])
-  const roll = rolling(dough, clay, { left: -5, right: 5, top: 3.24, bottom: -2.4 }, { lay() {} })
+  const roll = rolling(dough, clay, flat, { lay() {}, rest() {}, home: { x: 3, z: -1.9, angle: 0.84 } })
   roll.take()
   roll.frame(0.5)
   for (let i = 0; i < 4; i++) {

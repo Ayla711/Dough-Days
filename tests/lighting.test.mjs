@@ -22,8 +22,9 @@ test('upright slices cast longer shadows and have a smaller footprint than flat 
   }
   const upright = pose(0),
     flat = pose(Math.PI / 2)
-  const right = (poly) => Math.max(...poly.map(([x]) => x))
-  const length = (s) => right(s.cast) - right(s.foot)
+  // The window is to the right, so shadows run to the left.
+  const left = (poly) => Math.min(...poly.map(([x]) => x))
+  const length = (s) => left(s.foot) - left(s.cast)
   assert.ok(length(upright) > 4 * length(flat))
   assert.ok(Math.min(...flat.foot.map(([x]) => x)) < -1.5)
   const lifted = pose(0.42, 0.25)

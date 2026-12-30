@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { boardBounds, serving } from '../src/serving.ts'
+import { serving, table } from '../src/serving.ts'
 
 const up = new Vector3(0, 1, 0)
 const front = new Vector3(0, 0, 1)
@@ -96,24 +96,28 @@ test('the selected cut face is horizontal, pointing up and seated on the board',
       if (i === edges.length - 2) assert.equal(slot.side, -1)
       const pts = corners(i, pose)
       assert.ok(Math.abs(min(pts, up)) < 1e-8)
-      assert.ok(max(pts, front) < boardBounds(1.8, 1.14).front)
+      assert.ok(max(pts, front) < table.front)
     }
   }
 })
 
-test('one board holds every angled row and flat slice inside the crumb channel', () => {
-  const bounds = boardBounds(1.8, 1.14)
-  for (const edges of shapes) {
-    const { board, corners } = fixture(edges, 0.71)
-    for (const i of board.slots.keys()) {
-      for (const out of [0, 1]) {
-        for (const { x, z } of corners(i, board.pose(i, 1, out))) {
-          assert.ok(Math.abs(x) < bounds.half - .25)
-          assert.ok(z > bounds.back + .25 && z < bounds.front - .25)
+test("the kitchen's board holds every angled row and flat slice", () => {
+  // A smaller board too: the slices are made to fit whatever there is.
+  for (const room of [table, { half: 2.8, back: -1.9, front: 2 }])
+    for (const edges of shapes) {
+      const normal = [Math.cos(0.71), Math.sin(0.71)]
+      const board = serving(normal, edges, along, bottom, top, -1.3, 1.14, [], room)
+      const { corners } = fixture(edges, 0.71)
+      for (const i of board.slots.keys()) {
+        for (const out of [0, 1]) {
+          for (const { x, z } of corners(i, board.pose(i, 1, out))) {
+            assert.ok(Math.abs(x) < room.half)
+            // Only the far corners of the row, behind the bread, pass the edge.
+            assert.ok(z > room.back - 0.11 && z < room.front)
+          }
         }
       }
     }
-  }
 })
 
 test('two facing fruit toppings have room to slide back without touching', () => {

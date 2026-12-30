@@ -77,7 +77,7 @@ export function project(points: T.Vector3[], matrix: T.Matrix4, floor = well, sc
     if (y < 0.11 * scale) close.push([v.x, v.z])
     if (y < 0.23 * scale) near.push([v.x, v.z])
     // Window behind and to the left, fixed even when the piece turns.
-    cast.push([v.x + 0.49 * y, v.z + 0.32 * y])
+    cast.push([v.x - 0.49 * y, v.z + 0.32 * y])
   }
   return { foot: hull(foot), close: hull(close), near: hull(near), cast: hull(cast), lift, top }
 }

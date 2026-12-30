@@ -21,30 +21,43 @@ function picture(file: string, kind: Loaf, ready: () => void) {
 }
 
 /**
- * Both baskets standing at the origin, facing `camera`, which must not
- * move afterwards. `show(kind)` puts one out, or none.
+ * Both baskets standing at the origin. `show(kind)` puts one out, or none,
+ * facing `camera` as it stands then: the pictures look right only from
+ * where they were taken, 31 degrees above the table (shot.ts stands the
+ * player there for the Proof step).
  */
 export function basket(scene: T.Scene, camera: T.Camera, ready = () => {}) {
-  const away = new T.Vector3()
-  camera.getWorldDirection(away)
   const made = (['round', 'oval'] as Loaf[]).map((kind) => {
     const back = picture(`basket-${kind}-back.webp`, kind, ready),
       front = picture(`basket-${kind}-front.webp`, kind, ready)
-    // The camera sees the same picture however far along its line of
-    // sight a thing is, so the back is put behind the dough and the front
-    // before it, and the dough's own depth sorts them.
-    for (const m of [back, front]) m.quaternion.copy(camera.quaternion)
-    back.position.copy(away).multiplyScalar(7)
-    front.position.copy(away).multiplyScalar(-5)
     back.renderOrder = -3
     front.renderOrder = 2
     back.visible = front.visible = false
     scene.add(back, front)
     return { kind, back, front }
   })
+  const away = new T.Vector3()
+  /** Turns the pictures to the camera where it is now. The back is put
+   *  behind the dough along the line of sight and the front before it, each
+   *  made as much bigger or smaller as keeps it the same size in the
+   *  picture, so the dough's own depth sorts the three. */
+  function face() {
+    camera.getWorldDirection(away)
+    const far = camera.position.length()
+    for (const m of made) {
+      m.back.quaternion.copy(camera.quaternion)
+      m.front.quaternion.copy(camera.quaternion)
+      m.back.position.copy(away).multiplyScalar(7)
+      m.back.scale.setScalar((far + 7) / far)
+      m.front.position.copy(away).multiplyScalar(-5)
+      m.front.scale.setScalar((far - 5) / far)
+    }
+  }
   return {
     show(kind?: Loaf) {
       for (const m of made) m.back.visible = m.front.visible = m.kind === kind
+      face()
     },
+    face,
   }
 }

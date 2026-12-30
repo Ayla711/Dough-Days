@@ -4,6 +4,7 @@
 // space), so tests can load it.
 
 import { floor } from './loaf.ts'
+import { metre } from './room.ts'
 
 /** The sheet to aim for: a rounded rectangle on the table. Half its width
  *  and depth, and the radius of its corners. It just fits the flour ring. */
@@ -308,9 +309,9 @@ export function nearEdge(s: Survey, x: number, z: number, reach = 0.5) {
   return false
 }
 
-/** The rolling pin: half the length of its barrel, its radius, and the
- *  thinnest it rolls dough. */
-export const pin = { half: 1.75, radius: 0.386, thin: 0.13 }
+/** The rolling pin, the kitchen's own: half the length of its barrel
+ *  (25 cm long), its radius (3 cm), and the thinnest it rolls dough. */
+export const pin = { half: 0.125 / metre, radius: 0.03 / metre, thin: 0.13 }
 // Pressure falls off beyond the ends of the barrel. Use the same falloff
 // for the moving skin and for the lasting indentation in the dough.
 export const pinPressure = (s: number) => 1 - smooth(pin.half, pin.half + 0.55, Math.abs(s))

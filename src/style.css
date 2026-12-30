@@ -32,13 +32,28 @@
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; background: #472a1e; overflow: hidden; }
 [hidden] { display: none !important; }
-#studio, #ui, #scene, #room {
+#studio, #ui, #scene, #room, #dough, #held {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-#room { object-fit: cover; }
+#held { pointer-events: none; }
+/* Until the kitchen has loaded the dough waits on plain wood. */
+#studio { background: #c58d55; }
+#opening {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  padding: 9px 18px;
+  border-radius: 999px;
+  translate: -50% -50%;
+  background: #472a1ee0;
+  color: #fff3e2;
+  font-size: 15px;
+  pointer-events: none;
+}
 #scene { touch-action: none; outline: none; cursor: grab; }
 #scene:active { cursor: grabbing; }
 #scene.blade { cursor: crosshair; }
@@ -105,8 +120,8 @@ header .paper { height: var(--bar); padding: 4px; }
 }
 .tools { gap: 2px; }
 #undo:disabled { display: none; }
-#more { color: var(--ink); }
-#more svg { width: 20px; }
+#more, #viewButton { color: var(--ink); }
+#more svg, #viewButton svg { width: 20px; }
 .work-tools {
   width: max-content;
   position: absolute;
@@ -291,6 +306,9 @@ body[data-stage='photo'] #next { display: none; }
 }
 .swatches button.off { opacity: .45; }
 #menu { left: auto; right: var(--edge); transform: none; width: 265px; padding: 8px; }
+#views { left: auto; right: var(--edge); transform: none; width: 176px; padding: 7px; }
+#views button { width: 100%; justify-content: flex-start; padding: 0 12px; min-height: 40px; }
+#views [aria-pressed=true] { background: var(--hover); color: var(--wheat); }
 #menu button { width: 100%; justify-content: flex-start; padding: 0 12px; min-height: 40px; gap: 12px; }
 #menu svg { color: var(--muted); }
 #toggle svg:last-child { margin-left: auto; }
@@ -361,10 +379,8 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
   .work-tools { position: static; transform: none; }
 }
 @media (min-width: 741px) and (max-width: 850px), (max-width: 385px) {
-  #kitchen span { display: none; }
 }
 @media (max-width: 985px) {
-  #kitchen b { display: none; }
   .brand { padding: 0 8px 0 5px; }
   .switch button { padding: 0 10px; }
 }
@@ -375,7 +391,7 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
 @media (max-width: 740px) {
   #one .pair { display: block; }
   #big { margin-bottom: 12px; }
-  #menu { top: calc(var(--top) + var(--bar) + 8px); }
+  #menu, #views { top: calc(var(--top) + var(--bar) + 8px); }
   :root { --panel-top: calc(var(--top) + 2 * var(--bar) + 16px); --dock: 62px; }
   .work-tools { top: calc(var(--bar) + 8px); max-width: 100%; }
   footer.paper { padding: 6px; border-radius: 19px; gap: 2px; }
@@ -401,7 +417,6 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
   .brand { gap: 5px; }
   .brand svg { width: 22px; }
   .k-brand { gap: 0; }
-  .k-brand #kitchen { padding: 0 5px; }
   .work-tools:has(#season:not([hidden])) #ingredient span { display: none; }
   header .tools button, .round { width: 33px; }
   .switch button { font-size: 12px; padding: 0 9px; }
@@ -437,59 +452,12 @@ dialog p b, dialog strong { color: var(--ink); font-weight: 600; }
 }
 
 /* Scene effects and close-up photography */
-#fx,
-#glow {
+#fx {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-#glow {
-  background: radial-gradient(
-    ellipse 16% 19% at 97% 14%,
-    #ff9522b0,
-    transparent
-  );
-  mix-blend-mode: screen;
-  /* The hearth follows the same cover crop as the kitchen photo. */
-  background-size: max(100vw, 177.683vh) max(100vh, 56.28vw);
-  background-position: center;
-  animation: hearth 2.8s ease-in-out infinite alternate;
-}
-@keyframes hearth {
-  0%, 60% { opacity: 0.44; }
-  26%, 84% { opacity: 0.83; }
-  43%, 100% { opacity: 0.65; }
-}
-body[data-stage='bake'] #glow {
-  animation: glimmer 1.74s infinite alternate;
-  background:
-    radial-gradient(ellipse 70% 52% at 10% 14%, #ff872d9c, transparent),
-    linear-gradient(
-      118deg,
-      transparent 25%,
-      #ffdfa12a 26%,
-      #fff5cd12 46%,
-      transparent 47%
-    );
-  z-index: 1;
-}
-@keyframes glimmer {
-  0%,
-  44%,
-  70% {
-    opacity: 0.44;
-  }
-  16%,
-  37%,
-  92% {
-    opacity: 0.83;
-  }
-  55%,
-  100% {
-    opacity: 0.65;
-  }
 }
 #card {
   position: absolute;
@@ -650,25 +618,6 @@ body[data-stage='bake'] #glow {
 @media (max-width: 540px) {
   #card .tools button { width: auto; height: 34px; padding: 0 11px; font-size: 12px; }
   #card figcaption { padding: 5px 12px; font-size: 12px; font-weight: 550; }
-}
-#card .cast,
-#card .touch {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-#card .cast {
-  background: radial-gradient(
-    closest-side,
-    rgba(58, 30, 10, 0.36) 36%,
-    rgba(58, 30, 10, 0.18) 50%,
-    rgba(58, 30, 10, 0.05) 72%,
-    rgba(58, 30, 10, 0)
-  );
-}
-#card .touch {
-  background: radial-gradient(closest-side, rgba(46, 22, 6, 0.42) 90%, rgba(46, 22, 6, 0));
-  filter: blur(1.5px);
 }
 /* The line a drag with the knife draws across the bake. */
 #knife {

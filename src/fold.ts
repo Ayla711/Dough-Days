@@ -197,7 +197,8 @@ export function log(unit: Float32Array, out: Float32Array, m: Strip) {
       uy = unit[i + 1],
       uz = unit[i + 2]
     // Along the log its ends are rounded off; round it, it is a circle
-    // that has sat down a little under its own weight.
+    // that has sat down under its own weight: all of its length lies on the
+    // table, its ends too, and its underside is broad, not a line.
     const along = Math.sign(ux) * (1 - (1 - Math.abs(ux)) ** 1.7),
       ring = Math.hypot(uy, uz) || 1,
       // Rolled by hand it is never quite even: a little fuller here,
@@ -205,7 +206,7 @@ export function log(unit: Float32Array, out: Float32Array, m: Strip) {
       uneven = 1 + 0.022 * Math.sin(along * 4.7 + 0.8) + 0.012 * Math.sin(along * 9.1 + Math.atan2(uy, uz) * 2),
       girth = Math.sqrt(Math.max(0, 1 - Math.abs(along) ** 3.2)) * uneven
     out[i] = mid + along * half
-    out[i + 1] = Math.max(floor, floor + r * 0.9 + (uy / ring) * girth * r * 0.9)
+    out[i + 1] = Math.max(floor, floor + r * 1.8 * girth * ((1 + uy / ring) / 2) ** 1.4)
     out[i + 2] = (uz / ring) * girth * r * 1.06
   }
 }

@@ -1,3 +1,4 @@
+import { sunGL } from './room.ts'
 import * as T from 'three'
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js'
 
@@ -271,7 +272,7 @@ export function tornMaterial(soft: T.IUniform, crumb: T.IUniform) {
       varying vec3 world,n; varying vec4 detail;
       void main(){
         vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
-        vec3 sun=normalize(vec3(-.88,.93,-.48));
+        vec3 sun=${sunGL};
         vec3 eye=normalize(cameraPosition-world);
         float lip=smoothstep(.28,.5,abs(detail.x-.5));
         // Tear across the cells in the loaf, exposing darker cavities and

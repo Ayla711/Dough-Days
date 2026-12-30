@@ -4,6 +4,7 @@ import { sprinkles, spreads, type Sprinkle } from './fill.ts'
 import { art, icon, type glyph } from './art'
 import { label, timed, type Step, type Flavour } from './flow'
 import { flavours } from './flavour'
+import { views, viewName } from './shot.ts'
 type Glyph = keyof typeof glyph
 const drawing = {
   knead: 'Knead',
@@ -44,7 +45,6 @@ export function mount() {
           <path d="M14 6q-5 3-5 9m12-10q-6 3-6 10m12-7q-5 2-6 7"/>
         </svg><span>Dough Days</span>
       </div>
-      <button id="kitchen" aria-haspopup="dialog" aria-controls="kitchenPicker" aria-expanded="false"></button>
     </div>
     <div class="work-tools paper">
       <button id="recipeButton" popovertarget="bakes" title="Bake settings">
@@ -74,6 +74,7 @@ export function mount() {
       <div id="cutCount" hidden></div>
     </div>
     <div class="tools paper">
+      <button id="viewButton" popovertarget="views" title="Change the view" aria-label="Change the view">${icon('Eye')}</button>
       ${round('undo', 'Undo2', 'Undo last stroke')}
       ${round('audio', 'VolumeX', 'Turn sound on')}
       <button id="more" popovertarget="menu" title="Menu" aria-label="Menu">${icon('Menu')}</button>
@@ -93,6 +94,9 @@ export function mount() {
   <div class="paper panel" id="accents" popover>
     ${Object.entries(accents).map(([k,label]) =>
       `<button id="accent-${k}"><i class="sample"></i>${label}</button>`).join('')}
+  </div>
+  <div class="paper panel" id="views" role="group" aria-label="View" popover>
+    ${views.map((v) => `<button id="view-${v}">${viewName[v]}</button>`).join('')}
   </div>
   <div class="paper panel" id="layouts" popover>
     <button id="staggered"><i></i>Offset</button>
@@ -148,7 +152,7 @@ export function mount() {
   <nav id="steps" popover class="paper panel" aria-label="Baking steps"></nav>
   <dialog id="modal" class="paper"><button id="close" aria-label="Close">${icon('X')}</button><div id="message"></div><div id="options"></div></dialog>`
   // Native popovers handle Escape, light dismissal and focus return.
-  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'accents', 'layouts', 'photoOptions']) {
+  for (const id of ['menu', 'bakes', 'kinds', 'slicePicker', 'accents', 'layouts', 'views', 'photoOptions']) {
     const panel = el(id)
     panel.addEventListener('click', (e) => {
       const item = (e.target as Element).closest('button')

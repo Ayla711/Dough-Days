@@ -1,3 +1,4 @@
+import { sunGL } from './room.ts'
 import * as T from 'three'
 import { fruitMesh } from './fruit.ts'
 import { fruits, type Fruit } from './topping.ts'
@@ -123,7 +124,7 @@ export function garnishLayer(
         float vein=abs(fract((st.y-.135*x-.04*x*x)*7.)-.5);
         float fibre=1.-smoothstep(.0,.047,vein);
         float grain=fract(52.982*fract(dot(st*300.,vec2(.06711,.00584))));
-        float sun=dot(n,normalize(vec3(-.88,.93,-.48)));
+        float sun=dot(n,${sunGL});
         vec3 c=mix(vec3(.165,.32,.051),vec3(.47,.65,.17),.38+.35*sun+.23*grain-.21*x);
         c+=vec3(.28,.23,.08)*max(1.-smoothstep(.01,.056,x),.43*fibre*(1.-x));
         float shadow=texture2D(breadShadow,.5+vec2(P.x,-P.z)/diameter).a;
