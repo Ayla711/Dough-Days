@@ -81,8 +81,16 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
         assert 'Left slice 4' not in nodes
         assert 0<nodes['Served slice']['extras']['pitch_degrees']<38
         assert 0<nodes['End slice']['extras']['pitch_degrees']<24
-        assert any(n.get('extras',{}).get('edgeCrumb') for n in scene['nodes'])
+        def check_knife(key):
+            knife=[scene['nodes'][i] for i in nodes[key]['children']]
+            return {n['mesh'] for n in knife if n.get('extras',{}).get('edgeCrumb')}
+        assert len(check_knife('KnifeServe'))==3
+        def check_strokes(*pieces):
+            bands=[n.get('extras',{}).get('sliceBand',0) for n in pieces]
+            assert all(a!=b for a,b in zip(bands,bands[1:])),bands
+        check_strokes(nodes['Served slice'],nodes['End slice'])
         rest=[nodes['Left slice '+str(i)] for i in (2,3)]
+        check_strokes(nodes['Half loaf.001'],*rest)
         lean=[n['extras']['pitch_degrees'] for n in rest]
         assert 0==lean[0]<lean[1]<80
         assert nodes['Remainder']['extras']['crumb_count']>45
@@ -91,6 +99,8 @@ for filename, required in [('stages.glb', states | {'Bowl','Remainder','Bread'})
             assert nodes['End slice']['mesh']==nodes['Hand cut 4']['mesh']
             for i,n in enumerate(rest,2):
                 assert n['mesh']==nodes['Hand cut '+str(i)]['mesh']
+            check_strokes(nodes['Half loaf'],*(nodes['Hand cut '+str(i)] for i in range(1,5)))
+            assert check_knife('KnifeSlice')==check_knife('KnifeServe')
             assert nodes['PinServe']['children']!=nodes['Pin']['children']
             assert nodes['Bread']['extras']['crumb_count']>45
             assert 'Scattered crumbs' in names
@@ -126,8 +136,9 @@ with (studio / 'parts.csv').open(encoding='utf-8-sig') as f:
     for name in ['Half loaf','Half loaf.001']+[k for k in geometry if k.startswith(('Hand cut ','Left slice ','Scattered crumbs'))]:
         assert geometry[name][-2]=='92.2', name
     assert abs(float(geometry['Soft dough'][-2])-float(geometry['Olive stoneware bowl'][-2])-1.7)<.0001
-    assert abs(float(geometry['Served slice'][-2])-91)<.001 and geometry['End slice'][-2]=='91.0'
-    assert geometry['Ripe strawberry'][-2]==geometry['End slice'][-2]
+    # Each piece touches the well within 0.01 mm of the ceramic surface.
+    for name in ('Served slice','End slice','Ripe strawberry'):
+        assert abs(float(geometry[name][-2])-91)<.001,name
     heights=[float(geometry[name][8]) for name in halves+wedges]
     assert max(heights)-min(heights)>.7
     assert geometry['Butter block'][8]=='4.0'

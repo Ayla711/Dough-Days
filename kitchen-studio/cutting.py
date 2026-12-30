@@ -28,6 +28,9 @@ def cutting(served=False):
     # Settle the same linked meshes again, retaining their individual cuts.
     layout=[(1,46,2,72),(2,91,-21,65)] if served else [
         (0,24,-7,60),(1,78,2,72),(2,111,-21,65),(3,156,-4,79)]
+    # The upright loaf shares a silhouette with the first visible cut
+    # from the oblique camera, even when their bases do not touch.
+    heel['sliceBand']=1-layout[0][0]%2
     for index,x,y,yaw in layout:
         if served:
             obj=b.data.objects['Hand cut '+str(index+1)].copy()

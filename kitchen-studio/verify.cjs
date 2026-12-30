@@ -38,6 +38,11 @@ async function checkBouquet(){
   assert.equal(head.readUInt32LE(8),model.size)
   const doc=JSON.parse(await model.slice(20,20+head.readUInt32LE(12)).text())
   const root=doc.nodes.find(node=>node.name==='Tartine')
+  const slices=root.children.map(i=>doc.nodes[i].name).filter(name=>name.endsWith(' slice'))
+  assert.deepEqual(slices.sort(),['End slice','Served slice'])
+  const board=doc.nodes.find(node=>node.name==='Remainder')
+  const remaining=board.children.map(i=>doc.nodes[i].name).filter(name=>name.startsWith('Left slice '))
+  assert.deepEqual(remaining.sort(),['Left slice 2','Left slice 3'])
   const active=root.children.map(index=>doc.nodes[index].extras?.topping).filter(Boolean)
   assert.deepEqual(new Set(active),selected)
   const flakes=doc.nodes.filter(n=>n.extras?.plateCrumb)
@@ -262,10 +267,13 @@ async function checkBouquet(){
     const [thick,faint,now]=await p.evaluate(async()=>{
       const earlier=new Image()
       earlier.src='source/reference/158-Tartine-serve.jpg'
-      const measure=async image=>{
+      const measure=async (image,index)=>{
         await image.decode()
         const ctx=document.createElement('canvas').getContext('2d')
-        ctx.drawImage(image,663,299,61,54,0,0,61,54)
+        // The front slice now leans on the second piece. Follow the same
+        // mint tip to its new projection without changing the sample size.
+        const [x,y]=index===2?[655,282]:[663,299]
+        ctx.drawImage(image,x,y,61,54,0,0,61,54)
         const {data}=ctx.getImageData(0,0,61,54)
         // The window shadow scales both the ink brightness and the green
         // channel differences. Compare both in the same sunlit exposure.
