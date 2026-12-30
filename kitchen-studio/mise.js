@@ -1,12 +1,10 @@
 // World-space millimetres relative to the sheet centre. Sample the actual
 // top skin, including the trough left by the pin, before laying anything on it.
 import * as T from 'three'
-import {recipe,bits,pastes} from './batch.cjs'
-import {preserves,spreads} from './food.js'
+import {bits,pastes} from './batch.cjs'
+import {scatter as placements,smear,noise} from './lamination.cjs'
 const {sin,cos,abs,max,min,sqrt,PI}=Math, tau=2*PI
 const clip=x=>min(1,max(0,x))
-const smooth=x=>clip(x)**2*(3-2*clip(x))
-const noise=x=>{const y=sin(x*123.7+14)*1762.41;return y-Math.floor(y)}
 function sampleSheet(g){
  const a=g.attributes.position,idx=g.index.array
  const stride=441,H=new Float32Array(stride*321)
@@ -28,25 +26,6 @@ function sampleSheet(g){
   const i=Math.floor(x),j=Math.floor(y),p=(j+160)*stride+220+i,dx=x-i,dy=y-j
   return (1-dy)*(H[p]*(1-dx)+H[p+1]*dx)+dy*(H[p+stride]*(1-dx)+H[p+stride+1]*dx)
  }
-}
-
-// A continuous skirt with a dragged lip. Work in a slightly skewed frame
-// so the spoon tracks don't form uniform rows or line up with the table.
-function smear(x,y,kind){
- if(kind==='none')return 0
- const s=y-.00065*x*x+.096*x+4.1*sin(.034*x+.4)+1.2*sin(.08*x+.045*y)
- const v=(y+.055*x-3*sin(.031*x)+3)/101
- const u=(x-5-6*sin(.072*y+.012*x)-2*sin(.18*y+.45))/165
- const sprig=.014*sin(.41*y+.13*x)+.024*sin(.18*x-.13*y)
- const body=1-abs(u)**3.85-abs(v)**4.15+sprig
- if(body<=0)return 0
- const jelly=kind==='jam'||kind==='preserve'
- const thick=kind==='cheese'||kind==='peanut'
- const blade=cos(.242*s+.5*sin(s*.09)+.14*sin(.11*y))
- const pulp=max(0,.43*cos(.38*x+.37*y)+.63*sin(.31*y-.12*x)+.45*cos(.63*y))
- const relief=1.07*blade+.48*cos(.59*s-.03*x)+.25*sin(1.23*s)
- return smooth(body/.19)*((thick?5.7:4.4)+(thick?1.23:.86)*relief+
-    (jelly?1.05:.37)*pulp+.83*cos(.046*x+.18*y)+.45*sin(.09*x))
 }
 
 function builder(){
@@ -73,16 +52,16 @@ function builder(){
   g.setIndex(idx);g.computeVertexNormals()
   return g
  }
- return {ring,vertex,quad,finish}
+ return {ring,vertex,quad,finish,count:()=>idx.length/3}
 }
 
 function coat(top,kind){
- const m=builder(),width=241,rows=158
+ const m=builder(),width=313,rows=210
  const cover=new Uint8Array(width*(rows+1))
  // The perimeter dips just below the top. Only the rounded wet edge
  // shows, never the rectangular support grid.
  for(let j=0;j<=rows;j++)for(let i=0;i<width;i++){
-  const x=1.55*(i-120),y=(j-rows/2)*1.55
+  const x=1.19*(i-156),y=(j-rows/2)*1.19
   const h=smear(x,y,kind)
   const p=j*width+i
   cover[p]=h>.09
@@ -96,63 +75,43 @@ function coat(top,kind){
  return m.finish()
 }
 
-// Stable sites for each inclusion. A change of ingredient must not shuffle
-// the rest of the batch. Reserve room for the widest petal at every site.
-function sites(){
- const points=[]
- recipe.forEach(([lane,,,,rx],id)=>{
-  const r=6.9+.41*rx+1.9*noise(id+66)
-  for(let j=0;j<800;j++){
-   const k=id*823+j
-   const x=151*(2*noise(k)-1)+3,y=89*(2*noise(k+31111)-1)-.066*x
-   if(abs(x/154)**4+abs((y+.066*x)/93)**4>1||smear(x,y,'jam')<1)continue
-   if(points.some(t=>Math.hypot(t.x-x,t.y-y)<1.15*(r+t.r)+2))continue
-   points.push({id,lane,x,y,r})
-   return
-  }
-  throw Error('No room for inclusion '+id)
- })
- return points
-}
-const positions=sites()
-function scatter(top,paste,chosen){
- const m=builder()
- for(const {x,y,id,lane,r:radius} of positions){
-  const r=radius*(.59+.47*noise(913+id))
-  const kind=chosen[lane%chosen.length],angle=tau*noise(id*5+.9)
+function scatter(top,state){
+ const m=builder(),ranges=[]
+ for(const {x,y,id,r,angle,kind} of placements(state)){
+  ranges.push({id,start:m.count()})
   const [,base,dark,light]=bits[kind].map((q,i)=>i?new T.Color(q):q)
   function dot(a,b,h,shade){
    const px=x+a*cos(angle)-b*sin(angle),py=y+a*sin(angle)+b*cos(angle)
-   const surface=top(px,py)+max(0,smear(px,py,paste)-.42)
+   const surface=top(px,py)+max(0,smear(px,py,state.paste)-.42)
    m.vertex(px,py,surface+h,base.clone().lerp(shade>0?light:dark,clip(abs(shade))))
   }
   const variant=noise(581+id)
   if(kind==='olives'){
-   m.ring(42,18,(t,v)=>{
+   m.ring(50,22,(t,v)=>{
     const a=(v*2-.5)*PI
-    const u=.66+.31*cos(a)+.035*cos(3*t+id)
-    dot(r*u*cos(t),.81*r*u*sin(t),r*(.216+.254*sin(a)+.041*cos(t)),.23*sin(a)-.56*max(0,-cos(a))+.13*sin(7*t+id))
+    const u=.61+.34*cos(a)+.049*cos(3*t+id)+.026*cos(7*t+id)
+    dot(r*u*cos(t),.81*r*u*sin(t),r*(.21+.277*sin(a)+.071*cos(t)+.029*sin(5*t+id)),.12*sin(a)-.66*max(0,-cos(a))+.17*sin(7*t+id)+.28*max(0,sin(a))**8)
    })
   }else if(kind==='petals'){
    m.ring(38,10,(t,v)=>{
     const q=1-v,u=q*cos(t),b=q*sin(t)
-    const edge=1+.054*sin(6*t+id)-.22*max(0,cos(t*2))**24
-    const fold=.22*b*b+.14*u+.11*abs(b)*sin(3*t+id)+.11*sin(3*u+id)
-    dot(r*1.23*u*edge,r*.77*b*(.85+.25*u),r*(.16+fold+.12*q**4),.18+.39*u+.2*cos(7*t)*q)
+    const edge=1+.089*sin(4*t+id)+.04*cos(11*t+id)-.26*max(0,cos(t+variant-.5))**15
+    const fold=.24*b*b+.1*u+.13*abs(b)*sin(3*t+id)+.084*sin(3*u+id)+q**4*(.06+.14*cos(4*t+id))
+    dot(r*1.11*u*edge,r*.84*b*(.79+.35*u)+.16*r*u*u,r*(.13+fold+.1*q**4),.09-.49*u+.27*cos(10*t)*q+.23*sin(23*b+id))
    })
   }else if(kind==='walnuts'){
    // Two deeply cleft lobes, with amber pellicle caught in each valley.
-   const broken=variant<.4
+   const broken=variant<.47
    for(const side of broken?[1]:[-1,1]){
     m.ring(40,15,(t,v)=>{
      const a=v*2.06-.49,q=cos(a),u=q*cos(t),b=q*sin(t)
      const groove=(7.8+3.2*variant)*u+side*(.4+.6*variant)+id+2.4*b+1.4*sin(3*u+side+id)
      const furrow=(.5+.5*cos(groove))**3
-     const cleft=sin(6*t+id)*q*.065
-     const w=(.49-.146*furrow+cleft)*b
-     dot(r*(u*(1+.14*side)+.08*side),r*((broken?0:side*(.397+.084*cos(4*u)))+w+.11*u*u),
+     const cleft=(sin(6*t+id)*.076+.06*sin(t*10+3*id))*q
+     const w=(.46-.177*furrow+cleft+.096*sin(4*u+id))*b
+     dot(r*(u*(.92+.17*side)+.06*side+.064*sin(6*b+id)),r*((broken?0:side*(.397+.084*cos(4*u)))+w+.11*u*u),
        r*(.16+(.42+.23*variant)*sin(a)+.086*cos(u*4+id)-.189*furrow),
-       .45+.29*sin(a)-1.49*furrow+.18*cos(22*u+b*4))
+       .23+.35*sin(a)-1.26*furrow+.25*cos(22*u+b*4)+.17*sin(19*b+3*u))
     })
    }
   }else{
@@ -160,22 +119,24 @@ function scatter(top,paste,chosen){
    m.ring(chip?22:32,14,(t,v)=>{
     const a=v*2.07-.5,q=cos(a),u=q*cos(t),b=q*sin(t)
     if(chip){
-     const w=.6*(1-v*.56)
-     dot(r*(u*w+.18*v**4),r*b*w,r*(-.045+.97*v**1.25),-.36+.24*cos(t*3)+.37*v)
+     const w=(.58+.17*variant)*(1-v*.64+.07*sin(3*t+id))
+     dot(r*(u*w+.32*v**4),r*b*w,r*(-.06+(.78+.31*variant)*v**1.36),-.44+.18*cos(t*3)+.51*v)
     }else if(seed){
      const nick=max(0,1-abs(b+.1*sin(4*u))*8)
-     dot(.98*r*u,.58*r*b*(1+.31*u),r*(.207+.412*sin(a)-.09*nick),
+     dot(r*(.95*u+.09*b),.6*r*b*(1+.31*u)+.12*r*u*u,r*(.176+.43*sin(a)-.126*nick-.05*u),
          .38+.31*cos(u*6)+.22*sin(a)-.79*nick-.76*max(0,-b))
     }else{
-     const pleat=.53*sin(13*u+id+b*5)+.34*cos(15*b+u*6)+.23*sin(t*6+id)
-     const fold=max(0,pleat)*.17
-     dot(r*(.74+.18*variant)*u*(1+.08*pleat),r*(.51+.13*variant)*b*(1-.12*pleat),
+     const pleat=.51*sin(13*u+id+b*5)+.44*cos(15*b+u*6)+.3*sin(t*6+id)
+     const fold=max(0,pleat)*.206
+     dot(r*(.73+.24*variant)*u*(1+.13*pleat),r*(.5+.16*variant)*b*(1-.16*pleat)+.126*r*u*u,
           r*(.149+.349*sin(a)-fold-.117*max(0,.93-2*q)),.03+.19*cos(3*t)-fold*4+.15*sin(a))
     }
    })
   }
  }
- return m.finish()
+ const g=m.finish()
+ g.userData.ranges=ranges
+ return g
 }
 
 export function fillSheet(group){
@@ -194,44 +155,82 @@ export function fillSheet(group){
    replace(coatMesh,coat(top,paste))
    coatMesh.material.color.set(pastes[paste][1])
    const key=paste==='pistachioCream'?'PISTACHIO':paste.toUpperCase()
-   coatMesh.material.defines={FILL_COAT:1,SPREAD:spreads.indexOf(paste)+1||8,[key]:1}
+   coatMesh.material.defines={FILL_COAT:1,[key]:1}
    coatMesh.material.needsUpdate=true
    last=paste
   }
-  const signature=paste+':'+chosen.join()
+  const signature=paste+':'+chosen.join()+JSON.stringify(state.moves)
   if(pieces.visible&&combo!==signature){
-   replace(pieces,scatter(top,paste,chosen));combo=signature
+   replace(pieces,scatter(top,state));combo=signature
   }
  }
 }
 
-// Use the same pigments, window and glint vocabulary as the plated toast.
 export const miseShader=`
 #ifdef FILL_COAT
  {
-  vec3 p=vec3(1000.*pos.x,102.-1000.*pos.z,25.+40.*pos.x);
-  float dust=bloom(.49*p)-.5;
-  ${preserves}
-  #ifdef PISTACHIO
-    col*=vec3(1.03,1.08,.78);
-    col+=vec3(.16,.12,.015)*light*smoothstep(.91,.96,spec);
-    col*=1.-.38*smoothstep(.26,.42,dust);
-  #endif
+  vec3 mm=1000.*pos;
+  float grain=bloom(mm*.78)-.5;
+  float poolTone=bloom(mm*.071+vec3(.4,.8,.2));
+  float pulp=bloom(mm*vec3(.15,.16,.22));
+  float brush=bloom(mm*vec3(.022,.16,.39));
+  float lit=(.23+.77*light)*(.31+.69*smoothstep(.13,.91,N.y));
+  float arc=spec+.023*grain+.066*(brush-.53);
+  float glint=smoothstep(.952,.966,arc);
+  float dotLight=smoothstep(.989,.998,arc);
+  float lip=smoothstep(.45,.7,poolTone)*smoothstep(.925,.95,arc)*smoothstep(.4,.69,pulp);
+  edge=.47;
+  formN.xy*=.69;
   #if defined(JAM) || defined(PRESERVE)
-    col=mix(col,diffuseColor.rgb*(.62+.39*light+.25*dust),.26);
+   // Dark fruit through a translucent layer, torn slivers of peel and
+   // short hard catches on the raised edges of the spoon tracks.
+   float fruit=smoothstep(.56,.645,pulp+.24*(poolTone-.5)+.17*grain);
+   float thin=smoothstep(.5,.81,brush+.27*(1.-N.y));
+   col*=.64+.48*poolTone+.18*brush+.38*fruit;
+   #ifdef JAM
+    col*=vec3(1.12,.86,.81);
+    col+=vec3(.22,.037,.012)*thin+vec3(.12,.013,.008)*fruit;
+    col=mix(col,vec3(.22,.011,.028)*tint,.59*smoothstep(.68,.74,pulp+.076*grain));
+   #else
+    col*=vec3(1.14,.87,1.21);
+    col+=vec3(.13,.022,.062)*thin;
+    col=mix(col,vec3(.04,.009,.033)*tint,.78*fruit);
+   #endif
+   col+=vec3(1.,.70,.55)*lit*(.18*glint+.55*dotLight+.26*lip);
+   col+=vec3(.17,.044,.024)*light*smoothstep(.36,.57,arc)*smoothstep(.48,.6,poolTone);
+  #elif defined(CHOCOLATE)
+   col*=.76+.27*poolTone+.18*brush;
+   col+=vec3(.39,.18,.113)*lit*(.24*glint+.39*dotLight+.12*lip+.22*smoothstep(.82,.915,arc));
+  #elif defined(LEMON)
+   col+=lit*vec3(.96,.8,.31)*(.14*glint+.35*dotLight+.14*lip+.19*pulp);
+  #elif defined(CHEESE)
+   col*=.866+.074*brush+.18*poolTone+.045*grain;
+   col+=lit*vec3(.151,.14,.092)*glint;
+  #else
+   float fleck=smoothstep(.28,.42,grain+.12*poolTone);
+   col*=.79+.24*poolTone+.154*brush+.17*grain;
+   #ifdef SESAME
+    col+=lit*vec3(.23,.193,.161)*(.16*glint+.62*fleck);
+    col*=1.-.51*smoothstep(.2,.4,-grain);
+   #elif defined(PEANUT)
+    col+=lit*vec3(.38,.21,.082)*(.26*glint+.16*lip+.57*fleck);
+   #else
+    col*=vec3(.98,1.01,.75)*(1.-.46*fleck);
+    col+=vec3(.28,.19,.041)*lit*(.36*glint+.13*lip+.36*dotLight);
+   #endif
   #endif
-  edge=.37;
-  formN.xy*=.55;
  }
 #endif
 #ifdef SCATTER
  {
-  float grain=bloom(pos*1360.);
-  float fold=smoothstep(.14,.20,ndl);
-  float gloss=smoothstep(.925,.94,spec+.054*grain);
-  col*=.83+.16*fold+.065*grain;
-  col+=light*vec3(.48,.32,.17)*(.12*gloss+.51*smoothstep(.979,.995,spec));
-  edge=.46;
+  float grain=bloom(pos*1580.);
+  float fold=smoothstep(.16,.24,ndl);
+  float sheen=spec+.041*grain;
+  float berry=step(diffuseColor.g*2.9,diffuseColor.r);
+  float gloss=mix(.19,.62,berry);
+  col*=.74+.24*fold+.12*grain;
+  col+=light*vec3(.93,.74,.51)*gloss*(.27*smoothstep(.935,.95,sheen)+.57*smoothstep(.992,.999,sheen));
+  edge=.41;
  }
 #endif
 `

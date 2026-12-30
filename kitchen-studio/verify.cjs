@@ -101,12 +101,16 @@ async function checkServingGap(bytes){
  assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,9,7])
  const pairs=[[],...kinds.map(id=>[id]),...kinds.flatMap((a,i)=>kinds.slice(i+1).map(b=>[a,b]))]
  let count=0
+ const {sites,smear,scatter,bind,hit,cuts}=require('./lamination.cjs')
+ assert.equal(sites.length,42)
  for(const selected of pairs){
-  assert.deepEqual(section('crumbLoaf',selected),section('crumbBack',selected))
-  assert.deepEqual(section('crumbFront',selected),section('crumbPass1',selected))
+  const prep={bits:selected,paste:'jam'}
+  const bound=scatter(prep).map(p=>bind(p,prep.paste))
+  assert.deepEqual(section('crumbLoaf',prep),section('crumbBack',prep))
+  assert.deepEqual(section('crumbFront',prep),section('crumbPass1',prep))
   for(let cut=1;cut<=4;cut++){
-   const {pieces}=section('crumbPass'+cut,selected)
-   assert.deepEqual(new Set(pieces.map(p=>p.kind)),new Set(selected))
+   const {pieces}=section('crumbPass'+cut,prep)
+   assert.deepEqual(pieces,bound.map(p=>hit(p,cut)).filter(Boolean))
    assert(pieces.every(p=>p.a>0&&p.b>0))
   }
   for(const flavour in flours)for(const paste in pastes){
@@ -116,6 +120,19 @@ async function checkServingGap(bytes){
   }
  }
  assert.deepEqual(readBake(new URLSearchParams('flavour=bad&paste=bad&bits=walnuts,walnuts,unknown,chips,olives')),{...initial,bits:['walnuts','chips']})
+ const moved={...initial,moves:{7:[-100,6]}}
+ assert.deepEqual(readBake(new URLSearchParams(encodeBake(moved))),moved)
+ assert(section('crumbBack',initial).pieces.some(p=>p.id===7))
+ assert(!section('crumbBack',moved).pieces.some(p=>p.id===7))
+ assert.equal(section('crumbPass2',{...initial,bits:['chips']}).pieces.length,0)
+ for(const paste in pastes)for(const i of cuts.keys()){
+  const {lines}=section('crumbPass'+i,{bits:[],paste})
+  assert.equal(lines.length===0,paste==='none')
+  for(const line of lines)for(const p of line){
+   assert(p.error<.02)
+   assert(smear(...p.source,paste)>.35)
+  }
+ }
  console.log(count,'bake combinations and five shared knife planes checked')
  await checkBouquet()
  const {choices,recipes}=require('./menu.cjs')
@@ -390,6 +407,7 @@ async function checkServingGap(bytes){
  await p.selectOption('#jump','B-fill')
  await p.waitForSelector('a#model[href*="flavour=matcha&paste=cheese"]')
  await p.selectOption('#jump','Camomile')
+ await p.waitForSelector('a#model[href$="part=Camomile"]')
  await p.click('#next')
  await p.waitForSelector('a#model[href$="part=Butter"]')
  await p.locator('#hero').evaluate(el=>el.decode())

@@ -4,36 +4,30 @@ import {bits,pastes,flours,section} from './batch.cjs'
 const {sin,cos,PI}=Math
 const tau=2*PI
 
-// A knife cuts across overlapping folds. The seams compress at the ends
-// of the loaf, and break where two dry parts of the sheet meet.
-function ribbon(c,pass,kind){
+// Paint the actual curves cut through the three compressed layers.
+// Work along local normals so a trail thins correctly at the turns.
+function ribbon(c,lines,kind){
  const [,body,rim,shine]=pastes[kind]
- const runny=['jam','preserve','lemon'].includes(kind)
- const width=(runny?2.12:2.58)*(1-.038*pass)
- function band(begin,end,scale,col,bias=0){
-  c.beginPath()
-  for(const side of [-1,1]){
-   for(let i=0;i<=150;i++){
-    const t=side===1?1-i/150:i/150
-    const f=begin+(end-begin)*t
-    const a=9.1*f+.13*pass+.64+.075*sin(11*f+pass)
-    const r=(1-.8*f)*(.98-.054*pass)
-    const ripple=.45*sin(24*a+pass)+.24*sin(51*a)+.55*sin(8*a)
-    const w=Math.pow(Math.max(0,sin(t*PI)),.46)*width*
-        (bias+side*scale*(.93+.29*cos(7*a+.4*pass)+.46*sin(3.5*a+pass)+.124*sin(37*a)))
-    const x=-5+sin(pass*1.4)*4+(83*r+w+ripple)*cos(a)+4*sin(2.2*a)
-    const z=42+2*cos(pass*1.3)+(42*r+w+ripple*.64)*sin(a)+2.7*cos(3*a+.3*pass)
-    c.lineTo(x,z)
+ for(const line of lines){
+  const pts=line.map(({x,z,w},i)=>{
+   const lo=line[Math.max(0,i-2)],hi=line[Math.min(line.length-1,i+2)]
+   const dx=hi.x-lo.x,dz=hi.z-lo.z,r=Math.hypot(dx,dz)||1
+   const lift=Math.min(1,i/4,(line.length-i-1)/5)
+   return {x,z,w:w*lift,dx:-dz/r,dz:dx/r}
+  })
+  function band(scale,col,bias=0){
+   c.beginPath()
+   for(const side of [1,-1])for(let j=0;j<pts.length;j++){
+    const {x,z,w,dx,dz}=pts[side===1?j:pts.length-1-j]
+    const s=(bias+scale*side)*w
+    c.lineTo(x+s*dx,z+s*dz)
    }
+   c.closePath();c.fillStyle=col;c.fill()
   }
-  c.closePath();c.fillStyle=col;c.fill()
- }
- const gap=.36+.038*cos(pass*1.4)
- for(const [s,e] of [[-.31+.02*pass,-.098],[.014,gap],[gap+.018,.734],[.77,.991]]){
-  band(s,e,1.57,rim+'41')
-  band(s,e,1.07,rim)
-  band(s,e,.83,body,.07)
-  band(s+.018,e-.046,.27,shine+'ba',.31)
+  band(1.61,rim+'35')
+  band(1.08,rim+'f0')
+  band(.73,body,.06)
+  band(.19,shine+'a2',.29)
  }
 }
 
@@ -45,7 +39,7 @@ function piece(c,{x,z,angle,a,b,id,kind}){
  const olive=kind==='olives',seed=kind==='pistachios'
  const fruit=kind==='cranberries'||kind==='raisins'
  c.save();c.translate(x,z);c.rotate(angle)
- c.scale(a*(petal?1.12:1),b*(petal?.42:seed?.86:1))
+ c.scale(a,b)
  function shape(s,col,dx=0,dy=0){
   c.beginPath()
   for(let j=0;j<56;j++){
@@ -121,7 +115,7 @@ export function crumbPainter(groups){
   const [,raw,inside,baked]=flours[state.flavour]
   for(const mat of materials)mat.color.set(mat.defines.RAW?raw:baked)
   for(const [name,{canvas,original,texture}] of maps){
-   const {pass,pieces}=section(name,state.bits)
+   const {pass,pieces,lines}=section(name,state)
    const c=canvas.getContext('2d')
    c.save()
    c.drawImage(original.image,0,0)
@@ -138,7 +132,7 @@ export function crumbPainter(groups){
      c.fillStyle=i%4?(grain?'#7d40188c':'#331f22ad'):'#ffefca9f';c.fill()
     }
    }
-   if(state.paste!=='none')ribbon(c,pass,state.paste)
+   if(state.paste!=='none')ribbon(c,lines,state.paste)
    for(const item of pieces)piece(c,item)
    c.restore()
    texture.needsUpdate=true
