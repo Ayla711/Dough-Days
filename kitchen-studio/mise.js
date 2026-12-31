@@ -84,10 +84,32 @@ function scatter(top,state){
  for(const {x,y,id,r,angle,kind} of placements(state)){
   ranges.push({id,start:m.count()})
   const [,base,dark,light]=bits[kind].map((q,i)=>i?new T.Color(q):q)
+  // A kernel straddles narrow ridges. Fit a single support plane to its
+  // footprint and rotate the whole piece. Only petals follow each ripple.
+  const baseAt=(u,v)=>top(u,v)+max(0,smear(u,v,state.paste)-.42)
+  const anchor=baseAt(x,y),span=r*(kind==='chips'?.42:.71)
+  let rise=0,dx=0,dy=0
+  for(let j=0;j<12;j++){
+   const t=tau*j/12,a=cos(t),b=sin(t)
+   const z=baseAt(x+span*a,y+span*b)
+   rise+=z/12;dx+=a*z/(6*span);dy+=b*z/(6*span)
+  }
+  const damp=max(1,Math.hypot(dx,dy)/.46)
+  const normal=new T.Vector3(-dx/damp,-dy/damp,1).normalize()
+  const along=new T.Vector3(cos(angle),sin(angle),0).projectOnPlane(normal).normalize()
+  const across=new T.Vector3().crossVectors(normal,along)
+  const seat=rise*.52+anchor*.48-.17
   function dot(a,b,h,shade){
-   const px=x+a*cos(angle)-b*sin(angle),py=y+a*sin(angle)+b*cos(angle)
-   const surface=top(px,py)+max(0,smear(px,py,state.paste)-.42)
-   m.vertex(px,py,surface+h,base.clone().lerp(shade>0?light:dark,clip(abs(shade))))
+   let u,v,z
+   if(kind==='petals'){
+    u=x+a*cos(angle)-b*sin(angle);v=y+a*sin(angle)+b*cos(angle)
+    z=baseAt(u,v)+h
+   }else{
+    u=x+a*along.x+b*across.x+h*normal.x
+    v=y+a*along.y+b*across.y+h*normal.y
+    z=seat+a*along.z+b*across.z+h*normal.z
+   }
+   m.vertex(u,v,z,base.clone().lerp(shade>0?light:dark,clip(abs(shade))))
   }
   const variant=noise(581+id)
   if(kind==='olives'){
@@ -107,8 +129,8 @@ function scatter(top,state){
    // Two deeply cleft lobes, with amber pellicle caught in each valley.
    const broken=variant<.47
    for(const side of broken?[1]:[-1,1]){
-    m.ring(40,15,(t,v)=>{
-     const a=v*(PI/2+.49)-.49,q=cos(a),u=q*cos(t),b=q*sin(t)
+    m.ring(40,20,(t,v)=>{
+     const a=PI*(v-.5),q=cos(a),u=q*cos(t),b=q*sin(t)
      const groove=(7.8+3.2*variant)*u+side*(.4+.6*variant)+id+2.4*b+1.4*sin(3*u+side+id)
      const furrow=(.5+.5*cos(groove))**3
      const cleft=(sin(6*t+id)*.076+.06*sin(t*10+3*id))*q
@@ -120,10 +142,10 @@ function scatter(top,state){
    }
   }else{
    const chip=kind==='chips',seed=kind==='pistachios'
-   m.ring(chip?22:32,14,(t,v)=>{
-    const a=v*(PI/2+.5)-.5,q=cos(a),u=q*cos(t),b=q*sin(t)
+   m.ring(chip?22:32,19,(t,v)=>{
+    const a=chip?v*(PI/2+.5)-.5:PI*(v-.5),q=cos(a),u=q*cos(t),b=q*sin(t)
     if(chip){
-     const w=(.58+.17*variant)*(1-v*.64+.07*sin(3*t+id))
+     const w=(.58+.17*variant)*(1-v*.64+.07*sin(3*t+id))*(v===0?0:1)
      dot(r*(u*w+.32*v**4),r*b*w,r*(-.06+(.78+.31*variant)*v**1.36),-.44+.18*cos(t*3)+.51*v)
     }else if(seed){
      const nick=max(0,1-abs(b+.1*sin(4*u))*8)
