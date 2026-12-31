@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {reduction} from './tomato.cjs'
 import {noise} from './lamination.cjs'
 import {bits,pastes,flours,section} from './batch.cjs'
 
@@ -20,8 +21,10 @@ function ribbon(c,lines,kind){
    const p=.58*sin(.22*u+.097*v)+.38*sin(.23*v-.032*u)+.34*cos(.54*v+.021*u)
    const grain=noise(i+line[0].x)
    const thick=Math.max(.065,.84+.86*p+.39*(grain-.5))
-   const size=w*lift*thick
-   return {x,z,w:size,dx:-dz/r,dz:dx/r,grain}
+   // Follow the softened tomato chunks through this knife plane.
+   const meat=kind==='tomato'?reduction(u,v):0
+   const size=w*lift*(kind==='tomato' ? .82+.28*p+.56*meat:thick)
+   return {x,z,meat,w:size,dx:-dz/r,dz:dx/r,grain}
   })
   function band(scale,col,bias=0){
    c.beginPath()
@@ -32,11 +35,17 @@ function ribbon(c,lines,kind){
    }
    c.closePath();c.fillStyle=col;c.fill()
   }
+  if(kind==='tomato')band(2.55,'#ef88262f')
   band(2.21,rim+'21')
   band(1.37,rim+'65')
   band(1.04,rim+'ef')
   band(.716,body+'f4',.046)
-  for(const {x,z,w,dx,dz,grain} of pts){
+  for(const {x,z,w,dx,dz,grain,meat} of pts){
+   if(meat>.37&&w>.24){
+    c.beginPath()
+    c.ellipse(x,z,.52*w,.19+.23*w,Math.atan2(-dx,dz),0,tau)
+    c.fillStyle=grain>.7?'#ffb749e0':'#f26821cc';c.fill()
+   }
    if(grain<.31||w<.42)continue
    const side=grain<.67?1:-1
    c.beginPath()

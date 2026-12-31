@@ -98,7 +98,7 @@ async function checkServingGap(bytes){
 ;(async()=>{
  const {flours,pastes,bits,section,readBake,encodeBake,initial}=require('./batch.cjs')
  const kinds=Object.keys(bits)
- assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,9,7])
+ assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,10,7])
  const pairs=[[],...kinds.map(id=>[id]),...kinds.flatMap((a,i)=>kinds.slice(i+1).map(b=>[a,b]))]
  let count=0
  const {smear,scatter,bind,hit,cuts}=require('./lamination.cjs')
@@ -136,6 +136,25 @@ async function checkServingGap(bytes){
  assert(counts.size>=4)
  const replay={...initial,bits:['raisins'],toss:13}
  assert.deepEqual(scatter(readBake(new URLSearchParams(encodeBake(replay)))),scatter(replay))
+ const tomato=readBake(new URLSearchParams(require('./menu.cjs').fillings['Tomato-fill'][1].slice(1)))
+ assert.deepEqual(tomato,{...initial,paste:'tomato',bits:['olives'],toss:3})
+ assert.deepEqual(scatter(tomato),scatter({...tomato,paste:'jam'}))
+ const profiles=new Set()
+ for(let y=-75;y<75;y++)for(let x=-131;x<131;x++){
+  const detail=[]
+  const height=smear(x,y,'tomato',detail)
+  assert(Number.isFinite(height)&&height>=0&&height<14)
+  if(height<1)continue
+  if(detail[0]>.5)profiles.add('pulp')
+  if(detail[2]>.4)profiles.add('seed')
+  if(detail[2]<-.4)profiles.add('basil')
+ }
+ assert.equal(profiles.size,3)
+ for(const pass of cuts.keys()){
+  const cut=section('crumbPass'+pass,tomato)
+  assert(cut.pieces.some(q=>q.kind==='olives'))
+  assert(cut.lines.some(line=>line.some(p=>p.w>.3)))
+ }
  const moved={...initial,moves:{29:[-15,-15]}}
  assert.deepEqual(readBake(new URLSearchParams(encodeBake(moved))),moved)
  assert(section('crumbBack',initial).pieces.some(p=>p.id===29))
@@ -370,7 +389,11 @@ async function checkServingGap(bytes){
  await p.waitForSelector('canvas[data-layer="spread"]')
  assert(await p.isHidden('#bits'))
  assert.equal(await p.locator('#flavour option').count(),6)
- assert.equal(await p.locator('#paste option').count(),9)
+ assert.equal(await p.locator('#paste option').count(),10)
+ await p.selectOption('#paste','tomato')
+ assert.equal(await p.inputValue('#paste'),'tomato')
+ const savoury=readBake(new URLSearchParams(new URL(p.url()).hash.slice(1)))
+ assert.deepEqual(savoury,{...initial,paste:'tomato'})
  await p.selectOption('#flavour','matcha')
  await p.selectOption('#paste','cheese')
  await p.click('[data-layer=sprinkle]')
@@ -448,7 +471,9 @@ async function checkServingGap(bytes){
  await p.goto(local('ink.html')+'#Camomile')
  await p.locator('#hero').evaluate(el=>el.decode())
  await fit()
- assert.equal(await p.locator('#roll a').count(),56)
+ assert.equal(await p.locator('#roll a').count(),57)
+ await p.selectOption('#jump','Tomato-fill')
+ await p.waitForSelector('a#model[href$="paste=tomato&bits=olives&toss=3"]')
  await p.selectOption('#jump','B-fill')
  await p.waitForSelector('a#model[href*="flavour=matcha&paste=cheese"]')
  await p.selectOption('#jump','Camomile')
@@ -542,13 +567,13 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.38, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.39, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
  await p.waitForSelector('#studies:not([hidden])')
  await fit()
- assert.equal(await p.locator('#studyGrid a').count(),12)
+ assert.equal(await p.locator('#studyGrid a').count(),13)
  await p.click('#studyGrid a[href="#Fold-fold"]')
  await p.waitForSelector('#single:not([hidden])')
  assert.equal(await p.inputValue('#jump'),'Fold-fold')
@@ -564,6 +589,6 @@ async function checkServingGap(bytes){
  await p.waitForSelector('a#model[href$="stage=serve&view=C&recipe=Cheese"]')
  await fit()
  assert.deepEqual(errors,[])
- console.log('Offline kit OK, only local files used, 56 images decoded, mobile layout fits.')
+ console.log('Offline kit OK, only local files used, 57 images decoded, mobile layout fits.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

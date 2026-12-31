@@ -1,6 +1,7 @@
 // Millimetres in material space. The origin is the middle of the open
 // sheet, +y is away from the baker. The roll is turned a quarter turn on
 // the breadboard so its long axis becomes depth along the knife passes.
+const {reduction}=require('./tomato.cjs')
 const {sin,cos,sqrt,PI,abs,max,min,exp,hypot}=Math
 const clamp=(x,l=0,h=1)=>min(h,max(l,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -58,14 +59,16 @@ const flows={
  jam:[1.03,1.046,.64,.02,-.82],preserve:[1.04,1,.69,-.046,.8],
  cheese:[.97,.98,1.03,.043,.52],peanut:[1,.95,.94,-.05,.77],
  sesame:[1,.97,.81,.066,-.24],pistachioCream:[.98,1,.85,-.046,-.54],
- chocolate:[1,1.01,1.01,.024,-.61],lemon:[1.05,1.04,.63,-.044,.39]
+ chocolate:[1,1.01,1.01,.024,-.61],lemon:[1.05,1.04,.63,-.044,.39],
+ tomato:[.997,.989,.83,-.035,.58]
 }
 function smear(x,y,kind,detail){
  if(kind==='none')return 0
  const gel=kind==='jam'||kind==='preserve'
  const thick=kind==='cheese'||kind==='peanut'
  const [sx,sy,hold,slant,turn]=flows[kind]
- const fruit=gel?preserves(x,y):0
+ const tomato=kind==='tomato'
+ const fruit=tomato?reduction(x,y,detail):gel?preserves(x,y):0
  const u=x
  x=x/sx-10*turn*sin(.046*y+.5)
  y=y/sy+slant*u+7.7*turn*cos(.038*u+.017*y)
@@ -97,7 +100,8 @@ function smear(x,y,kind,detail){
  if(height<.001)return 0
  const velvet=thick?1.13:gel?.93:kind==='lemon'?.87:1.01
  const feather=ease(height/2.6)
- const h=velvet*height+feather*(1.39*fruit+.16*ripple+.32*drift)
+ const h=tomato ? .83*height+feather*(2.24*fruit+.29*ripple+.26*drift)
+               :velvet*height+feather*(1.39*fruit+.16*ripple+.32*drift)
  if(detail){detail[0]=fruit;detail[1]=groove}
  return max(0,h)
 }

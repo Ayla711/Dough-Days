@@ -19,7 +19,8 @@ const pastes={
  lemon:['柠檬凝乳','#f4ad27','#c06917','#ffe994'],
  peanut:['花生酱','#c27a40','#86421e','#ffc176'],
  pistachioCream:['开心果酱','#96a13e','#65702a','#e2df75'],
- preserve:['蓝莓果酱','#691e4c','#471631','#cd608c']
+ preserve:['蓝莓果酱','#691e4c','#471631','#cd608c'],
+ tomato:['番茄罗勒酱','#c6431b','#792719','#ffac49']
 }
 const bits={
  petals:['玫瑰花瓣','#c93c60','#842246','#ff9a99'],

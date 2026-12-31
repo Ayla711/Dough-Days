@@ -26,6 +26,7 @@ const title=recipe=>choices.spread[recipe.spread]+' · '+choices.fruit[recipe.fr
 const captions=Object.fromEntries(Object.entries(recipes).map(([key,recipe])=>[key,[title(recipe),...(defaults[key]||[]).map(id=>finishes[id])].join(' · ')]))
 const fillings={
  'A-fill':['玫瑰果酱 · 核桃','#stage=fill&view=A'],
- 'B-fill':['抹茶面团 · 奶油奶酪与双果','#stage=fill&view=B&flavour=matcha&paste=cheese&bits=cranberries,pistachios']
+ 'B-fill':['抹茶面团 · 奶油奶酪与双果','#stage=fill&view=B&flavour=matcha&paste=cheese&bits=cranberries,pistachios'],
+ 'Tomato-fill':['番茄罗勒酱 · 黑橄榄','#stage=fill&view=A&paste=tomato&bits=olives&toss=3']
 }
 module.exports={fillings,choices,recipes,title,captions,finishes,defaults}

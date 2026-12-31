@@ -58,9 +58,19 @@ function builder(){
  return {ring,vertex,quad,lift,finish,count:()=>idx.length/3}
 }
 
+// Put the tomato pigments into vertex colours as well as the shader so
+// exported GLBs keep the orange flesh, the basil and the seed fragments.
+const sauce=new T.Color('#bc3713'),skin=new T.Color('#8f2414'),flesh=new T.Color('#f45b20')
+const basil=new T.Color('#444220'),seed=new T.Color('#ffbc51'),oil=new T.Color('#f59026')
+function tomatoColor(h,[pulp,groove,fleck]){
+ const paint=sauce.clone().lerp(skin,Math.min(1,Math.max(0,.12*(h-4)-.4*groove)))
+ paint.lerp(flesh,Math.min(1,pulp*.84))
+ paint.lerp(oil,Math.max(0,.8-.28*h))
+ return paint.lerp(fleck<0?basil:seed,Math.min(1,Math.abs(fleck)*2.35)*Math.min(1,h*.53))
+}
 function coat(top,kind){
  const m=builder(),width=467,rows=310
- const cover=new Uint8Array(width*(rows+1)),profile=new Float32Array(3*cover.length),detail=[0,0]
+ const cover=new Uint8Array(width*(rows+1)),profile=new Float32Array(3*cover.length),detail=[0,0,0]
  // The perimeter dips just below the top. Only the rounded wet edge
  // shows, never the rectangular support grid.
  for(let j=0;j<=rows;j++)for(let i=0;i<width;i++){
@@ -72,7 +82,7 @@ function coat(top,kind){
   cover[p]=h>.09
   // Discard the grid completely outside the brush. On a rounded corner
   // the top sampler would otherwise drop to the table and draw a curtain.
-  m.vertex(x,y,top(x,y)+h-.42)
+  m.vertex(x,y,top(x,y)+h-.42,kind==='tomato'?tomatoColor(h,detail):null)
   if(i&&j&&(cover[p]||cover[p-1]||cover[p-width]||cover[p-width-1])){
    m.quad(p-width-1,p-width,p-1,p)
   }
@@ -179,7 +189,8 @@ export function fillSheet(group,pressShade,sun){
   pieces.visible=phase==='sprinkle'&&chosen.length>0
   if(coatMesh.visible&&last!==paste){
    replace(coatMesh,coat(top,paste))
-   coatMesh.material.color.set(pastes[paste][1])
+   coatMesh.material.vertexColors=paste==='tomato'
+   coatMesh.material.color.set(paste==='tomato'?0xffffff:pastes[paste][1])
    const key=paste==='pistachioCream'?'PISTACHIO':paste.toUpperCase()
    coatMesh.material.defines={FILL_COAT:1,[key]:1}
    coatMesh.material.needsUpdate=true
@@ -246,6 +257,20 @@ export const miseShader=`
    col+=vec3(1.,.62,.49)*lit*(.083*glint+.25*lip+.83*dotLight)*(.21+.79*gleam);
    col+=vec3(1.,.92,.78)*lit*smoothstep(.992,.998,arc)*smoothstep(.27,.52,gleam);
    col+=vec3(.2,.065,.019)*lit*smoothstep(.09,.14,facingWindow)*(1.-smoothstep(.16,.24,facingWindow))*sliver;
+  #elif defined(TOMATO)
+   // Opaque passata with lighter bits of flesh. A film of olive oil
+   // settles at the feet of the ridges and catches short window glints.
+   float body=smoothstep(.13,.4,fruit+.11*(pulp-.5));
+   float torn=smoothstep(.16,.43,fruit)*(1.-smoothstep(.43,.68,fruit));
+   float concentrate=smoothstep(.48,.66,pulp+.13*grain+.11*(poolTone-.5));
+   float film=1.-smoothstep(.85,2.68,amount);
+   float oilPool=smoothstep(.49,.69,poolTone+.3*valley-.16*body+.085*grain);
+   float oilEdge=smoothstep(.1,.21,facingWindow)*(1.-smoothstep(.21,.32,facingWindow));
+   col*=.86+.31*poolTone+.15*brush+.14*grain-.2*shade-.14*concentrate;
+   col*=1.-vec3(.22,.4,.28)*torn*shade;
+   col+=vec3(.22,.066,.004)*lit*(film+.63*oilPool+.52*oilEdge*body);
+   col+=vec3(1.,.66,.29)*lit*(.12*lip+.11*glint+.28*dotLight)*(.48+.62*body+oilPool);
+   col+=vec3(1.,.91,.66)*lit*smoothstep(.991,.999,arc+.009*grain)*(.38+.51*oilPool);
   #elif defined(CHOCOLATE)
    col*=.76+.27*poolTone+.18*brush-.27*deep;
    col+=vec3(.39,.18,.113)*lit*(.21*glint+.58*dotLight+.52*lip+.2*smoothstep(.82,.915,arc));
