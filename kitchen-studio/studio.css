@@ -52,3 +52,9 @@ body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}
 #trackNote{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#354b39f2;color:#fff9ed;padding:4px 6px 4px 14px;border-radius:22px;white-space:nowrap;font-size:13px;box-shadow:0 2px 7px #4f331f24}
 #closeTrack{background:none;color:inherit;padding:0 6px;margin-left:6px;font-size:19px;vertical-align:middle;border:0}
 #undoMoves{color:var(--sage);padding:2px 6px;font-size:12px}
+#riseControls{padding-bottom:10px;border-bottom:1px solid var(--rule);font-size:13px;color:#755438}
+.proofRow{display:flex;align-items:center;justify-content:space-between;gap:9px;font-variant-numeric:tabular-nums}
+.proofRow button{flex:1;padding:7px}
+.proofRow input{flex:1;min-width:0;accent-color:var(--sage);cursor:pointer;margin:8px 0;height:18px}
+#progress{width:38px;text-align:right}
+#probe .proofRow:last-child{color:var(--sage);font-size:12px;margin-top:3px}

@@ -8,7 +8,7 @@ const tau=2*PI
 
 // Paint the actual curves cut through the three compressed layers.
 // Work along local normals so a trail thins correctly at the turns.
-function ribbon(c,lines,kind){
+export function ribbon(c,lines,kind){
  const [,body,rim,shine]=pastes[kind]
  for(const line of lines){
   const fruit=kind==='jam'||kind==='preserve'
@@ -19,7 +19,7 @@ function ribbon(c,lines,kind){
    // The outer rim wicks into the crumb. A clump of fruit forms a
    // pocket; pressure squeezes the next couple of millimetres thin.
    const p=.58*sin(.22*u+.097*v)+.38*sin(.23*v-.032*u)+.34*cos(.54*v+.021*u)
-   const grain=noise(i+line[0].x)
+   const grain=noise(i+(line[0].seed??line[0].x))
    const thick=Math.max(.065,.84+.86*p+.39*(grain-.5))
    // Follow the softened tomato chunks through this knife plane.
    const meat=kind==='tomato'?reduction(u,v):0
@@ -57,7 +57,7 @@ function ribbon(c,lines,kind){
 
 // Draw at the true physical scale of a cut, in mm. A kernel breaks in
 // lobes, the berry shows a skin, and a transverse olive can be hollow.
-function piece(c,{x,z,angle,a,b,id,kind}){
+export function piece(c,{x,z,angle,a,b,id,kind}){
  const [,body,rim,shine]=bits[kind],p=id*2.891
  const nut=kind==='walnuts',petal=kind==='petals',chip=kind==='chips'
  const olive=kind==='olives',seed=kind==='pistachios'

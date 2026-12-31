@@ -167,7 +167,15 @@ def backup(message):
     require(path.stat().st_size < 100*1024**2, 'Kit exceeds GitHub file size limit')
     expected = digest(path.read_bytes())
     inspect_kit(path, expected, compare_source=True)
-    shutil.copyfile(path, ROOT / KIT)
+    # pack.py publishes by atomic replacement. Link the verified bytes
+    # into the checkout without keeping two 100 MB copies on small disks.
+    with TemporaryDirectory(dir=ROOT / 'studio') as folder:
+        pending = Path(folder) / KIT
+        try:
+            pending.hardlink_to(path)
+        except OSError:
+            shutil.copyfile(path, pending)
+        pending.replace(ROOT / KIT)
     (ROOT / SUM).write_text(expected + '  ' + KIT + '\n')
     git('add', '--', KIT, SUM)
     head = checkpoint('Archive verified kitchen kit for ' + git('rev-parse', '--short', 'HEAD'), True)

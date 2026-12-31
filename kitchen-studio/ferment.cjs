@@ -19,12 +19,16 @@ function sample(a,x,y){
 const field=()=>new Float64Array(count)
 function film(paste,smear,carry){
  const mass=field(),height=field(),head=field(),next=field(),vx=field(),vy=field()
+ // Transport two passive coordinates along with the sauce so the
+ // highlights and bits of fruit move with their local parcel.
+ const x0=field(),y0=field(),sumX=field(),sumY=field()
  const free=mobility[paste]||0
  const active=[]
  if(free)for(let k=0;k<count;k++){
   const x=(k%cols-32.5)*pitch,y=(Math.floor(k/cols)-19.5)*pitch
   mass[k]=smear(x,y,paste)
   if(mass[k]>.04){
+   x0[k]=x;y0[k]=y
    height[k]=carry(x,y,mass[k]/2).baked.z
    active.push(k)
   }
@@ -35,6 +39,9 @@ function film(paste,smear,carry){
  function transfer(i,j,velocity){
   const drop=head[i]-head[j]
   const q=clamp(drop*free*.091,-.19*mass[j],.19*mass[i])
+  const src=q>0?i:j
+  const dx=q*x0[src],dy=q*y0[src]
+  sumX[i]-=dx;sumX[j]+=dx;sumY[i]-=dy;sumY[j]+=dy
   next[i]-=q;next[j]+=q
   velocity[i]+=q;velocity[j]+=q
  }
@@ -55,6 +62,7 @@ function film(paste,smear,carry){
    }
   }
   next.set(mass)
+  for(const i of active){sumX[i]=mass[i]*x0[i];sumY[i]=mass[i]*y0[i]}
   for(const k of active){
    // No flux through the dry border or directly across a folded edge.
    if(k%22!==21&&initial[k+1]>.04)transfer(k,k+1,vx)
@@ -67,9 +75,20 @@ function film(paste,smear,carry){
    p.du=sample(vx,p.u,p.v)*factor
    p.dv=sample(vy,p.u,p.v)*factor
   }
+  for(const i of active)if(next[i]>1e-6){
+   x0[i]=sumX[i]/next[i];y0[i]=sumY[i]/next[i]
+  }
   mass.set(next)
  }
- return {mass,initial,step}
+ function drift(){
+  const u=new Float32Array(count),v=new Float32Array(count)
+  for(const i of active){
+   u[i]=x0[i]-(i%cols-32.5)*pitch
+   v[i]=y0[i]-(Math.floor(i/cols)-19.5)*pitch
+  }
+  return {u,v}
+ }
+ return {mass,initial,step,drift}
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const vec=p=>[p.x,p.z,p.d]
@@ -165,7 +184,7 @@ function simulate(state,sites,model){
    p.v=clamp(p.y+dot(shift,p.dy)*.46,-115,115)
    return p.pos.slice()
   })
-  frames.push({centres,mass:new Float32Array(sauce.mass),pairs:[...now],contacts:contacts.size})
+  frames.push({centres,...sauce.drift(),mass:new Float32Array(sauce.mass),pairs:[...now],contacts:contacts.size})
  }
  function at(t){
   const u=clamp(t,0,1)*steps,lo=Math.floor(u),f=u-lo,a=frames[lo],b=frames[min(steps,lo+1)]
@@ -180,7 +199,10 @@ function simulate(state,sites,model){
    const mass=mix(sample(a.mass,x,y),sample(b.mass,x,y))
    return h*(mass+.24)/(initial+.24)
   }
-  return {kernels,thickness,scale:growth(t),contacts:a.contacts}
+  function origin(x,y){
+   return [x+mix(sample(a.u,x,y),sample(b.u,x,y)),y+mix(sample(a.v,x,y),sample(b.v,x,y))]
+  }
+  return {kernels,thickness,origin,scale:growth(t),contacts:a.contacts}
  }
  return {frames,at,final:at(1)}
 }

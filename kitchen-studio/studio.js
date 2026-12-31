@@ -1,3 +1,4 @@
+import {riseStudy} from './rising.js'
 import {follow} from './trace.js'
 import {bakeMenu} from './bakeMenu.js'
 import {fillSheet} from './mise.js'
@@ -51,7 +52,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1539').then(r=>r.json()),data||fetch('stages.glb?v=1539').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1540').then(r=>r.json()),data||fetch('stages.glb?v=1540').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
  const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
@@ -72,6 +73,7 @@ async function start(){
   bran.value=choice.flavour==='wheat'?2:choice.flavour==='sesame'?1:0
   fill(choice,step==='fill'?bake.phase:null)
   crumb.apply(choice)
+  rising.sync(step,choice)
   const filling=step==='fill'
   meta.parts.Sheet.title=filling?'铺馅 · '+(bake.phase==='spread'?'抹酱':'撒料'):'擀薄铺开'
   const label=select.querySelector('option[value="Sheet"]')
@@ -92,7 +94,12 @@ async function start(){
   relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   writeRoute();draw()
  })
- const showTrace=follow(canvas,groups,bake,fill,()=>cam,()=>step,redrawBake)
+ const rising=riseStudy(scene,groups,renderer,()=>showTrace.selected(),()=>go('rise','B'),(save=true)=>{
+  relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  if(save)writeRoute()
+  draw()
+ })
+ const showTrace=follow(canvas,groups,bake,fill,()=>cam,()=>step,redrawBake,rising)
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
  function draw(){
@@ -191,7 +198,7 @@ async function start(){
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  })
  function writeRoute(){
-  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view)+(step==='serve'?menu.hash:'')+bake.hash(step))
+  if(location.protocol!=='file:')history.replaceState(null,'','#stage='+step+'&'+(part?'part='+part:'view='+view)+(step==='serve'?menu.hash:'')+bake.hash(step)+rising.hash())
  }
  function go(stage='rise',v='B',id=null,layer=null){
   if(!stageKey[stage])stage='rise'
@@ -240,6 +247,9 @@ async function start(){
    if(q.el===90)cam.position.z+=.00001
    wide=q.ortho*(view==='A'?.84:1);tall=q.ortho/1.5
    if(view==='A'&&step==='fill'){aim.z=.102;cam.position.z=.10201;tall=.391;wide=.574}
+   if(view==='B'&&step==='rise'&&rising.inside){
+    aim.set(0,.975,.102);cam.position.copy(aim).add(V(.079,.102,.461))
+   }
    if(view==='B'&&step==='fill'){cam.position.sub(aim).setLength(.84);aim.y=.922;cam.position.add(aim)}
    if(view==='A'&&step==='slice'){aim.z=cam.position.z=.121;cam.position.z+=.00001;tall=.56;wide=.8}
    if(view==='A'&&step==='serve'){
@@ -273,7 +283,7 @@ async function start(){
   describe(id||stageKey[step]);resize()
   writeRoute()
  }
- const read=()=>{const q=new URLSearchParams(location.hash.slice(1));menu.read(q);bake.read(q);go(q.get('stage')||'rise',q.get('view')||(q.get('stage')==='serve'?'C':'B'),q.get('part'))}
+ const read=()=>{const q=new URLSearchParams(location.hash.slice(1));menu.read(q);bake.read(q);rising.read(q);go(q.get('stage')||'rise',q.get('view')||(q.get('stage')==='serve'?'C':'B'),q.get('part'))}
  window.addEventListener('hashchange',read)
  for(const q of $$('[data-view]'))q.onclick=()=>go(step,q.dataset.view)
  for(const q of $$('[data-part]'))q.onclick=()=>go(step,'all',q.dataset.part)
