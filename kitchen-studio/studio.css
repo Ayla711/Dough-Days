@@ -35,7 +35,9 @@ body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}
 #filling .select-row{margin-top:10px}
 .bit-title{margin:8px 0 6px}
 #countBits{font-size:11px;color:#997859}
-#clearBits{font-size:12px;background:none;border:0;padding:3px 5px;margin-left:auto;color:var(--sage)}
+.bit-title{gap:5px}
+#toss{margin-left:auto}
+#clearBits,#toss{font-size:12px;background:none;border:0;padding:4px;color:var(--sage)}
 #bits{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 #bits label{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:32px;padding:0 6px;border:1px solid #e6dac7;border-radius:9px;background:var(--blank);color:var(--ink)}
 #bits input{appearance:none;width:13px;height:13px;border:1px solid #50291244;background:var(--berry);border-radius:50%}

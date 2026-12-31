@@ -47,7 +47,7 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
   xy.set(2*(e.clientX-box.left)/box.width-1,1-2*(e.clientY-box.top)/box.height)
   ray.setFromCamera(xy,camera())
  }
- let selected,drag,cache
+ let selected,drag,cache,recipe
  const active=()=>stage()==='fill'&&mesh.visible&&groups.Sheet.visible
  function place(point,hidden=false){
   const ndc=point.clone().project(camera())
@@ -59,7 +59,8 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
  function show(){
   marker.hidden=note.hidden=true
   $('undoMoves').hidden=!bake.state.moves
-  if(!bake.state.bits.length)selected=null
+  const signature=bake.state.bits.join()+'#'+(bake.state.toss||0)
+  if(signature!==recipe){selected=null;cache=null;drag=null;recipe=signature}
   const step=stage()
   if(selected==null||!(active()||['fold','roll','slice'].includes(step)))return
   const site=scatter(bake.state)[selected]
@@ -77,7 +78,7 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
   label.textContent=bits[site.kind][0]+' '+String(site.id+1).padStart(2,'0')+' · '+result
   note.hidden=false
   if(active()){
-   const z=sheet.top(site.x,site.y)+smear(site.x,site.y,bake.state.paste)+.38*site.r
+   const z=sheet.top(site.x,site.y)+smear(site.x,site.y,bake.state.paste)+site.h*site.r
    place(mm({...site,z}))
   }else if(step==='fold'||step==='roll'){
    place(mm(step==='fold'?kernel.folded:kernel.rolled),true)
@@ -121,7 +122,7 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
   const {site}=drag,x=Math.round(site.x+v.x*1000),y=Math.round(site.y-v.z*1000)
   if(!fits(bake.state,site.id,x,y))return
   drag.next=[x,y]
-  const z=sheet.top(x,y)+smear(x,y,bake.state.paste)+site.r*.38
+  const z=sheet.top(x,y)+smear(x,y,bake.state.paste)+site.r*site.h
   place(mm({x,y,z}))
  },true)
  function release(e){

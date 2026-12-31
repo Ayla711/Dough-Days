@@ -1,10 +1,10 @@
 // World-space millimetres relative to the sheet centre. Sample the actual
 // top skin, including the trough left by the pin, before laying anything on it.
 import * as T from 'three'
-import {bits,pastes} from './batch.cjs'
-import {scatter as placements,smear,noise} from './lamination.cjs'
+import {sculpt} from './morsels.js'
+import {pastes} from './batch.cjs'
+import {scatter as placements,smear} from './lamination.cjs'
 const {sin,cos,abs,max,min,sqrt,PI}=Math, tau=2*PI
-const clip=x=>min(1,max(0,x))
 function sampleSheet(g){
  const a=g.attributes.position,idx=g.index.array
  const stride=441,H=new Float32Array(stride*321)
@@ -52,7 +52,10 @@ function builder(){
   g.setIndex(idx);g.computeVertexNormals()
   return g
  }
- return {ring,vertex,quad,finish,count:()=>idx.length/3}
+ function lift(begin,mm){
+  for(let i=3*begin+1;i<pos.length;i+=3)pos[i]+=.001*mm
+ }
+ return {ring,vertex,quad,lift,finish,count:()=>idx.length/3}
 }
 
 function coat(top,kind){
@@ -80,110 +83,75 @@ function coat(top,kind){
 }
 
 function scatter(top,state){
- const m=builder(),ranges=[]
- for(const {x,y,id,r,angle,kind} of placements(state)){
+ const m=builder(),ranges=[],surface=[],clearance=[]
+ const baseAt=(x,y)=>top(x,y)+max(0,smear(x,y,state.paste)-.42)
+ for(const site of placements(state)){
+  const {x,y,id,r,angle,kind}=site
   ranges.push({id,start:m.count()})
-  const [,base,dark,light]=bits[kind].map((q,i)=>i?new T.Color(q):q)
-  // A kernel straddles narrow ridges. Fit a single support plane to its
-  // footprint and rotate the whole piece. Only petals follow each ripple.
-  const baseAt=(u,v)=>top(u,v)+max(0,smear(u,v,state.paste)-.42)
-  const anchor=baseAt(x,y),span=r*(kind==='chips'?.42:.71)
-  let rise=0,dx=0,dy=0
+  // Fit the contact plane along the anisotropic footprint. A firm kernel
+  // bridges a groove in the spread, whereas a petal drapes into it.
+  const c=cos(angle),s=sin(angle),span=.66*r
+  let dx=0,dy=0
   for(let j=0;j<12;j++){
-   const t=tau*j/12,a=cos(t),b=sin(t)
-   const z=baseAt(x+span*a,y+span*b)
-   rise+=z/12;dx+=a*z/(6*span);dy+=b*z/(6*span)
+   const t=tau*j/12,a=cos(t),b=sin(t)*site.b
+   const z=baseAt(x+span*(c*a-s*b),y+span*(s*a+c*b))
+   dx+=a*z/(6*span);dy+=b*z/(6*span*site.b**2)
   }
-  const damp=max(1,Math.hypot(dx,dy)/.46)
-  const normal=new T.Vector3(-dx/damp,-dy/damp,1).normalize()
-  const along=new T.Vector3(cos(angle),sin(angle),0).projectOnPlane(normal).normalize()
+  const damp=max(1,Math.hypot(dx,dy)/.42)
+  const normal=new T.Vector3((s*dy-c*dx)/damp,(-s*dx-c*dy)/damp,1).normalize()
+  const along=new T.Vector3(c,s,0).projectOnPlane(normal).normalize()
   const across=new T.Vector3().crossVectors(normal,along)
-  const seat=rise*.52+anchor*.48-.17
-  function dot(a,b,h,shade){
-   let u,v,z
+  const begin=clearance.length
+  let low=Infinity
+  sculpt(site,m.ring,(a,b,h,color,gloss,grain,crease)=>{
+   a*=r;b*=r*site.b;h*=r*site.h
+   let u,v,z,dist
    if(kind==='petals'){
-    u=x+a*cos(angle)-b*sin(angle);v=y+a*sin(angle)+b*cos(angle)
-    z=baseAt(u,v)+h
+    u=x+a*c-b*s;v=y+a*s+b*c
+    z=baseAt(u,v)+h;dist=h
    }else{
     u=x+a*along.x+b*across.x+h*normal.x
     v=y+a*along.y+b*across.y+h*normal.y
-    z=seat+a*along.z+b*across.z+h*normal.z
+    z=a*along.z+b*across.z+h*normal.z
+    dist=z-baseAt(u,v)
    }
-   m.vertex(u,v,z,base.clone().lerp(shade>0?light:dark,clip(abs(shade))))
-  }
-  const variant=noise(581+id)
-  if(kind==='olives'){
-   m.ring(50,22,(t,v)=>{
-    const a=(v*2-.5)*PI
-    const u=.61+.34*cos(a)+.049*cos(3*t+id)+.026*cos(7*t+id)
-    dot(r*u*cos(t),.81*r*u*sin(t),r*(.21+.277*sin(a)+.071*cos(t)+.029*sin(5*t+id)),.12*sin(a)-.66*max(0,-cos(a))+.17*sin(7*t+id)+.28*max(0,sin(a))**8)
-   })
-  }else if(kind==='petals'){
-   m.ring(38,10,(t,v)=>{
-    const q=1-v,u=q*cos(t),b=q*sin(t)
-    const edge=1+.089*sin(4*t+id)+.04*cos(11*t+id)-.26*max(0,cos(t+variant-.5))**15
-    const fold=.24*b*b+.1*u+.13*abs(b)*sin(3*t+id)+.084*sin(3*u+id)+q**4*(.06+.14*cos(4*t+id))
-    dot(r*1.11*u*edge,r*.84*b*(.79+.35*u)+.16*r*u*u,r*(.13+fold+.1*q**4),.09-.49*u+.27*cos(10*t)*q+.23*sin(23*b+id))
-   })
-  }else if(kind==='walnuts'){
-   // Two deeply cleft lobes, with amber pellicle caught in each valley.
-   const broken=variant<.47
-   for(const side of broken?[1]:[-1,1]){
-    m.ring(40,20,(t,v)=>{
-     const a=PI*(v-.5),q=cos(a),u=q*cos(t),b=q*sin(t)
-     const groove=(7.8+3.2*variant)*u+side*(.4+.6*variant)+id+2.4*b+1.4*sin(3*u+side+id)
-     const furrow=(.5+.5*cos(groove))**3
-     const cleft=(sin(6*t+id)*.076+.06*sin(t*10+3*id))*q
-     const w=(.46-.177*furrow+cleft+.096*sin(4*u+id))*b
-     dot(r*(u*(.92+.17*side)+.06*side+.064*sin(6*b+id)),r*((broken?0:side*(.397+.084*cos(4*u)))+w+.11*u*u),
-       r*(.16+(.42+.23*variant)*sin(a)+.086*cos(u*4+id)-.189*furrow),
-       .23+.35*sin(a)-1.26*furrow+.25*cos(22*u+b*4)+.17*sin(19*b+3*u))
-    })
-   }
-  }else{
-   const chip=kind==='chips',seed=kind==='pistachios'
-   m.ring(chip?22:32,19,(t,v)=>{
-    const a=chip?v*(PI/2+.5)-.5:PI*(v-.5),q=cos(a),u=q*cos(t),b=q*sin(t)
-    if(chip){
-     const w=(.58+.17*variant)*(1-v*.64+.07*sin(3*t+id))*(v===0?0:1)
-     dot(r*(u*w+.32*v**4),r*b*w,r*(-.06+(.78+.31*variant)*v**1.36),-.44+.18*cos(t*3)+.51*v)
-    }else if(seed){
-     const nick=max(0,1-abs(b+.1*sin(4*u))*8)
-     dot(r*(.95*u+.09*b),.6*r*b*(1+.31*u)+.12*r*u*u,r*(.176+.43*sin(a)-.126*nick-.05*u),
-         .38+.31*cos(u*6)+.22*sin(a)-.79*nick-.76*max(0,-b))
-    }else{
-     const pleat=.51*sin(13*u+id+b*5)+.44*cos(15*b+u*6)+.3*sin(t*6+id)
-     const fold=max(0,pleat)*.206
-     dot(r*(.73+.24*variant)*u*(1+.13*pleat),r*(.5+.16*variant)*b*(1-.16*pleat)+.126*r*u*u,
-          r*(.149+.349*sin(a)-fold-.117*max(0,.93-2*q)),.03+.19*cos(3*t)-fold*4+.15*sin(a))
-    }
-   })
-  }
+   m.vertex(u,v,z,color)
+   low=min(low,dist)
+   clearance.push(dist)
+   surface.push(gloss,grain,crease)
+  })
+  // Seat the actual underside, even for a tilted chip or a hollow ring.
+  const sink=kind==='petals'?.035:min(r*site.h*.24,state.paste==='none'?.32:.73)
+  const lift=-low-sink
+  m.lift(begin,lift)
+  for(let i=begin;i<clearance.length;i++)clearance[i]+=lift
  }
  const g=m.finish()
+ g.setAttribute('morsel',new T.Float32BufferAttribute(surface,3))
  g.userData.ranges=ranges
+ g.userData.clearance=new Float32Array(clearance)
  return g
 }
 
 // Project the underside and the short cast shadow of each actual kernel
 // onto the spread. The main shadow map covers the kitchen, so cannot
 // resolve contacts that are only a few tenths of a millimetre across.
-function stampContact(sampler,top,sun){
+function stampContact(sampler,sun){
  if(!sampler)return ()=>{}
  const mask=document.createElement('canvas'),layer=document.createElement('canvas')
  layer.width=mask.width=800;layer.height=mask.height=560
  const a=layer.getContext('2d'),c=mask.getContext('2d')
  const tex=sampler.value=new T.CanvasTexture(mask)
  tex.flipY=false
- return (pieces,paste)=>{
+ return pieces=>{
   c.clearRect(0,0,800,560)
   if(pieces.visible){
-   const p=pieces.geometry.attributes.position
+   const {attributes:{position:p},userData:{clearance}}=pieces.geometry
    for(const cast of [true,false]){
     a.clearRect(0,0,800,560);a.fillStyle='#fff'
     for(let i=0;i<p.count;i+=2){
      const x=p.getX(i)*1000,y=102-p.getZ(i)*1000
-     const h=Math.max(0,p.getY(i)*1000-900-top(x,y)-Math.max(0,smear(x,y,paste)-.42))
+     const h=Math.max(0,clearance[i])
      if(!cast&&h>2.5)continue
      const d=cast?h/sun.y:0
      a.fillRect(2*(200+x-d*sun.x)-2,2*(140+y+d*sun.z)-2,4,4)
@@ -200,7 +168,7 @@ export function fillSheet(group,pressShade,sun){
  const select=k=>group.children.find(m=>m.userData.surface===k)
  const top=sampleSheet(select('tex_dough').geometry)
  const coatMesh=select('smear'),pieces=select('scatter')
- const seat=stampContact(pressShade,top,sun)
+ const seat=stampContact(pressShade,sun)
  let last,combo,contact
  function replace(mesh,geometry){
   mesh.geometry.dispose();mesh.geometry=geometry
@@ -217,12 +185,12 @@ export function fillSheet(group,pressShade,sun){
    coatMesh.material.needsUpdate=true
    last=paste
   }
-  const signature=paste+':'+chosen.join()+JSON.stringify(state.moves)
+  const signature=paste+':'+chosen.join()+":"+(state.toss||0)+JSON.stringify(state.moves)
   if(pieces.visible&&combo!==signature){
    replace(pieces,scatter(top,state));combo=signature
   }
   const footprint=pieces.visible?combo:''
-  if(contact!==footprint){seat(pieces,paste);contact=footprint}
+  if(contact!==footprint){seat(pieces);contact=footprint}
  }
  lay.top=top
  return lay
@@ -315,14 +283,19 @@ export const miseShader=`
 #endif
 #ifdef SCATTER
  {
-  float grain=bloom(pos*1580.);
-  float fold=smoothstep(.16,.24,ndl);
-  float sheen=spec+.041*grain;
-  float berry=step(diffuseColor.g*4.1,diffuseColor.r);
-  float gloss=mix(.12,.44,berry);
-  col*=.74+.24*fold+.12*grain;
-  col+=light*vec3(.93,.74,.51)*gloss*(.27*smoothstep(.935,.95,sheen)+.57*smoothstep(.992,.999,sheen));
-  edge=.34;
+  // Glints follow the sculpted ridges. The second cel only survives on
+  // smooth, wet skins. Fractured nuts keep a dry, broken ochre edge.
+  float wet=patina.x, dry=patina.y, valley=clamp(patina.z,0.,1.);
+  float grain=bloom(pos*2180.)-.5;
+  float lit=smoothstep(.16,.24,ndl+.07*grain);
+  float sheen=spec+.026*grain-.06*valley;
+  float shoulder=smoothstep(.909,.933,sheen);
+  float spark=smoothstep(.978,.989,sheen);
+  col*=.83+.17*lit+.25*dry*grain-.14*valley;
+  col+=light*vec3(1.,.82,.61)*wet*(.23*shoulder+.88*spark);
+  col+=light*diffuseColor.rgb*.28*wet*(1.-smoothstep(.12,.43,facing));
+  formN.xy*=.63;
+  edge=.29;
  }
 #endif
 `

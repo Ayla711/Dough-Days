@@ -1,6 +1,7 @@
 // The prep menu uses the game's flavour.ts, spreads.ts and fill.ts ids.
 // Plating has its own menu. In particular, jam here means rose preserve.
-const {cuts,section,sites}=require('./lamination.cjs')
+const {cuts,section}=require('./lamination.cjs')
+const {scatter,fits}=require('./handful.cjs')
 const flours={
  plain:['原味白面包','#ffffff','#ffffff','#ffffff'],
  rose:['玫瑰','#eec3b8','#ffcec7','#ffedf1'],
@@ -35,27 +36,22 @@ function readBake(q){
  const ids=q.has('bits')?q.get('bits').split(','):initial.bits
  const batch={flavour:pick(flours,q.get('flavour'),'plain'),paste:pick(pastes,q.get('paste'),initial.paste),
   bits:[...new Set(ids.filter(id=>Object.hasOwn(bits,id)))].slice(0,2)}
- const moves={}
+ const toss=Number(q.get('toss'))
+ if(Number.isInteger(toss)&&toss>0&&toss<1000000)batch.toss=toss
+ const moves={},sites=scatter(batch)
  for(const entry of (q.get('move')||'').split('_')){
   if(!/^\d+,-?\d+,-?\d+$/.test(entry))continue
   const [id,x,y]=entry.split(',').map(Number)
   if(sites[id])moves[id]=[x,y]
  }
  const idsMoved=Object.keys(moves)
- if(idsMoved.length&&idsMoved.every(id=>fits({moves},+id,...moves[id])))batch.moves=moves
+ if(idsMoved.length&&idsMoved.every(id=>fits({...batch,moves},+id,...moves[id])))batch.moves=moves
  return batch
 }
-function fits(state,id,x,y){
- const site=sites[id]
- if((Math.abs(x)/174)**3.3+(Math.abs(y)/111)**3.3>1)return false
- return sites.every(p=>{
-  const [u,v]=state.moves?.[p.id]||[p.x,p.y]
-  return p.id===id||Math.hypot(x-u,y-v)>1.09*(site.r+p.r)
- })
-}
-function encodeBake({flavour,paste,bits,moves}){
+function encodeBake({flavour,paste,bits,moves,toss}){
  return (flavour==='plain'?'':'&flavour='+flavour)+(paste===initial.paste?'':'&paste='+paste)
   +(bits.join()===initial.bits.join()?'':'&bits='+(bits.join()||'none'))
+  +(toss?'&toss='+toss:'')
   +(moves?'&move='+Object.entries(moves).map(([id,p])=>[id,...p].join()).join('_'):'')
 }
 module.exports={flours,pastes,bits,initial,readBake,encodeBake,cuts,section,fits}

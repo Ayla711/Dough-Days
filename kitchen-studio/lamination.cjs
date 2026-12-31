@@ -101,23 +101,7 @@ function smear(x,y,kind,detail){
  if(detail){detail[0]=fruit;detail[1]=groove}
  return max(0,h)
 }
-// Generate the actual sprinkle coordinates only once. Size, fall angle
-// and location survive a camera change or a change of dough flavour.
-function scatterSites(seed=0){
- const out=[]
- for(let i=0;i<42;i++){
-  const r=5.7+6.35*noise(i+seed*752+.7)**1.3
-  for(let attempt=0;attempt<650;attempt++){
-   const k=i*823+attempt+seed*53191
-   const x=147*(2*noise(k)-1)+4,y=85*(2*noise(k+31111)-1)-.04*x
-   if((abs(x)/154)**2.7+(abs(y)/92)**2.5>.962||out.some(p=>hypot(x-p.x,y-p.y)<1.15*(r+p.r)+.35))continue
-   out.push({id:i,x,y,r,angle:2*PI*noise(k+148),lane:i%2})
-   break
-  }
- }
- return out
-}
-const sites=scatterSites()
+const {scatter}=require('./handful.cjs')
 const folds=[[-202,-third],[-third,third],[third,202]]
 const falloff=y=>exp(-y*y)
 function fold(x,y,lift=0){
@@ -169,17 +153,6 @@ function carry(x,y,lift=0){
   z:(z+crease*.67+1.3*cos(.098*across-.107*up+.044*d))*scale+2*(1-scale),d}
  return {folded,rolled,baked,lane,layer,side}
 }
-const dimensions={
- petals:[1.08,.70,.13],walnuts:[1.02,.81,.39],pistachios:[.97,.55,.34],
- cranberries:[.86,.61,.33],raisins:[.86,.57,.34],olives:[.98,.85,.24],chips:[.63,.59,.48]
-}
-function scatter(state){
- if(!state.bits.length)return []
- return sites.map(p=>{
-  const [x,y]=state.moves?.[p.id]||[p.x,p.y]
-  return {...p,x,y,kind:state.bits[p.lane%state.bits.length]}
- })
-}
 // Construct a local ellipsoid for each piece. Its long axis follows the
 // transformed tangent of the original piece, its short axis the sheet normal.
 const vec=({x,z,d})=>[x,z,d]
@@ -188,8 +161,8 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0)
 const norm=v=>v.map(x=>x/max(1e-8,hypot(...v)))
 const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
 function bind(site,paste){
- const {kind,x,y,r,angle}=site
- const extent=dimensions[kind].map(k=>k*r)
+ const {x,y,r,angle}=site
+ const extent=[r,r*site.b,r*site.h]
  const depth=smear(x,y,paste)+extent[2]
  const path=carry(x,y,depth)
  const origin=vec(path.baked)
@@ -255,4 +228,4 @@ function section(slot,state){
  if(!trails.has(key))trails.set(key,seams(pass,state.paste))
  return {pass,pieces,lines:trails.get(key)}
 }
-module.exports={cuts,sites,scatter,smear,bind,hit,section,carry,noise}
+module.exports={cuts,scatter,smear,bind,hit,section,carry,noise}

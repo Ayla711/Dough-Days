@@ -13,6 +13,7 @@ export function bakeMenu(redraw){
   row.style.setProperty('--berry',color)
   row.append(box,label);tray.append(row);boxes.push(box)
   box.onchange=()=>{
+   delete state.moves
    state.bits=box.checked?[...state.bits,id]:state.bits.filter(k=>k!==id)
    change('sprinkle')
   }
@@ -23,7 +24,8 @@ export function bakeMenu(redraw){
  }
  flour.onchange=()=>{state.flavour=flour.value;redraw()}
  spread.onchange=()=>{state.paste=spread.value;redraw()}
- $('clearBits').onclick=()=>{state.bits=[];change('sprinkle')}
+ $('toss').onclick=()=>{state.toss=((state.toss||0)+1)%1000000;delete state.moves;change('sprinkle')}
+ $('clearBits').onclick=()=>{state.bits=[];delete state.moves;change('sprinkle')}
  for(const button of buttons)button.onclick=()=>change(button.dataset.layer)
  return {
   read(params){
@@ -42,7 +44,7 @@ export function bakeMenu(redraw){
     box.disabled=!box.checked&&state.bits.length>=2
    }
    $('countBits').textContent=state.bits.length+' / 2'
-   $('clearBits').disabled=!state.bits.length
+   $('toss').disabled=$('clearBits').disabled=!state.bits.length
    $('scatter').hidden=fill&&phase==='spread'
    for(const button of buttons)button.setAttribute('aria-pressed',phase===button.dataset.layer)
    $('combo').textContent=[state.paste!=='none'&&pastes[state.paste][0],...state.bits.map(k=>bits[k][0])].filter(Boolean).join(' · ')||'无馅'

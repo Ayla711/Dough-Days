@@ -101,11 +101,24 @@ async function checkServingGap(bytes){
  assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,9,7])
  const pairs=[[],...kinds.map(id=>[id]),...kinds.flatMap((a,i)=>kinds.slice(i+1).map(b=>[a,b]))]
  let count=0
- const {sites,smear,scatter,bind,hit,cuts}=require('./lamination.cjs')
- assert.equal(sites.length,42)
+ const {smear,scatter,bind,hit,cuts}=require('./lamination.cjs')
+ const {separate,inside}=require('./handful.cjs')
+ const counts=new Set()
  for(const selected of pairs){
   const prep={bits:selected,paste:'jam'}
-  const bound=scatter(prep).map(p=>bind(p,prep.paste))
+  const sites=scatter(prep)
+  assert.deepEqual(sites,scatter({...prep,paste:'cheese'}))
+  if(selected.length===1)counts.add(sites.length)
+  if(selected.length)assert.notDeepEqual(sites,scatter({...prep,toss:1}))
+  for(const toss of [0,1,2,731,999999]){
+   const group=scatter({...prep,toss})
+   assert.deepEqual(new Set(group.map(p=>p.kind)),new Set(selected))
+   for(const [id,p] of group.entries()){
+    assert(inside(p)&&p.id===id&&p.r>0&&p.h>0&&p.b>0)
+    assert(group.slice(0,id).every(q=>separate(p,q)))
+   }
+  }
+  const bound=sites.map(p=>bind(p,prep.paste))
   assert.deepEqual(section('crumbLoaf',prep),section('crumbBack',prep))
   assert.deepEqual(section('crumbFront',prep),section('crumbPass1',prep))
   for(let cut=1;cut<=4;cut++){
@@ -120,11 +133,15 @@ async function checkServingGap(bytes){
   }
  }
  assert.deepEqual(readBake(new URLSearchParams('flavour=bad&paste=bad&bits=walnuts,walnuts,unknown,chips,olives')),{...initial,bits:['walnuts','chips']})
- const moved={...initial,moves:{13:[-118,-64]}}
+ assert(counts.size>=4)
+ const replay={...initial,bits:['raisins'],toss:13}
+ assert.deepEqual(scatter(readBake(new URLSearchParams(encodeBake(replay)))),scatter(replay))
+ const moved={...initial,moves:{29:[-15,-15]}}
  assert.deepEqual(readBake(new URLSearchParams(encodeBake(moved))),moved)
- assert(section('crumbBack',initial).pieces.some(p=>p.id===13))
- assert(!section('crumbBack',moved).pieces.some(p=>p.id===13))
- assert.equal(section('crumbPass2',{...initial,bits:['chips'],moves:{23:[-85,6]}}).pieces.length,0)
+ assert(section('crumbBack',initial).pieces.some(p=>p.id===29))
+ assert(!section('crumbBack',moved).pieces.some(p=>p.id===29))
+ assert(section('crumbPass1',moved).pieces.some(p=>p.id===29))
+ assert.equal(section('crumbPass2',initial).pieces.length,0)
  for(const paste in pastes)for(const i of cuts.keys()){
   const {lines}=section('crumbPass'+i,{bits:[],paste})
   assert.equal(lines.length===0,paste==='none')
@@ -373,17 +390,17 @@ async function checkServingGap(bytes){
  const box=await p.locator('canvas').boundingBox()
  const scale=Math.min(box.height/391,box.width/574)
  const screen=(x,y)=>[box.x+box.width/2+x*scale,box.y+box.height/2-y*scale]
- const seed=sites[13]
+ const seed=scatter(expectedBake)[24]
  await p.mouse.move(...screen(seed.x,seed.y))
  await p.mouse.down()
  await p.waitForSelector('#track')
- assert.match(await p.textContent('#trackLabel'),/开心果仁 14 · 第 1 刀切到/)
- await p.mouse.move(...screen(-118,-64))
+ assert.match(await p.textContent('#trackLabel'),/开心果仁 25 · 第 1 刀切到/)
+ await p.mouse.move(...screen(-117,-10))
  await p.mouse.up()
  await p.waitForSelector('#undoMoves')
  await p.waitForFunction(()=>document.getElementById('trackLabel').textContent.includes('第 2 刀切到'))
  const shifted=readBake(new URLSearchParams(new URL(p.url()).hash.slice(1)))
- assert(shifted.moves[13]&&Math.abs(shifted.moves[13][0]+118)<2)
+ assert(shifted.moves[24]&&Math.abs(shifted.moves[24][0]+117)<2)
  await p.click('#undoMoves');await confirmBake()
  }
  const [bakeFile]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
@@ -406,6 +423,9 @@ async function checkServingGap(bytes){
  await p.waitForSelector('#trackNote')
  await p.click('#closeTrack')
  assert(await p.isHidden('#trackNote'))
+ await p.click('#toss')
+ expectedBake.toss=1
+ await confirmBake()
  await p.click('[data-step=serve]');await frame('C','serve');await confirmBake()
  assert.equal(await p.inputValue('#spread'),'pistachioCream')
  await p.selectOption('#recipe','Chocolate')
@@ -522,7 +542,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.37, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.38, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
