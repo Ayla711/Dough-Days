@@ -24,7 +24,7 @@ for(let i=0;i<312;i++){
  if(random()<.18)add(1,x+.52*r,y-1.7,1.25+random()*.62,.74,angle+random())
  if(random()<.14){
   const n=random()<.37?3:1
-  for(let k=0;k<n;k++)add(-1,x-6+14*random(),y-8+16*random(),1.7+random()*2.3,.7+.75*random(),random()*3.14)
+  for(let k=0;k<n;k++)add(-1,x-6+14*random(),y-8+16*random(),2.2+random()*2.9,1.08+.88*random(),random()*3.14)
  }
 }
 function reduction(x,y,detail){

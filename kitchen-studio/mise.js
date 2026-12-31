@@ -60,8 +60,8 @@ function builder(){
 
 // Put the tomato pigments into vertex colours as well as the shader so
 // exported GLBs keep the orange flesh, the basil and the seed fragments.
-const sauce=new T.Color('#bc3713'),skin=new T.Color('#8f2414'),flesh=new T.Color('#f45b20')
-const basil=new T.Color('#444220'),seed=new T.Color('#ffbc51'),oil=new T.Color('#f59026')
+const sauce=new T.Color('#b62f11'),skin=new T.Color('#8f2414'),flesh=new T.Color('#f3551b')
+const basil=new T.Color('#394921'),seed=new T.Color('#ffbc51'),oil=new T.Color('#f59026')
 function tomatoColor(h,[pulp,groove,fleck]){
  const paint=sauce.clone().lerp(skin,Math.min(1,Math.max(0,.12*(h-4)-.4*groove)))
  paint.lerp(flesh,Math.min(1,pulp*.84))

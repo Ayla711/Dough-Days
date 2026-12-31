@@ -137,7 +137,7 @@ async function checkServingGap(bytes){
  const replay={...initial,bits:['raisins'],toss:13}
  assert.deepEqual(scatter(readBake(new URLSearchParams(encodeBake(replay)))),scatter(replay))
  const tomato=readBake(new URLSearchParams(require('./menu.cjs').fillings['Tomato-fill'][1].slice(1)))
- assert.deepEqual(tomato,{...initial,paste:'tomato',bits:['olives'],toss:3})
+ assert.deepEqual(tomato,{...initial,paste:'tomato',bits:['olives'],toss:7})
  assert.deepEqual(scatter(tomato),scatter({...tomato,paste:'jam'}))
  const profiles=new Set()
  for(let y=-75;y<75;y++)for(let x=-131;x<131;x++){
@@ -473,7 +473,7 @@ async function checkServingGap(bytes){
  await fit()
  assert.equal(await p.locator('#roll a').count(),57)
  await p.selectOption('#jump','Tomato-fill')
- await p.waitForSelector('a#model[href$="paste=tomato&bits=olives&toss=3"]')
+ await p.waitForSelector('a#model[href$="paste=tomato&bits=olives&toss=7"]')
  await p.selectOption('#jump','B-fill')
  await p.waitForSelector('a#model[href*="flavour=matcha&paste=cheese"]')
  await p.selectOption('#jump','Camomile')
