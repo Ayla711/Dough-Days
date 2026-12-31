@@ -23,7 +23,7 @@ for(const [i,name] of shots.entries()){
  await p.waitForSelector(marker+'[data-recipe="'+(routeInfo.get('recipe')||'C')+'"]',{timeout:150000})
  await ready()
  const clip=await p.locator('#display').boundingBox()
- await p.screenshot({clip,type:'jpeg',quality:['C-serve','Tartine-serve'].includes(name)?96:name.endsWith('-fill')?90:91,path:out+name+'.jpg',timeout:150000});console.log(name)
+ await p.screenshot({clip,type:'jpeg',quality:['C-serve','Tartine-serve'].includes(name)?96:name.endsWith('-serve')?90:91,path:out+name+'.jpg',timeout:150000});console.log(name)
  if(errs.length)throw errs[0]
 }
 if(process.env.FULL)await p.screenshot({path:'tests/viewer.jpg',quality:95})

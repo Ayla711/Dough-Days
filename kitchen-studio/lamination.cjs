@@ -14,10 +14,10 @@ const swipes=[
  // start, end, y at midspan, bow, tilt, width, weight, ridge side
  [-136,   92,  56, 29, .155, 28, .76,  1],
  [ 129, -135,  34, 26, .023, 29, .94,  1],
- [-150,   83,  13, 33,-.077, 31, .84, -1],
- [ 148, -141,  -5, 33, .107, 35,1.04,  1],
- [-123,  141, -30, 24, .087, 31, .91, -1],
- [ 113,  -83, -60, 26,-.166, 23, .72, -1],
+ [-142,   83,  13, 24,-.077, 31, .84, -1],
+ [ 141, -134,  -5, 27, .107, 35,1.04,  1],
+ [-119,  131, -31, 15, .031, 31, .91, -1],
+ [ 104,  -97, -60, 12,-.067, 23, .72, -1],
  [ -51,   89, -38,-13, .055, 21, .96,  1]
 ]
 const paint=swipes.map(([x0,x1,y,bow,tilt,w,h,sign])=>{
@@ -29,7 +29,7 @@ const paint=swipes.map(([x0,x1,y,bow,tilt,w,h,sign])=>{
 const pulpGrid=new Map()
 for(let i=0;i<177;i++){
  const x=noise(i+.31)*330-165,y=noise(i+.45)*214-107
- const rx=2+noise(i+.63)**2*10,ry=(.19+.45*noise(i+.19))*rx
+ const rx=1.6+noise(i+.63)**2*11,ry=(.137+.35*noise(i+.19))*rx
  const a=noise(i+.73)*1.65-.82
  const piece={x,y,rx,ry,c:cos(a),s:sin(a),h:.4+noise(i+.32)*.8}
  for(let u=Math.floor((x-rx)/16);u<=Math.floor((x+rx)/16);u++)
@@ -45,28 +45,42 @@ function preserves(x,y){
  if(group)for(const p of group){
   const a=x-p.x,b=y-p.y
   const u=(a*p.c+b*p.s)/p.rx,v=(b*p.c-a*p.s)/p.ry
-  const d=1-u*u-(v-.29*u*u)**2
-  if(d>0)pulp=max(pulp,ease(d*1.63)*(.64+.36*d)*p.h)
+  const kink=.45*u*u+.18*sin(4*u+p.c)+.13*cos(8*u+p.x)
+  const d=1-u*u-(v-kink)**2*(1+.37*sin(7*u+p.c))
+  if(d>0)pulp=max(pulp,ease(d*1.12)*(.58+.42*d)*p.h)
  }
  return pulp
 }
 const bell=t=>t>2.8||t< -2.8?0:exp(-t*t)
+// Viscous spreads keep the returning knife mark. Preserves relax and
+// pool, while the thinner curd spreads out to a broad, low edge.
+const flows={
+ jam:[1.03,1.046,.64,.02,-.82],preserve:[1.04,1,.69,-.046,.8],
+ cheese:[.97,.98,1.03,.043,.52],peanut:[1,.95,.94,-.05,.77],
+ sesame:[1,.97,.81,.066,-.24],pistachioCream:[.98,1,.85,-.046,-.54],
+ chocolate:[1,1.01,1.01,.024,-.61],lemon:[1.05,1.04,.63,-.044,.39]
+}
 function smear(x,y,kind,detail){
  if(kind==='none')return 0
  const gel=kind==='jam'||kind==='preserve'
  const thick=kind==='cheese'||kind==='peanut'
+ const [sx,sy,hold,slant,turn]=flows[kind]
+ const fruit=gel?preserves(x,y):0
+ const u=x
+ x=x/sx-10*turn*sin(.046*y+.5)
+ y=y/sy+slant*u+7.7*turn*cos(.038*u+.017*y)
  const s=.027*x+.043*y, drift=sin(.037*y-.015*x)+.55*cos(s*1.9)
  const ripple=sin(.141*x+.192*y)+.65*cos(.293*y-.112*x)+.34*cos(.42*y+.39*x)
  // An irregular cushion, with thin translucent tails at the perimeter.
- const px=(x+3.7*drift+1.27*ripple+5*sin(.076*y)-3)/153
- const py=(y-3.4*drift-1.42*ripple-6*sin(.041*x)-.052*x)/91
+ const px=(x+3.6*drift+1.46*ripple+5*sin(.076*y)-3)/153
+ const py=(y-3.4*drift-1.42*ripple-5*sin(.041*x)-.052*x)/92
  const cushion=ease((1-abs(px)**2.7-abs(py)**2.5)*3.4)
  const load=4.3+.57*sin(s)+.39*drift
  let height=load*cushion,groove=0
  for(const q of paint){
-  const t=(x-q.cx)/q.rx
+  const t=(x-q.cx+turn*q.y*.13)/q.rx
   if(t< -1.05||t>1.14)continue
-  const v=(y-q.y-q.tilt*x+q.bow*t*t+.71*drift+.36*ripple)/q.w
+  const v=(y-q.y-q.tilt*x+(q.bow+turn*9*sin(.12*q.y))*t*t+.71*drift+.36*ripple)/q.w
   const width=1-.24*t-.17*t*t
   const side=q.sign*v/width
   const d=1-side*side-(max(0,-.61-t)*2.52)**2-(max(0,t-.43)*1.5)**2
@@ -76,15 +90,14 @@ function smear(x,y,kind,detail){
   const ridge=bell((side-.54+.067*sin(5*t))/.205)+.32*bell((side+.78)/.135)
   const knife=bell((side-.26)/.108)+.31*bell((side+.59)/.096)
   const stripe=.25*sin(17*side+.88*t)+.145*sin(37*side-2.1*t)
-  const lift=(4.67+3.15*ridge-1.08*knife+stripe)*pull
+  const lift=(4.67+hold*(3.15*ridge-1.08*knife+stripe))*pull
   height+=edge*(lift-height*.84)
   groove+=edge*(ridge-knife*.77-groove)
  }
  if(height<.001)return 0
- const fruit=gel?preserves(x,y):0
  const velvet=thick?1.13:gel?.93:kind==='lemon'?.87:1.01
  const feather=ease(height/2.6)
- const h=velvet*height+feather*(2.18*fruit+.14*ripple+.32*drift)
+ const h=velvet*height+feather*(1.39*fruit+.16*ripple+.32*drift)
  if(detail){detail[0]=fruit;detail[1]=groove}
  return max(0,h)
 }
@@ -97,7 +110,7 @@ function scatterSites(seed=0){
   for(let attempt=0;attempt<650;attempt++){
    const k=i*823+attempt+seed*53191
    const x=147*(2*noise(k)-1)+4,y=85*(2*noise(k+31111)-1)-.04*x
-   if(smear(x,y,'jam')<1.8||out.some(p=>hypot(x-p.x,y-p.y)<1.15*(r+p.r)+.35))continue
+   if((abs(x)/154)**2.7+(abs(y)/92)**2.5>.962||out.some(p=>hypot(x-p.x,y-p.y)<1.15*(r+p.r)+.35))continue
    out.push({id:i,x,y,r,angle:2*PI*noise(k+148),lane:i%2})
    break
   }

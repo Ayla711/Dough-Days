@@ -222,7 +222,7 @@ export const miseShader=`
   float dotLight=smoothstep(.988,.997,arc);
   float lip=smoothstep(.26,.72,crest)*smoothstep(.04,.18,facingWindow);
   float deep=smoothstep(2.6,8.2,amount);
-  float edgeInk=1.-smoothstep(.54,1.44,amount);
+  float edgeInk=1.-smoothstep(.68,1.49,amount);
   float shade=1.-smoothstep(-.29,.04,facingWindow);
   float valley=smoothstep(.19,.61,-crest);
   edge=.49;
@@ -231,16 +231,16 @@ export const miseShader=`
   #if defined(JAM) || defined(PRESERVE)
    // Light travels farthest through the piled-up jelly. The thin film
    // transmits the gold of the dough. Reflect the window only on crests.
-   float sliver=smoothstep(.095,.21,fruit+.046*grain);
-   float skin=smoothstep(.27,.39,fruit);
+   float sliver=smoothstep(.068,.24,fruit+.11*grain+.15*(pulp-.51));
+   float skin=smoothstep(.25,.52,fruit+.12*grain);
    float thin=1.-smoothstep(.4,3.9,amount);
    #ifdef JAM
-    vec3 juice=mix(vec3(.766,.058,.038),vec3(.309,.006,.019),deep);
-    juice=mix(juice,vec3(.89,.251,.085),thin*.73);
-    juice=mix(juice,vec3(.198,.004,.018),.93*sliver);
-    juice=mix(juice,vec3(.562,.019,.049),.78*skin);
+    vec3 juice=mix(vec3(.703,.036,.079),vec3(.236,.004,.026),deep);
+    juice=mix(juice,vec3(.9,.202,.07),thin*.68);
+    juice=mix(juice,vec3(.149,.001,.021),.74*sliver);
+    juice=mix(juice,vec3(.49,.008,.053),.58*skin);
     col=mix(col,juice*tint,.84);
-    col+=vec3(.16,.049,.009)*smoothstep(.44,.72,fruit)*(.47+.53*poolTone);
+    col+=vec3(.12,.029,.009)*smoothstep(.44,.72,fruit)*(.47+.53*poolTone);
    #else
     vec3 juice=mix(vec3(.34,.026,.101),vec3(.108,.009,.047),deep);
     juice=mix(juice,vec3(.54,.128,.119),thin*.66);
@@ -248,15 +248,17 @@ export const miseShader=`
     juice=mix(juice,vec3(.18,.034,.135),.81*skin);
     col=mix(col,juice*tint,.87);
    #endif
-   col*=.84+.25*poolTone+.118*brush+.042*grain-.31*shade-.17*valley;
+   float flecks=smoothstep(.625,.74,pulp+.082*grain);
+   col*=.77+.34*poolTone+.123*brush+.061*grain-.31*shade-.17*valley-.29*flecks;
+   col+=vec3(.076,.008,.019)*smoothstep(.48,.64,brush)*poolTone;
    float gleam=smoothstep(.16,.68,crest+fruit+.46*poolTone);
-   col+=vec3(.22,.039,.009)*lit*gleam;
-   col+=vec3(1.,.62,.49)*lit*(.13*glint+.19*lip+.74*dotLight)*(.21+.79*gleam);
+   col+=vec3(.135,.022,.023)*lit*gleam;
+   col+=vec3(1.,.62,.49)*lit*(.083*glint+.25*lip+.83*dotLight)*(.21+.79*gleam);
    col+=vec3(1.,.92,.78)*lit*smoothstep(.992,.998,arc)*smoothstep(.27,.52,gleam);
    col+=vec3(.2,.065,.019)*lit*smoothstep(.09,.14,facingWindow)*(1.-smoothstep(.16,.24,facingWindow))*sliver;
   #elif defined(CHOCOLATE)
    col*=.76+.27*poolTone+.18*brush-.27*deep;
-   col+=vec3(.39,.18,.113)*lit*(.21*glint+.58*dotLight+.41*lip+.2*smoothstep(.82,.915,arc));
+   col+=vec3(.39,.18,.113)*lit*(.21*glint+.58*dotLight+.52*lip+.2*smoothstep(.82,.915,arc));
   #elif defined(LEMON)
    col*=1.-vec3(.02,.26,.39)*deep;
    col+=lit*vec3(.96,.8,.31)*(.14*glint+.41*dotLight+.17*lip+.19*pulp);
@@ -277,7 +279,9 @@ export const miseShader=`
    #endif
   #endif
   // The brown hairline catches only at the base and the tucked-in edges.
-  col*=1.-vec3(.56,.69,.73)*edgeInk*(.79-.23*facingWindow);
+  col*=1.-vec3(.61,.74,.78)*edgeInk*(.9-.23*facingWindow);
+  float seam=smoothstep(.36,.6,valley)*smoothstep(.46,.6,poolTone-.14*grain);
+  col*=1.-vec3(.29,.38,.45)*seam*shade;
   col*=1.-vec3(.23,.29,.35)*smoothstep(.1,.47,-facingWindow)*smoothstep(.31,.67,crest);
  }
 #endif

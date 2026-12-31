@@ -120,11 +120,11 @@ async function checkServingGap(bytes){
   }
  }
  assert.deepEqual(readBake(new URLSearchParams('flavour=bad&paste=bad&bits=walnuts,walnuts,unknown,chips,olives')),{...initial,bits:['walnuts','chips']})
- const moved={...initial,moves:{23:[-118,-64]}}
+ const moved={...initial,moves:{13:[-118,-64]}}
  assert.deepEqual(readBake(new URLSearchParams(encodeBake(moved))),moved)
- assert(section('crumbBack',initial).pieces.some(p=>p.id===23))
- assert(!section('crumbBack',moved).pieces.some(p=>p.id===23))
- assert.equal(section('crumbPass2',{...initial,bits:['chips'],moves:{38:[-85,6]}}).pieces.length,0)
+ assert(section('crumbBack',initial).pieces.some(p=>p.id===13))
+ assert(!section('crumbBack',moved).pieces.some(p=>p.id===13))
+ assert.equal(section('crumbPass2',{...initial,bits:['chips'],moves:{23:[-85,6]}}).pieces.length,0)
  for(const paste in pastes)for(const i of cuts.keys()){
   const {lines}=section('crumbPass'+i,{bits:[],paste})
   assert.equal(lines.length===0,paste==='none')
@@ -373,17 +373,17 @@ async function checkServingGap(bytes){
  const box=await p.locator('canvas').boundingBox()
  const scale=Math.min(box.height/391,box.width/574)
  const screen=(x,y)=>[box.x+box.width/2+x*scale,box.y+box.height/2-y*scale]
- const seed=sites[23]
+ const seed=sites[13]
  await p.mouse.move(...screen(seed.x,seed.y))
  await p.mouse.down()
  await p.waitForSelector('#track')
- assert.match(await p.textContent('#trackLabel'),/开心果仁 24 · 第 1 刀切到/)
+ assert.match(await p.textContent('#trackLabel'),/开心果仁 14 · 第 1 刀切到/)
  await p.mouse.move(...screen(-118,-64))
  await p.mouse.up()
  await p.waitForSelector('#undoMoves')
  await p.waitForFunction(()=>document.getElementById('trackLabel').textContent.includes('第 2 刀切到'))
  const shifted=readBake(new URLSearchParams(new URL(p.url()).hash.slice(1)))
- assert(shifted.moves[23]&&Math.abs(shifted.moves[23][0]+118)<2)
+ assert(shifted.moves[13]&&Math.abs(shifted.moves[13][0]+118)<2)
  await p.click('#undoMoves');await confirmBake()
  }
  const [bakeFile]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
@@ -522,7 +522,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.36, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.37, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
