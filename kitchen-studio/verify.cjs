@@ -390,17 +390,17 @@ async function checkServingGap(bytes){
  const box=await p.locator('canvas').boundingBox()
  const scale=Math.min(box.height/391,box.width/574)
  const screen=(x,y)=>[box.x+box.width/2+x*scale,box.y+box.height/2-y*scale]
- const seed=scatter(expectedBake)[24]
+ const seed=scatter(expectedBake)[8]
  await p.mouse.move(...screen(seed.x,seed.y))
  await p.mouse.down()
  await p.waitForSelector('#track')
- assert.match(await p.textContent('#trackLabel'),/开心果仁 25 · 第 1 刀切到/)
- await p.mouse.move(...screen(-117,-10))
+ assert.match(await p.textContent('#trackLabel'),/开心果仁 09 · 第 1 刀切到/)
+ await p.mouse.move(...screen(-12,65))
  await p.mouse.up()
  await p.waitForSelector('#undoMoves')
  await p.waitForFunction(()=>document.getElementById('trackLabel').textContent.includes('第 2 刀切到'))
  const shifted=readBake(new URLSearchParams(new URL(p.url()).hash.slice(1)))
- assert(shifted.moves[24]&&Math.abs(shifted.moves[24][0]+117)<2)
+ assert(shifted.moves[8]&&Math.abs(shifted.moves[8][0]+12)<2)
  await p.click('#undoMoves');await confirmBake()
  }
  const [bakeFile]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])

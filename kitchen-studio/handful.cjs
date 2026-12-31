@@ -46,7 +46,7 @@ function inside(p){
  return (abs(x)/(186-r))**3.3+(abs(y)/(119-r))**3.3<=1
 }
 function layout(kinds,toss){
- let seed=879579+toss*31091
+ let seed=(kinds.length===1?879579:1159398)+toss*31091
  for(const k of kinds.join('/'))seed=Math.imul(seed^k.charCodeAt(0),16777619)
  const rand=rng(seed),sym=()=>rand()*2-1,normal=()=>sym()+sym()+sym()
  const plan=kinds.flatMap(kind=>{

@@ -5,22 +5,23 @@ import {Color} from 'three'
 const {sin,cos,PI,abs,min,max,pow}=Math
 const tau=2*PI
 const unit=x=>min(1,max(0,x))
-const soft=x=>(x=unit(x),x*x*(3-2*x))
+const soft=x=>{x=unit(x);return x*x*(3-2*x)}
 const signed=(x,n)=>Math.sign(x)*pow(abs(x),n)
 const peak=(x,n)=>pow(max(0,x),n)
 const dye=(a,b,c)=>{
  const dark=new Color(a),mid=new Color(b),light=new Color(c)
  return t=>mid.clone().lerp(t<0?dark:light,unit(abs(t)))
 }
-const amber=dye('#581d10','#bd5617','#ffcc43')
+const heel=new Color('#ffc692'),kernel=new Color('#ffe1a1')
+const amber=dye('#621c0d','#b3590d','#ffbd27')
 const ruby=dye('#471326','#aa142f','#ff5742')
 const rose=dye('#7d173d','#d53658','#ffa6a3')
 const nut=dye('#653017','#ba642a','#ffcf80')
 const lime=dye('#48531e','#90aa32','#f5e775')
 const skin=dye('#472032','#925045','#dc9e62')
 const cocoa=dye('#24101a','#552729','#a86748')
-const brine=dye('#211725','#473038','#865842')
-const flesh=dye('#412927','#876440','#cda361')
+const brine=dye('#130f14','#282032','#584853')
+const flesh=dye('#211921','#544337','#a79054')
 
 // Circumferential samples run around the long axis of kernels and raisins.
 // Suppressing the angular displacement at the poles keeps their tips closed.
@@ -31,34 +32,43 @@ function lengthwise(ring,n,rows,emit){
  })
 }
 function raisin({seed:s,stain,variant:f},ring,dot){
+ // A grape shrinks unevenly from both ends. Short cross folds interrupt
+ // the larger folds where the skin has collapsed against the flesh.
  const flutes=4+Math.floor(3*f)
- lengthwise(ring,42,24,(x,q,t)=>{
-  const phi=t+.23*sin(4*x+s)+.3*x
-  const ridge=flutes*phi+s+.66*sin(2*t+x*6+s)
-  const seam=peak(cos(ridge),3)*(.73+.27*sin(5*x+2*t))
-  const fork=peak(cos(ridge*2+1.5*sin(5*x+s)),5)*soft(x+.52)
-  const pinch=seam+.44*fork
-  const w=q*(.91-.27*pinch+.055*cos(ridge-2)+.08*sin(3*t+s+x*2))
-  const dent=soft((x-.84)*6)
-  const y=w*cos(t)+.14*(x*x-.48)*sin(s)
-  const z=.81+w*sin(t)+.11*sin(3*x+s)-.22*dent
-  const tint=.12+.44*stain+.14*sin(t)-.92*pinch-.27*abs(x)-.69*dent
-  dot(.96*x+.063*q*sin(t*2+s)-.14*dent,y,z,amber(tint),.58,.53,pinch)
+ lengthwise(ring,44,28,(x,q,t)=>{
+  const y=cos(t),z=sin(t),bend=sin(3*x+s)
+  const phi=flutes*t+s+1.25*sin(4*x+s)+.8*sin(2*t+x*6+s)
+  const crease=peak(cos(phi),4)*(.36+.64*peak(cos(3*x+2*t+s),2))
+  const crinkle=peak(sin(13*x+2*sin(phi+x)+2.1*cos(t+s)+s),4)
+  const pit=peak(z,4)*peak(cos(4*x+s),2)
+  const pinch=.88*crease+.54*crinkle+.58*pit
+  const w=pow(q,.81)*(.94-.28*pinch+.08*sin(3*t+3*x+s)-.095*x)
+  const stem=soft((x-.83)*6)
+  const u=.95*x+.086*q*sin(t*3+s)-.115*stem
+  const v=w*y+.23*(x*x-.36)*sin(s)+.07*q*sin(6*x+s)
+  const h=.82+w*z+.11*bend-.19*stem-.22*q*pit
+  const tone=-.15+.61*stain+.12*z-.71*pinch-.28*x*x-.51*stem+.15*sin(phi+1)
+  dot(u,v,h,amber(tone),.76,.36,pinch)
  })
 }
-function cranberry({seed:s,variant:f,stain},ring,dot){
- // Collapsed flesh in a crinkled, slightly rolled skin.
- ring(46,23,(t,v)=>{
+function cranberry({seed:s,variant:f,stain,small},ring,dot){
+ // A cut or torn berry dries to a folded cup, with a darker, curled rim
+ // and a softer sticky patch inside. The fold crosses the fruit off axis.
+ ring(46,24,(t,v)=>{
   const a=PI*(v-.5),q=cos(a),z=sin(a)
-  const rim=soft((q-.52)*3.7)
-  const groove=peak(cos(7*t+s+sin(3*t+q*4)+2*q),4)*q
-  const dent=peak(cos(t+s),10)*(.1+.23*f)
-  const w=q*(.91+.077*cos(t*3+s)-.12*groove-dent+.048*sin(t*5-s))
-  const y=w*sin(t),x=w*cos(t)
-  const fold=y*(f-.5)+x*.32*sin(s)+rim*.23*sin(t*4+s)
-  const h=.74+.91*z+fold-.75*peak(z,5)+.22*rim-.47*groove
-  const pigment=.15+stain*.38+.25*z-.65*rim-.95*groove-.42*peak(z,6)
-  dot(x,y,h,ruby(pigment),.72,.39,groove)
+  const rim=soft((q-.54)*3.1)
+  const dent=peak(cos(t+s),7)*(.08+.24*f)
+  const w=q*(.935+.075*cos(t*3+s)-dent+.049*sin(t*5-s))
+  const x=w*cos(t),y=w*sin(t)
+  const fold=y+.24*sin(4*x+s)+.42*x*(f-.5)+.27*sin(s)
+  const seam=peak(cos(4*fold),5)*soft(z+.1)
+  const wrinkle=peak(cos(10*x+sin(6*y)+4*y+s),3)*(.42+.51*rim)
+  const pulp=peak(z,3)*(.71+.29*cos(4*y+s))
+  const h=.77+.89*z-.62*pulp+.21*rim-.35*seam-.24*wrinkle
+          +.22*x*sin(s)+.3*fold*fold+.24*rim*sin(t*3+s)
+  const tint=.26*stain+.46*pulp-.53*rim-.61*seam-.53*wrinkle-.27
+  const b=small?min(y,.37-.15*x)*1.34+.28:y*(.98-.37*f)
+  dot(x*(1-.087*wrinkle),b+.135*x*x,h,ruby(tint),.56,.42,seam+.6*wrinkle)
  })
 }
 function pistachio({seed:s,variant:f,small},ring,dot){
@@ -91,7 +101,7 @@ function walnut({seed:s,variant:f,small,stain},ring,dot){
    const h=.77+w*z*(broken?1:.93)+.12*q*sin(a)-.44*fold*q-.18*inner*q
    const pale=soft((x+.17*sin(2*t+s)-.69)*9)
    const shade=.17+stain*.32+.19*z-.96*fold-.32*vein-.7*inner+.12*sin(a+1)
-   const paint=nut(shade).lerp(new Color('#ffe1a1'),pale*.89)
+   const paint=nut(shade).lerp(kernel,pale*.89)
    dot(small?min(.51,u)*1.19+.22:u,b,h,paint,.13,.85,fold+.26*vein)
   })
  }
@@ -121,32 +131,35 @@ function olive({seed:s,variant:f,stain},ring,dot){
   const cap=broken?soft(min(v,1-v)*58):1
   const radial=signed(cos(t),.45)*cap
   const up=-signed(sin(t),.52)*cap
-  const w=.61+.324*radial+.054*cos(a*3+s)+.043*sin(2*a)
-  const x=w*cos(a)+.077*(1-radial)*sin(s)
+  const w=.661+.297*radial+.034*cos(a*3+s)+.027*sin(2*a)
+  const x=w*cos(a)+.052*(1-radial)*sin(s)
   const y=w*sin(a)
   const h=.8+up*(.78+.18*sin(a+s))+.19*cos(a*2-s)
-  const peel=soft((radial-.84)*9)
+  const peel=soft((radial-.52)*3.3)
   const color=flesh(.23*cos(4*a+s)+.11*sin(13*a)-.45+.5*radial+.23*stain)
   color.lerp(brine(.09+.32*sin(3*a)),peel)
-  dot(x,y,h,color,.27+.51*peel,.28,peak(-radial,12))
+  dot(x,y,h,color,.48+.46*peel,.28,peak(-radial,12))
  })
 }
-function petal({seed:s,variant:f,stain},ring,dot){
- // A pale heel, a notched lip and a bias fold. The very thin underside
- // meets the top at the rim. One edge lifts while the heel sticks.
- ring(44,20,(t,v)=>{
-  const q=1-abs(v*2-1),u=cos(t),b=sin(t)
-  const notch=.29*peak(cos(t+f*.66-.3),16)
-  const w=q*(.92+.085*sin(3*t+s)+.041*sin(7*t+s)-notch)
-  const x=u*w,y=w*b*(.88+.37*u)+.13*x*x
-  const axis=Math.atan2(y,x+1.2)
+function petal({seed:s,variant:f,stain,small},ring,dot){
+ // A single thin two-sided lamina. A fluted, sometimes torn edge curls
+ // up from one side of the heel. Pigment darkens where it folds over.
+ const curl=soft((f-.34)*1.7),side=sin(s)>0?1:-1
+ ring(48,15,(t,v)=>{
+  const q=1-v,u=cos(t),b=sin(t)
+  const notch=(.052+.23*stain)*peak(cos(t+f-.46),28)
+  const rip=(small?.29:.13)*peak(sin(5*t+s),6)
+  const w=q*(.92+.11*sin(3*t+s)+.056*sin(7*t+s)-notch-rip)
+  const x=u*w,y=w*b*(.89+.24*x)
+  const lip=soft((side*y+.12)*1.24)
+  const axis=Math.atan2(y,x+1.25)
   const pleat=sin(13*axis+s+1.2*x)
   const vein=peak(cos(37*axis+s+1.9*x),5)
-  const curl=q**3*(.55+.44*sin(4*t+s)+.17*sin(t*7)+.57*f)
-  const h=.15+.52*y*y+.17*pleat+.25*x+curl-.13*vein+.088*Math.sign(v-.5)*(1-q)
-  const paint=rose(.03+.31*stain-.48*x+.25*pleat-.22*vein-.49*q**4)
-  paint.lerp(new Color('#ffc692'),.76*soft((-x-.39)*2.3))
-  dot(x,y,max(.045,h),paint,.065,.41,vein*.27)
+  const edge=q**3*(.51+.37*sin(4*t+s)+.21*sin(t*7)+.29*f)
+  const h=.32+.29*y*y+.18*pleat+.24*x+edge-.076*vein+2.1*curl*lip
+  const paint=rose(-.31+.75*stain-.36*x+.24*pleat-.17*vein-.39*q**4-.26*curl*lip)
+  paint.lerp(heel,.72*soft((-x-.38)*2.4))
+  dot(x,y+.19*x*x*sin(s)-side*curl*.47*lip,h,paint,.085,.4,vein*.21)
  })
 }
 const forms={raisins:raisin,cranberries:cranberry,pistachios:pistachio,walnuts:walnut,chips:chip,olives:olive,petals:petal}
