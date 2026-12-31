@@ -177,8 +177,8 @@ function bind(site,paste){
  const axes=[e,f,g].map((v,i)=>v.map(u=>u*extent[i]))
  return {...site,...path,axes}
 }
-function hit(piece,pass){
- const [depth,slope,tilt]=cuts[pass],n=[-slope,-tilt,1]
+function hit(piece,pass,plane=cuts[pass]){
+ const [depth,slope,tilt]=plane,n=[-slope,-tilt,1]
  const {x,z,d}=piece.baked
  const delta=depth+slope*x+tilt*(z-43)-d
  const m=piece.axes.map(a=>dot(n,a)),m2=dot(m,m)
@@ -196,9 +196,9 @@ function hit(piece,pass){
 
 // Intersect the three deformed smear surfaces with each actual sloping
 // knife plane. Only the coated parts of each stroke leave a ribbon.
-function seams(pass,paste){
+function seams(pass,paste,plane=cuts[pass]){
  if(paste==='none')return []
- const [depth,slope,tilt]=cuts[pass],lines=[]
+ const [depth,slope,tilt]=plane,lines=[]
  for(const [left,right] of folds){
   let line=[]
   const finish=()=>{if(line.length>2)lines.push(line);line=[]}
@@ -224,12 +224,36 @@ function seams(pass,paste){
  }
  return lines
 }
-const trails=new Map()
+const {simulate}=require('./ferment.cjs')
+const trails=new Map(),proofs=new Map()
+function proof(state){
+ const key=JSON.stringify([state.paste,state.bits,state.toss,state.moves])
+ if(!proofs.has(key)){
+  if(proofs.size>=5)proofs.delete(proofs.keys().next().value)
+  proofs.set(key,simulate(state,scatter(state),{bind,smear,carry}))
+ }
+ return proofs.get(key)
+}
+function streams(paste,frame,plane){
+ const key=plane.join()+':'+paste
+ if(!trails.has(key)){
+  if(trails.size>=72)trails.delete(trails.keys().next().value)
+  trails.set(key,seams(null,paste,plane))
+ }
+ const [sx,sz]=frame.scale
+ return trails.get(key).map(line=>line.map(p=>({
+  ...p,x:p.x*sx,z:p.z*sz,w:frame.thickness(...p.source,p.w)
+ })))
+}
+function crossSection(state,t,depth){
+ const frame=proof(state).at(t)
+ const pieces=frame.kernels.map(p=>hit(p,-1,[depth*frame.scale[2],0,0])).filter(Boolean)
+ return {...frame,pieces,lines:streams(state.paste,frame,[depth,0,0])}
+}
 function section(slot,state){
  const pass={crumbLoaf:0,crumbBack:0,crumbFront:1}[slot]??Number(slot.slice(-1))
- const pieces=scatter(state).map(site=>hit(bind(site,state.paste),pass)).filter(Boolean)
- const key=pass+':'+state.paste
- if(!trails.has(key))trails.set(key,seams(pass,state.paste))
- return {pass,pieces,lines:trails.get(key)}
+ const frame=proof(state).final
+ const pieces=frame.kernels.map(p=>hit(p,pass)).filter(Boolean)
+ return {pass,pieces,lines:streams(state.paste,frame,cuts[pass])}
 }
-module.exports={cuts,scatter,smear,bind,hit,section,carry,noise}
+module.exports={cuts,scatter,smear,bind,hit,section,carry,noise,proof,crossSection}

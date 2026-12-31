@@ -101,7 +101,7 @@ async function checkServingGap(bytes){
  assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,10,7])
  const pairs=[[],...kinds.map(id=>[id]),...kinds.flatMap((a,i)=>kinds.slice(i+1).map(b=>[a,b]))]
  let count=0
- const {smear,scatter,bind,hit,cuts}=require('./lamination.cjs')
+ const {smear,scatter,proof,crossSection,hit,cuts}=require('./lamination.cjs')
  const {separate,inside}=require('./handful.cjs')
  const counts=new Set()
  for(const selected of pairs){
@@ -118,7 +118,7 @@ async function checkServingGap(bytes){
     assert(group.slice(0,id).every(q=>separate(p,q)))
    }
   }
-  const bound=sites.map(p=>bind(p,prep.paste))
+  const bound=proof(prep).final.kernels
   assert.deepEqual(section('crumbLoaf',prep),section('crumbBack',prep))
   assert.deepEqual(section('crumbFront',prep),section('crumbPass1',prep))
   for(let cut=1;cut<=4;cut++){
@@ -155,6 +155,25 @@ async function checkServingGap(bytes){
   assert(cut.pieces.some(q=>q.kind==='olives'))
   assert(cut.lines.some(line=>line.some(p=>p.w>.3)))
  }
+ // Replay a deformed batch including a contact formed after rolling.
+ const batch={...initial,bits:['walnuts','raisins']}
+ const run=proof(batch)
+ assert(run.final.contacts>run.frames[0].contacts)
+ const mass=a=>a.reduce((s,v)=>s+v,0)
+ const before=run.frames[0].mass
+ for(const f of run.frames){
+  assert(f.mass.every(v=>Number.isFinite(v)&&v>=0))
+  assert(Math.abs(mass(f.mass)-mass(before))<.001)
+  assert(f.centres.flat().every(Number.isFinite))
+ }
+ const flow=state=>{const r=proof(state);return r.frames.at(-1).mass.reduce((s,v,i)=>s+Math.abs(v-r.frames[0].mass[i]),0)}
+ assert(flow({...batch,paste:'lemon'})>flow({...batch,paste:'peanut'}))
+ assert.notDeepEqual(run.frames.at(-1).mass,proof({...batch,bits:[]}).frames.at(-1).mass)
+ const mid=crossSection(batch,.51,5)
+ assert(mid.lines.length>0)
+ assert.deepEqual(mid.pieces,crossSection(batch,.51,5).pieces)
+ assert.equal(crossSection({...batch,paste:'none'},.4,4).lines.length,0)
+ assert.equal(crossSection({...batch,bits:[]},.32,0).pieces.length,0)
  const moved={...initial,moves:{29:[-15,-15]}}
  assert.deepEqual(readBake(new URLSearchParams(encodeBake(moved))),moved)
  assert(section('crumbBack',initial).pieces.some(p=>p.id===29))

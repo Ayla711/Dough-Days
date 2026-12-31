@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {bits,fits} from './batch.cjs'
-import {scatter,bind,cuts,hit,smear} from './lamination.cjs'
+import {scatter,proof,cuts,hit,smear} from './lamination.cjs'
 
 const $=id=>document.getElementById(id)
 const mm=({x,y,z})=>new T.Vector3(x*.001,.9+z*.001,.102-y*.001)
@@ -38,7 +38,7 @@ function onBoard(group,intersections){
  return points
 }
 
-export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
+export function follow(canvas,groups,bake,sheet,camera,stage,refresh,rising){
  const mesh=groups.Sheet.children.find(o=>o.userData.surface==='scatter')
  const marker=$('track'),note=$('trackNote'),label=$('trackLabel')
  const ray=new T.Raycaster(),xy=new T.Vector2()
@@ -62,11 +62,11 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
   const signature=bake.state.bits.join()+'#'+(bake.state.toss||0)
   if(signature!==recipe){selected=null;cache=null;drag=null;recipe=signature}
   const step=stage()
-  if(selected==null||!(active()||['fold','roll','slice'].includes(step)))return
+  if(selected==null||!(active()||['fold','roll','rise','slice'].includes(step)))return
   const site=scatter(bake.state)[selected]
   const key=[site.id,site.kind,site.x,site.y,bake.state.paste].join()
   if(cache?.key!==key){
-   const kernel=bind(site,bake.state.paste)
+   const kernel=proof(bake.state).final.kernels[selected]
    const intersections=cuts.map((_,i)=>hit(kernel,i)).filter(Boolean)
    const {x,z,d}=kernel.baked
    const index=cuts.filter(([depth,slope,tilt])=>d<depth+slope*x+tilt*(z-43)).length
@@ -82,6 +82,9 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
    place(mm({...site,z}))
   }else if(step==='fold'||step==='roll'){
    place(mm(step==='fold'?kernel.folded:kernel.rolled),true)
+  }else if(step==='rise'){
+   const p=rising.position(selected)
+   place(mm(p),!p.exposed)
   }else if(intersections.length){
    cache.points??=onBoard(groups.Bread,intersections)
    for(const pt of cache.points){
@@ -136,5 +139,6 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
   }else show()
  }
  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release,true)
+ show.selected=()=>selected
  return show
 }
