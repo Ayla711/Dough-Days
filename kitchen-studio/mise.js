@@ -56,14 +56,16 @@ function builder(){
 }
 
 function coat(top,kind){
- const m=builder(),width=313,rows=210
- const cover=new Uint8Array(width*(rows+1))
+ const m=builder(),width=467,rows=310
+ const cover=new Uint8Array(width*(rows+1)),profile=new Float32Array(3*cover.length),detail=[0,0]
  // The perimeter dips just below the top. Only the rounded wet edge
  // shows, never the rectangular support grid.
  for(let j=0;j<=rows;j++)for(let i=0;i<width;i++){
-  const x=1.19*(i-156),y=(j-rows/2)*1.19
-  const h=smear(x,y,kind)
+  const x=.8*(i-233),y=(j-rows/2)*.8
+  detail.fill(0)
+  const h=smear(x,y,kind,detail)
   const p=j*width+i
+  profile.set([h,detail[0],detail[1]],3*p)
   cover[p]=h>.09
   // Discard the grid completely outside the brush. On a rounded corner
   // the top sampler would otherwise drop to the table and draw a curtain.
@@ -72,7 +74,9 @@ function coat(top,kind){
    m.quad(p-width-1,p-width,p-1,p)
   }
  }
- return m.finish()
+ const g=m.finish()
+ g.setAttribute('pasteForm',new T.BufferAttribute(profile,3))
+ return g
 }
 
 function scatter(top,state){
@@ -104,7 +108,7 @@ function scatter(top,state){
    const broken=variant<.47
    for(const side of broken?[1]:[-1,1]){
     m.ring(40,15,(t,v)=>{
-     const a=v*2.06-.49,q=cos(a),u=q*cos(t),b=q*sin(t)
+     const a=v*(PI/2+.49)-.49,q=cos(a),u=q*cos(t),b=q*sin(t)
      const groove=(7.8+3.2*variant)*u+side*(.4+.6*variant)+id+2.4*b+1.4*sin(3*u+side+id)
      const furrow=(.5+.5*cos(groove))**3
      const cleft=(sin(6*t+id)*.076+.06*sin(t*10+3*id))*q
@@ -117,7 +121,7 @@ function scatter(top,state){
   }else{
    const chip=kind==='chips',seed=kind==='pistachios'
    m.ring(chip?22:32,14,(t,v)=>{
-    const a=v*2.07-.5,q=cos(a),u=q*cos(t),b=q*sin(t)
+    const a=v*(PI/2+.5)-.5,q=cos(a),u=q*cos(t),b=q*sin(t)
     if(chip){
      const w=(.58+.17*variant)*(1-v*.64+.07*sin(3*t+id))
      dot(r*(u*w+.32*v**4),r*b*w,r*(-.06+(.78+.31*variant)*v**1.36),-.44+.18*cos(t*3)+.51*v)
@@ -207,54 +211,74 @@ export const miseShader=`
  {
   vec3 mm=1000.*pos;
   float grain=bloom(mm*.78)-.5;
-  float poolTone=bloom(mm*.071+vec3(.4,.8,.2));
+  float poolTone=bloom(mm*.056+vec3(.4,.8,.2));
   float pulp=bloom(mm*vec3(.15,.16,.22));
   float brush=bloom(mm*vec3(.022,.16,.39));
+  float amount=deposit.x,fruit=deposit.y,crest=deposit.z;
   float lit=(.23+.77*light)*(.31+.69*smoothstep(.13,.91,N.y));
-  float arc=spec+.023*grain+.066*(brush-.53);
-  float glint=smoothstep(.952,.966,arc);
-  float dotLight=smoothstep(.989,.998,arc);
-  float lip=smoothstep(.45,.7,poolTone)*smoothstep(.925,.95,arc)*smoothstep(.4,.69,pulp);
-  edge=.47;
-  formN.xy*=.69;
+  float facingWindow=dot(N.xz,normalize(ray.xz));
+  float arc=spec+.011*grain+.021*(brush-.5);
+  float glint=smoothstep(.953,.969,arc);
+  float dotLight=smoothstep(.988,.997,arc);
+  float lip=smoothstep(.26,.72,crest)*smoothstep(.04,.18,facingWindow);
+  float deep=smoothstep(2.6,8.2,amount);
+  float edgeInk=1.-smoothstep(.54,1.44,amount);
+  float shade=1.-smoothstep(-.29,.04,facingWindow);
+  float valley=smoothstep(.19,.61,-crest);
+  edge=.49;
+  formN.xy*=.66;
+  col*=1.-shade*.24-.14*valley;
   #if defined(JAM) || defined(PRESERVE)
-   // Dark fruit through a translucent layer, torn slivers of peel and
-   // short hard catches on the raised edges of the spoon tracks.
-   float fruit=smoothstep(.56,.645,pulp+.24*(poolTone-.5)+.17*grain);
-   float thin=smoothstep(.5,.81,brush+.27*(1.-N.y));
-   col*=.64+.48*poolTone+.18*brush+.38*fruit;
+   // Light travels farthest through the piled-up jelly. The thin film
+   // transmits the gold of the dough. Reflect the window only on crests.
+   float sliver=smoothstep(.095,.21,fruit+.046*grain);
+   float skin=smoothstep(.27,.39,fruit);
+   float thin=1.-smoothstep(.4,3.9,amount);
    #ifdef JAM
-    col*=vec3(1.12,.86,.81);
-    col+=vec3(.22,.037,.012)*thin+vec3(.12,.013,.008)*fruit;
-    col=mix(col,vec3(.22,.011,.028)*tint,.59*smoothstep(.68,.74,pulp+.076*grain));
+    vec3 juice=mix(vec3(.766,.058,.038),vec3(.309,.006,.019),deep);
+    juice=mix(juice,vec3(.89,.251,.085),thin*.73);
+    juice=mix(juice,vec3(.198,.004,.018),.93*sliver);
+    juice=mix(juice,vec3(.562,.019,.049),.78*skin);
+    col=mix(col,juice*tint,.84);
+    col+=vec3(.16,.049,.009)*smoothstep(.44,.72,fruit)*(.47+.53*poolTone);
    #else
-    col*=vec3(1.14,.87,1.21);
-    col+=vec3(.13,.022,.062)*thin;
-    col=mix(col,vec3(.04,.009,.033)*tint,.78*fruit);
+    vec3 juice=mix(vec3(.34,.026,.101),vec3(.108,.009,.047),deep);
+    juice=mix(juice,vec3(.54,.128,.119),thin*.66);
+    juice=mix(juice,vec3(.039,.003,.043),.99*sliver);
+    juice=mix(juice,vec3(.18,.034,.135),.81*skin);
+    col=mix(col,juice*tint,.87);
    #endif
-   col+=vec3(1.,.70,.55)*lit*(.18*glint+.55*dotLight+.26*lip);
-   col+=vec3(.17,.044,.024)*light*smoothstep(.36,.57,arc)*smoothstep(.48,.6,poolTone);
+   col*=.84+.25*poolTone+.118*brush+.042*grain-.31*shade-.17*valley;
+   float gleam=smoothstep(.16,.68,crest+fruit+.46*poolTone);
+   col+=vec3(.22,.039,.009)*lit*gleam;
+   col+=vec3(1.,.62,.49)*lit*(.13*glint+.19*lip+.74*dotLight)*(.21+.79*gleam);
+   col+=vec3(1.,.92,.78)*lit*smoothstep(.992,.998,arc)*smoothstep(.27,.52,gleam);
+   col+=vec3(.2,.065,.019)*lit*smoothstep(.09,.14,facingWindow)*(1.-smoothstep(.16,.24,facingWindow))*sliver;
   #elif defined(CHOCOLATE)
-   col*=.76+.27*poolTone+.18*brush;
-   col+=vec3(.39,.18,.113)*lit*(.24*glint+.39*dotLight+.12*lip+.22*smoothstep(.82,.915,arc));
+   col*=.76+.27*poolTone+.18*brush-.27*deep;
+   col+=vec3(.39,.18,.113)*lit*(.21*glint+.58*dotLight+.41*lip+.2*smoothstep(.82,.915,arc));
   #elif defined(LEMON)
-   col+=lit*vec3(.96,.8,.31)*(.14*glint+.35*dotLight+.14*lip+.19*pulp);
+   col*=1.-vec3(.02,.26,.39)*deep;
+   col+=lit*vec3(.96,.8,.31)*(.14*glint+.41*dotLight+.17*lip+.19*pulp);
   #elif defined(CHEESE)
    col*=.866+.074*brush+.18*poolTone+.045*grain;
-   col+=lit*vec3(.151,.14,.092)*glint;
+   col+=lit*vec3(.151,.14,.092)*(glint+.93*lip);
   #else
    float fleck=smoothstep(.28,.42,grain+.12*poolTone);
    col*=.79+.24*poolTone+.154*brush+.17*grain;
    #ifdef SESAME
-    col+=lit*vec3(.23,.193,.161)*(.16*glint+.62*fleck);
+    col+=lit*vec3(.23,.193,.161)*(.16*glint+.62*fleck+.21*lip);
     col*=1.-.51*smoothstep(.2,.4,-grain);
    #elif defined(PEANUT)
-    col+=lit*vec3(.38,.21,.082)*(.26*glint+.16*lip+.57*fleck);
+    col+=lit*vec3(.38,.21,.082)*(.26*glint+.31*lip+.57*fleck);
    #else
     col*=vec3(.98,1.01,.75)*(1.-.46*fleck);
-    col+=vec3(.28,.19,.041)*lit*(.36*glint+.13*lip+.36*dotLight);
+    col+=vec3(.28,.19,.041)*lit*(.36*glint+.21*lip+.36*dotLight);
    #endif
   #endif
+  // The brown hairline catches only at the base and the tucked-in edges.
+  col*=1.-vec3(.56,.69,.73)*edgeInk*(.79-.23*facingWindow);
+  col*=1.-vec3(.23,.29,.35)*smoothstep(.1,.47,-facingWindow)*smoothstep(.31,.67,crest);
  }
 #endif
 #if defined(FILL_COAT) || defined(SHEET_SKIN)

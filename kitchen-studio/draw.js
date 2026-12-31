@@ -165,6 +165,9 @@ export function paint(gltf,meta,scene,renderer){
    mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,painted,{toObject:{value:toObject.clone().multiply(original)},inkArea:{value:new T.Vector4(...area)},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
+    #ifdef FILL_COAT
+    attribute vec3 pasteForm;varying vec3 deposit;
+    #endif
     #ifdef MAPLE
     attribute vec4 section;attribute vec3 pourAxis;
     varying vec4 stream;varying vec3 axis;
@@ -190,6 +193,9 @@ export function paint(gltf,meta,scene,renderer){
     #endif
     `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     pos=position;
+    #ifdef FILL_COAT
+    deposit=pasteForm;
+    #endif
     #ifdef WHOLE_BERRY
     berryHull=hullNormal;berryAxis=skinAxis;
     #endif
@@ -220,6 +226,9 @@ export function paint(gltf,meta,scene,renderer){
     s.fragmentShader=`layout(location=1) out highp vec4 geom;
       layout(location=2) out highp vec4 vessel;
       layout(location=3) out highp vec4 shape;
+      #ifdef FILL_COAT
+       varying vec3 deposit;
+      #endif
       #if defined(FILL_COAT) || defined(SHEET_SKIN)
        uniform sampler2D pressShade;
       #endif

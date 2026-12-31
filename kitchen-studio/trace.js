@@ -98,12 +98,15 @@ export function follow(canvas,groups,bake,sheet,camera,stage,refresh){
   if(!active()||e.button!==0||drag)return
   locate(e)
   const pick=ray.intersectObject(groups.Sheet,true).find(h=>h.object.visible)
-  if(pick?.object!==mesh)return
-  const range=mesh.geometry.userData.ranges.findLast(r=>r.start<=pick.faceIndex)
-  if(!range)return
+  if(!pick)return
+  const range=pick.object===mesh?mesh.geometry.userData.ranges.findLast(r=>r.start<=pick.faceIndex):null
+  // A split walnut or a pitted olive can have a gap under the pointer.
+  // Use the little footprint around the centre only on the exposed sheet.
+  const pieces=scatter(bake.state)
+  const site=range?pieces[range.id]:pieces.find(p=>Math.hypot(p.x-pick.point.x*1000,p.y-102+pick.point.z*1000)<p.r*.72)
+  if(!site)return
   e.stopImmediatePropagation()
-  selected=range.id
-  const site=scatter(bake.state)[selected]
+  selected=site.id
   drag={id:e.pointerId,site,point:pick.point,plane:new T.Plane(new T.Vector3(0,1,0),-pick.point.y)}
   canvas.setPointerCapture(e.pointerId)
   show()

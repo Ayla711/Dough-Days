@@ -7,42 +7,87 @@ const ease=x=>clamp(x)**2*(3-2*clamp(x))
 const noise=x=>{const y=sin(x*123.7+14)*1762.41;return y-Math.floor(y)}
 const cuts=[[-1,0,0],[-21,.035,-.024],[-38.8,-.017,.026],[-62,.024,.008],[-81,-.027,-.033]]
 const third=66
-const butterKnife=[
- // start, end, centre, half width, speed, sideways drift
- [-123,137, 74,21,.079, 7],
- [ 155,-150,43,29,.036,-6],
- [-165,149,  7,28,-.043,6],
- [ 165,-151,-25,30,-.088,8],
- [-132,147,-63,26,-.034,-6],
- [ 112,-109,-87,14,-.041,-4]
+// Build the pool left by the back of a spoon. Each turn pushes up a bank,
+// then pulls it into a long taper. The lower, earlier paths can still show
+// through a thin return stroke. Coordinates and thickness are in millimetres.
+const swipes=[
+ // start, end, y at midspan, bow, tilt, width, weight, ridge side
+ [-136,   92,  56, 29, .155, 28, .76,  1],
+ [ 129, -135,  34, 26, .023, 29, .94,  1],
+ [-150,   83,  13, 33,-.077, 31, .84, -1],
+ [ 148, -141,  -5, 33, .107, 35,1.04,  1],
+ [-123,  141, -30, 24, .087, 31, .91, -1],
+ [ 113,  -83, -60, 26,-.166, 23, .72, -1],
+ [ -51,   89, -38,-13, .055, 21, .96,  1]
 ]
-// Each pull has a deep start, a soft core and a raised, feathered lip.
-function smear(x,y,kind){
+const paint=swipes.map(([x0,x1,y,bow,tilt,w,h,sign])=>{
+ const cx=(x0+x1)/2,rx=(x1-x0)/2
+ return {cx,rx,y,bow,tilt,w,h,sign}
+})
+// Pieces of fruit caught under a translucent film. A sparse grid lets
+// the mesh and the five knife-plane solvers sample the same fragments.
+const pulpGrid=new Map()
+for(let i=0;i<177;i++){
+ const x=noise(i+.31)*330-165,y=noise(i+.45)*214-107
+ const rx=2+noise(i+.63)**2*10,ry=(.19+.45*noise(i+.19))*rx
+ const a=noise(i+.73)*1.65-.82
+ const piece={x,y,rx,ry,c:cos(a),s:sin(a),h:.4+noise(i+.32)*.8}
+ for(let u=Math.floor((x-rx)/16);u<=Math.floor((x+rx)/16);u++)
+  for(let v=Math.floor((y-rx)/16);v<=Math.floor((y+rx)/16);v++){
+   const key=32*v+u
+   if(!pulpGrid.has(key))pulpGrid.set(key,[])
+   pulpGrid.get(key).push(piece)
+  }
+}
+function preserves(x,y){
+ const group=pulpGrid.get(32*Math.floor(y/16)+Math.floor(x/16))
+ let pulp=0
+ if(group)for(const p of group){
+  const a=x-p.x,b=y-p.y
+  const u=(a*p.c+b*p.s)/p.rx,v=(b*p.c-a*p.s)/p.ry
+  const d=1-u*u-(v-.29*u*u)**2
+  if(d>0)pulp=max(pulp,ease(d*1.63)*(.64+.36*d)*p.h)
+ }
+ return pulp
+}
+const bell=t=>t>2.8||t< -2.8?0:exp(-t*t)
+function smear(x,y,kind,detail){
  if(kind==='none')return 0
  const gel=kind==='jam'||kind==='preserve'
  const thick=kind==='cheese'||kind==='peanut'
- const ruffle=.63*sin(.23*x+.08*y)+.37*cos(.056*x-.41*y)+.28*cos(.63*y+.39*x)
- let height=0
- for(let i=0;i<butterKnife.length;i++){
-  const [left,right,mid,w,slope,arch]=butterKnife[i],u=(x-left)/(right-left)
-  if(u<-.03||u>1.065)continue
-  const shift=arch*sin(PI*u)+.016*x*sin(.034*x+i)+slope*x+ruffle*.88
-  const across=(y-mid-shift)/w
-  const taper=(max(.073-u,0)*10.1)**2+(max(0,u-.76)*3.62)**2
-  const edge=1-across**2-taper
-  if(edge<=0)continue
-  const pressure=ease(edge*2.48)*(.96-.42*u+.14*sin(7*u+i))
-  const rim=exp(-(((edge-.34)*6)**2))
-  const groove=.35*sin(13*across+i+u*3)+.21*cos(23*across+sin(4*u))+.13*cos(38*across)
-  const stroke=pressure*((thick?5.5:4.7)+(thick?1.3:.78)*groove+1.4*rim)
-  height=max(height,stroke)+min(height,stroke)*.108
+ const s=.027*x+.043*y, drift=sin(.037*y-.015*x)+.55*cos(s*1.9)
+ const ripple=sin(.141*x+.192*y)+.65*cos(.293*y-.112*x)+.34*cos(.42*y+.39*x)
+ // An irregular cushion, with thin translucent tails at the perimeter.
+ const px=(x+3.7*drift+1.27*ripple+5*sin(.076*y)-3)/153
+ const py=(y-3.4*drift-1.42*ripple-6*sin(.041*x)-.052*x)/91
+ const cushion=ease((1-abs(px)**2.7-abs(py)**2.5)*3.4)
+ const load=4.3+.57*sin(s)+.39*drift
+ let height=load*cushion,groove=0
+ for(const q of paint){
+  const t=(x-q.cx)/q.rx
+  if(t< -1.05||t>1.14)continue
+  const v=(y-q.y-q.tilt*x+q.bow*t*t+.71*drift+.36*ripple)/q.w
+  const width=1-.24*t-.17*t*t
+  const side=q.sign*v/width
+  const d=1-side*side-(max(0,-.61-t)*2.52)**2-(max(0,t-.43)*1.5)**2
+  if(d<=0)continue
+  const edge=ease(d*2.06)
+  const pull=(1-.32*t)*q.h
+  const ridge=bell((side-.54+.067*sin(5*t))/.205)+.32*bell((side+.78)/.135)
+  const knife=bell((side-.26)/.108)+.31*bell((side+.59)/.096)
+  const stripe=.25*sin(17*side+.88*t)+.145*sin(37*side-2.1*t)
+  const lift=(4.67+3.15*ridge-1.08*knife+stripe)*pull
+  height+=edge*(lift-height*.84)
+  groove+=edge*(ridge-knife*.77-groove)
  }
- if(!height)return 0
- const pulp=max(0,.63*cos(.29*x+.19*y)+.54*sin(.17*y-.12*x)+.41*cos(.53*y))
- const pressure=1-.23*max(0,cos(.053*x+.042*y)+.81*sin(.064*y-.04*x)+.44*sin(.15*x))
- return height*pressure+ease(height/2)*((gel?1.28:.22)*pulp+.26*ruffle)
+ if(height<.001)return 0
+ const fruit=gel?preserves(x,y):0
+ const velvet=thick?1.13:gel?.93:kind==='lemon'?.87:1.01
+ const feather=ease(height/2.6)
+ const h=velvet*height+feather*(2.18*fruit+.14*ripple+.32*drift)
+ if(detail){detail[0]=fruit;detail[1]=groove}
+ return max(0,h)
 }
-
 // Generate the actual sprinkle coordinates only once. Size, fall angle
 // and location survive a camera change or a change of dough flavour.
 function scatterSites(seed=0){
@@ -183,7 +228,7 @@ function seams(pass,paste){
    const x=(lo+hi)*.5,amount=smear(x,y,paste)
    if(amount<.36){finish();continue}
    const p=sample(x)
-   line.push({x:p.x,z:p.z,w:amount*.209,source:[x,y],error:abs(p.distance)})
+   line.push({x:p.x,z:p.z,w:amount*.153,source:[x,y],error:abs(p.distance)})
   }
   finish()
  }
