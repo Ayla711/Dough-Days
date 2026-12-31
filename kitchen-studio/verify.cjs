@@ -368,6 +368,24 @@ async function checkServingGap(bytes){
   assert.deepEqual(readBake(new URLSearchParams(new URL(p.url()).hash.slice(1))),expectedBake)
  }
  await confirmBake()
+ // Move a real pistachio between two knife planes on the overhead sheet.
+ {
+ const box=await p.locator('canvas').boundingBox()
+ const scale=Math.min(box.height/391,box.width/574)
+ const screen=(x,y)=>[box.x+box.width/2+x*scale,box.y+box.height/2-y*scale]
+ const seed=sites[7]
+ await p.mouse.move(...screen(seed.x,seed.y))
+ await p.mouse.down()
+ await p.waitForSelector('#track')
+ assert.match(await p.textContent('#trackLabel'),/开心果仁 08 · 第 1 刀切到/)
+ await p.mouse.move(...screen(-118,-64))
+ await p.mouse.up()
+ await p.waitForSelector('#undoMoves')
+ await p.waitForFunction(()=>document.getElementById('trackLabel').textContent.includes('第 2 刀切到'))
+ const shifted=readBake(new URLSearchParams(new URL(p.url()).hash.slice(1)))
+ assert(shifted.moves[7]&&Math.abs(shifted.moves[7][0]+118)<2)
+ await p.click('#undoMoves');await confirmBake()
+ }
  const [bakeFile]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
  const baked=fs.readFileSync(await bakeFile.path())
  const bakedDoc=JSON.parse(baked.subarray(20,20+baked.readUInt32LE(12)))
@@ -380,7 +398,14 @@ async function checkServingGap(bytes){
   assert.equal(bakedDoc.images[bakedDoc.textures[map].source].mimeType,'image/png')
  }
  await bakeFile.delete()
+ await p.click('#later');await frame('A','fold');await confirmBake()
+ await p.waitForSelector('#track.buried')
+ await p.click('#later');await frame('A','roll')
+ await p.waitForSelector('#track.buried')
  await p.click('[data-step=slice]');await frame('A','slice');await confirmBake()
+ await p.waitForSelector('#trackNote')
+ await p.click('#closeTrack')
+ assert(await p.isHidden('#trackNote'))
  await p.click('[data-step=serve]');await frame('C','serve');await confirmBake()
  assert.equal(await p.inputValue('#spread'),'pistachioCream')
  await p.selectOption('#recipe','Chocolate')
@@ -497,7 +522,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.35, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.36, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

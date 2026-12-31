@@ -179,7 +179,7 @@ export function fillSheet(group,pressShade,sun){
  function replace(mesh,geometry){
   mesh.geometry.dispose();mesh.geometry=geometry
  }
- return (state,phase)=>{
+ const lay=(state,phase)=>{
   const {paste,bits:chosen}=state
   coatMesh.visible=!!phase&&paste!=='none'
   pieces.visible=phase==='sprinkle'&&chosen.length>0
@@ -198,6 +198,8 @@ export function fillSheet(group,pressShade,sun){
   const footprint=pieces.visible?combo:''
   if(contact!==footprint){seat(pieces,paste);contact=footprint}
  }
+ lay.top=top
+ return lay
 }
 
 export const miseShader=`

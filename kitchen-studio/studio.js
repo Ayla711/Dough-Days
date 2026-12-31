@@ -1,3 +1,4 @@
+import {follow} from './trace.js'
 import {bakeMenu} from './bakeMenu.js'
 import {fillSheet} from './mise.js'
 import {crumbPainter} from './cutFill.js'
@@ -50,7 +51,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1535').then(r=>r.json()),data||fetch('stages.glb?v=1535').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1536').then(r=>r.json()),data||fetch('stages.glb?v=1536').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
  const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
@@ -58,12 +59,13 @@ async function start(){
  order.splice(order.indexOf('fold'),0,'fill')
  order.forEach((id,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+(id==='fill'?'铺馅':meta.parts[stageKey[id]].title),id)))
  const fill=fillSheet(groups.Sheet,pressShade,sunRay),crumb=crumbPainter(groups)
- const bake=bakeMenu(()=>{
+ const bake=bakeMenu(redrawBake)
+ function redrawBake(){
   applyBake()
   describe(part||stageKey[step])
   relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   writeRoute();draw()
- })
+ }
  function applyBake(layer){
   bake.sync(step,layer)
   const choice=bake.state
@@ -90,6 +92,7 @@ async function start(){
   relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   writeRoute();draw()
  })
+ const showTrace=follow(canvas,groups,bake,fill,()=>cam,()=>step,redrawBake)
  const arrows=new T.Scene()
  for(let x of [-.18,0,.18])arrows.add(new T.ArrowHelper(sunRay.clone().negate(),world([x,-.102,.9]).addScaledVector(sunRay,1.79),1.79,0xf0aa42,.085,.035))
  function draw(){
@@ -105,7 +108,7 @@ async function start(){
    canvas.dataset.recipe=menu.id
    canvas.dataset.finishes=menu.decorations.map(m=>m.userData.finish).join(',')
    canvas.dataset.part=part||'';canvas.dataset.ready=view+'-'+step
-   $('#status').hidden=true;$('#tags').replaceChildren()
+   $('#status').hidden=true;$('#tags').replaceChildren();showTrace()
    if($('#labels').checked)for(const id of ['Camomile','Butter','Salt','Pot','Tea',step==='serve'?'PinServe':'Pin',stageKey[step]]){
     const pt=bounds[id].getCenter(V()).project(cam)
     if(Math.abs(pt.x)>.92||Math.abs(pt.y)>.9)continue
@@ -144,7 +147,7 @@ async function start(){
   $('#detail').replaceChildren()
   const strong=document.createElement('strong');strong.textContent=obj.title
   if(step==='fill'&&k==='Sheet'){
-   $('#detail').append(strong,bake.phase==='spread'?'选一种酱料，留出边缘。点击「② 撒料」添加果仁或果干。':bake.label+'。点击下一步折起面皮，或直接查看切片。')
+   $('#detail').append(strong,bake.phase==='spread'?'选一种酱料，留出边缘。点击「② 撒料」添加果仁或果干。':bake.label+'。点选一颗配料追踪切口，拖动后松手调整位置。')
    return
   }
   if(berries.has(k)){
