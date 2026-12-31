@@ -461,7 +461,7 @@ async function checkServingGap(bytes){
  assert.deepEqual(bakedDoc.scenes[0].extras.bake,expectedBake)
  const sheet=bakedDoc.nodes.find(n=>n.name==='Sheet')
  assert.deepEqual(sheet.children.map(i=>bakedDoc.nodes[i].extras?.filling).filter(Boolean),['smear','scatter'])
- for(const name of ['tex_crumbLoaf','tex_crumbFront','tex_crumbPass1']){
+ for(const name of ['tex_country','tex_crumbLoaf','tex_crumbFront','tex_crumbPass1']){
   const map=bakedDoc.materials.find(m=>m.name===name).pbrMetallicRoughness.baseColorTexture.index
   assert.equal(bakedDoc.images[bakedDoc.textures[map].source].mimeType,'image/png')
  }
@@ -615,7 +615,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.40, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.41, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

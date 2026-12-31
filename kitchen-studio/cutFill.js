@@ -114,13 +114,54 @@ export function piece(c,{x,z,angle,a,b,id,kind}){
  c.restore()
 }
 
+// Map the same baked relief and cracks through the recipe's colour
+// ramp. The first 60 atlas rows are the pale strip exposed by the knife.
+function crustMap(entry,ramp){
+ const {canvas,texture,original}=entry
+ const c=canvas.getContext('2d',{willReadFrequently:true})
+ c.drawImage(original.image,0,0)
+ const image=c.getImageData(0,0,canvas.width,canvas.height),pixels=image.data
+ const stops=[0,64,110,156,204,255]
+ const colors=ramp.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)))
+ const lut=[]
+ for(let l=0,j=0;l<256;l++){
+  if(l>stops[j+1])j++
+  const t=(l-stops[j])/(stops[j+1]-stops[j])
+  lut.push(colors[j].map((v,k)=>v+(colors[j+1][k]-v)*t))
+ }
+ for(let i=0;i<pixels.length;i+=4){
+  const r=pixels[i],g=pixels[i+1],b=pixels[i+2]
+  const value=.28*r+.59*g+.13*b
+  const lip=Math.max(0,1-i/(canvas.width*4*60))
+  const tone=lut[Math.round(value+(255-value)*lip*.26)]
+  // A little local chroma variation keeps blisters distinct from flour.
+  const warmth=(r-b)-Math.min(value*1.22,(255-value)*1.13)
+  pixels[i]=tone[0]+.085*warmth
+  pixels[i+1]=tone[1]+.04*(g-value)
+  pixels[i+2]=tone[2]-.075*warmth
+ }
+ c.putImageData(image,0,0)
+ texture.needsUpdate=true
+}
+
 // Work on copies of the unflavoured maps. The same plane can occur in
 // Bread, Remainder and Tartine; never bake over an earlier selection.
 export function crumbPainter(groups){
- const maps=new Map(),materials=new Set()
+ const maps=new Map(),materials=new Set(),shells=[]
+ let crust,flavour
  for(const group of Object.values(groups))for(const mesh of group.children){
   const mat=mesh.material,d=mat.defines
-  if(d.RAW||d.BAKED)materials.add(mat)
+  if(d.RAW)materials.add(mat)
+  if(d.BAKED){
+   shells.push(mat)
+   if(!crust){
+    const original=mat.map,canvas=document.createElement('canvas')
+    canvas.width=original.image.width;canvas.height=original.image.height
+    const texture=new T.CanvasTexture(canvas)
+    texture.colorSpace=T.SRGBColorSpace;texture.flipY=false;texture.anisotropy=4
+    crust={canvas,texture,original}
+   }
+  }
   if(!d.CUT_BREAD)continue
   const name=mesh.userData.surface.slice(4)
   if(!maps.has(name)){
@@ -138,8 +179,15 @@ export function crumbPainter(groups){
   const key=JSON.stringify(state)
   if(previous===key)return
   const [,raw,inside,baked]=flours[state.flavour]
-  for(const mat of materials)mat.color.set(mat.defines.RAW?raw:baked)
+  for(const mat of materials)mat.color.set(raw)
+  if(crust&&flavour!==state.flavour){
+   if(baked){crustMap(crust,baked);maps.set('country',crust)}
+   else maps.delete('country')
+   for(const mat of shells)mat.map=baked?crust.texture:crust.original
+   flavour=state.flavour
+  }
   for(const [name,{canvas,original,texture}] of maps){
+   if(name==='country')continue
    const {pass,pieces,lines}=section(name,state)
    const c=canvas.getContext('2d')
    c.save()

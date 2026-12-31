@@ -17,7 +17,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
+ const u={flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  const lift=new T.Matrix4().set(...meta.parts.Tartine.lift.flat())
  const flat=lift.clone().invert(),companion=new T.Matrix4().set(...meta.parts.Tartine.companion.flat()).invert(),identity=new T.Matrix4()
  gltf.scene.updateMatrixWorld(true)
@@ -271,7 +271,7 @@ export function paint(gltf,meta,scene,renderer){
       ${timberMotion}
       ${pen}
       uniform vec3 ray,halfBlock,foot;
-      uniform float weight,glaze,kind,bran;
+      uniform float weight,glaze,kind,bran,flavoured;
       uniform float tableHeight;uniform vec4 area;uniform sampler2D flowerShade;
       #ifdef BUTTER
       varying vec3 localBlock;
@@ -456,7 +456,8 @@ export function paint(gltf,meta,scene,renderer){
        // Pick up only broken flakes facing the window, never a glossy band.
        float amber=smoothstep(.15,.53,diffuseColor.g)*step(60.,vMapUv.y*768.);
        float flake=smoothstep(.44,.64,bloom(pos*360.));
-       col+=vec3(.275,.14,.035)*amber*(.22+.78*flake)*(.37+.63*light);
+       vec3 glint=mix(vec3(.275,.14,.035),diffuseColor.rgb*.39,flavoured);
+       col+=glint*amber*(.22+.78*flake)*(.37+.63*light);
        edge=.79;
      #endif
      #ifdef SKY
@@ -614,5 +615,5 @@ export function paint(gltf,meta,scene,renderer){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,dress,relight,sunRay,pressShade:u.pressShade,bran:u.bran,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,pressShade:u.pressShade,bran:u.bran,flavoured:u.flavoured,focus:u.focus,pixelSize:u.pixelSize}
 }

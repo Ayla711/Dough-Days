@@ -52,9 +52,9 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1540').then(r=>r.json()),data||fetch('stages.glb?v=1540').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1541').then(r=>r.json()),data||fetch('stages.glb?v=1541').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
- const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const order=states.map(k=>k.toLowerCase())
  order.splice(order.indexOf('fold'),0,'fill')
@@ -70,6 +70,7 @@ async function start(){
  function applyBake(layer){
   bake.sync(step,layer)
   const choice=bake.state
+  flavoured.value=Number(choice.flavour!=='plain')
   bran.value=choice.flavour==='wheat'?2:choice.flavour==='sesame'?1:0
   fill(choice,step==='fill'?bake.phase:null)
   crumb.apply(choice)

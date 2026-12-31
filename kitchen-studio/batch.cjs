@@ -2,13 +2,14 @@
 // Plating has its own menu. In particular, jam here means rose preserve.
 const {cuts,section}=require('./lamination.cjs')
 const {scatter,fits}=require('./handful.cjs')
+// Raw dough, cut crumb, then crust ramp from baked heel to unbrowned lip.
 const flours={
- plain:['原味白面包','#ffffff','#ffffff','#ffffff'],
- rose:['玫瑰','#eec3b8','#ffcec7','#ffedf1'],
- cocoa:['可可','#ae7256','#b47959','#bb927d'],
- matcha:['抹茶','#a6b95b','#b8db7e','#d2edaf'],
- sesame:['黑芝麻','#aaa29a','#c1b9bc','#dfdbe2'],
- wheat:['全麦','#d9a26d','#e1b580','#e8d4bc']
+ plain:['原味白面包','#ffffff','#ffffff',null],
+ rose:['玫瑰','#eec3b8','#ffcec7',['#461c20','#883237','#c35551','#e48b7a','#ffbba3','#ffe6d2']],
+ cocoa:['可可','#ae7256','#b47959',['#211018','#482326','#713931','#99563e','#c68a60','#edc598']],
+ matcha:['抹茶','#a6b95b','#b8db7e',['#312014','#674122','#907330','#b1a547','#cdd678','#eff4b9']],
+ sesame:['黑芝麻','#aaa29a','#c1b9bc',['#201924','#41323b','#675253','#917871','#bba59a','#e8dbcf']],
+ wheat:['全麦','#d9a26d','#e1b580',['#30150d','#632913','#994a1c','#be722e','#e2a45a','#f8d798']]
 }
 // Body, cooked rim and the light trapped inside a folded ribbon.
 const pastes={
