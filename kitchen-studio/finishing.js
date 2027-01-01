@@ -5,12 +5,11 @@ import {projector} from './occlusion.js'
 // the plate garnish or a hidden alternative, onto a submillimetre grid.
 const yaw=82*Math.PI/180-.115,c=Math.cos(yaw),s=Math.sin(yaw)
 const vec=(...p)=>new T.Vector3(...p)
-function surface(group,plate){
+function surface(receivers,plate){
  const n=640, pitch=.00046, half=n*pitch*.5, centre=plate.getCenter(vec())
  const left=centre.x-half, back=centre.z-half, base=plate.min.y+.010
  const point=(x,y,h)=>vec(centre.x+.001*(c*x-s*y),base+.001*h,centre.z-.001*(s*x+c*y))
  const high=new Float32Array(n*n),low=new Float32Array(n*n).fill(1)
- const receivers=group.children.filter(m=>m.visible&&m.userData.flatPosition&&!/^herb:/.test(m.userData.topping))
  const stamp=meshes=>projector(meshes,left,back,base,n,pitch,true)(1,0,0,low,high)
  stamp(receivers)
  function height(x,y){
@@ -38,7 +37,7 @@ function solid(){
 
 // Cross sections are elliptical on a horizontal cut and rounder where
 // the thread drops over an edge. Sample along the path in mm, not pixels.
-function drizzle({height,point}){
+function drizzle({height,point},slice){
  const g=solid(),section=[],axes=[]
  let phase=0
  function pour(knots,drop=false){
@@ -97,16 +96,29 @@ function drizzle({height,point}){
    last=row
   }
  }
- // Unequal turns and a short interruption in the pour. Avoid the mint
- // crown at the back of the slice. Small drops mark the start and finish.
- pour([[-88,-4,.1],[-82,-9,.63],[-67,-31,1.29],[-60,-35,2.55],
-       [-57,-26,1.64],[-60,4,1.17],[-54,25,1.88],[-48,25,1.61],
-       [-33,-1,1.14],[-18,-25,1.84],[-13,-23,2.38],[-12,5,1.14],[-8,23,.12]])
- pour([[-5,29,.09],[1,22,.66],[12,-3,1.08],[29,-33,1.92],
-       [36,-36,2.49],[37,-22,1.56],[34,9,1.1],[39,23,2.16],
-       [47,17,1.43],[63,-10,1.06],[73,-19,2.06],[77,-8,.65],[76,3,.1]])
- for(const [x,y,r] of [[-88,-10,1.48],[-91,-8,.81],[-6,26,.96],[76,5,1.73],[74,10,.75],[27,-38,1.54]]){
-  pour([[x-1.24*r,y-.36*r,.05],[x,y,r],[x+1.24*r,y+.36*r,.05]],true)
+ if(slice===2){
+  // A separate, shorter pour over the more tapered end slice.
+  pour([[-82,-17,.08],[-75,-20,.74],[-64,-6,1.1],[-51,18,1.64],
+        [-45,22,2.13],[-42,11,1.35],[-40,-19,1.02],[-36,-32,2.24],
+        [-30,-29,1.63],[-12,3,1.06],[4,26,1.78],[8,26,1.04],[10,16,.12]])
+  pour([[11,11,.11],[12,4,.81],[19,-26,1.62],[25,-33,2.16],
+        [32,-23,1.41],[48,9,1.12],[57,16,1.99],[61,10,1.34],
+        [67,-14,.95],[75,-22,1.5],[84,-10,.12]])
+  for(const [x,y,r] of [[-86,-22,.85],[-80,-26,1.26],[9,12,.8],[85,-6,1.6]]){
+   pour([[x-.93*r,y-.64*r,.06],[x,y,r],[x+.93*r,y+.64*r,.05]],true)
+  }
+ }else{
+  // Unequal turns and a short interruption in the pour. Avoid the mint
+  // crown at the back of the slice. Small drops mark the start and finish.
+  pour([[-88,-4,.1],[-82,-9,.63],[-67,-31,1.29],[-60,-35,2.55],
+        [-57,-26,1.64],[-60,4,1.17],[-54,25,1.88],[-48,25,1.61],
+        [-33,-1,1.14],[-18,-25,1.84],[-13,-23,2.38],[-12,5,1.14],[-8,23,.12]])
+  pour([[-5,29,.09],[1,22,.66],[12,-3,1.08],[29,-33,1.92],
+        [36,-36,2.49],[37,-22,1.56],[34,9,1.1],[39,23,2.16],
+        [47,17,1.43],[63,-10,1.06],[73,-19,2.06],[77,-8,.65],[76,3,.1]])
+  for(const [x,y,r] of [[-88,-10,1.48],[-91,-8,.81],[-6,26,.96],[76,5,1.73],[74,10,.75],[27,-38,1.54]]){
+   pour([[x-1.24*r,y-.36*r,.05],[x,y,r],[x+1.24*r,y+.36*r,.05]],true)
+  }
  }
  const mesh=g.mesh()
  mesh.setAttribute('section',new T.Float32BufferAttribute(section,4))
@@ -117,9 +129,9 @@ function drizzle({height,point}){
 // Broken sugar clumps at several sizes sit over a much finer shader dust.
 // Seed positions stay fixed when switching fruit, turning the plate or
 // pouring syrup. Reject steep slopes that would shed the loose icing.
-function sift({height,point},lift){
+function sift({height,point},lift,slice){
  const g=solid()
- let seed=874321
+ let seed=slice===2?527981:874321
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  for(const [cx,cy,rx,ry,count] of [[-52,-9,50,28,710],[-14,18,35,24,395],
      [22,-17,57,21,635],[62,3,41,24,455]]){
@@ -148,31 +160,34 @@ function sift({height,point},lift){
  return g.mesh()
 }
 
-export function finishing(group,plate,lift){
- const find=id=>group.children.find(m=>m.userData.finish===id)
+export function finishing(group,plate,{lift,slice,powdered}){
+ // Each cut has its own pose and recipe. Never project the other cut,
+ // the loose garnish, or a previously generated finish into its height map.
+ const meshes=group.children.filter(m=>m.userData.slice===slice)
+ const find=id=>meshes.find(m=>m.userData.finish===id)
  const syrup=find('maple'),snow=find('powder')
+ const food=meshes.filter(m=>m.userData.flatPosition&&!m.userData.topping?.startsWith('herb:'))
  let previous
  function replace(mesh,geometry){
   mesh.geometry.dispose()
   mesh.geometry=geometry
  }
  return function update(enabled){
-  const key=group.children.filter(m=>m.visible&&m.userData.topping)
-      .map(m=>m.userData.topping).join('|')+':'+enabled.maple+':'+enabled.powder
-  if(key===previous)return
-  previous=key
-  syrup.visible=enabled.maple
-  snow.visible=enabled.powder
+  syrup.visible=enabled[syrup.userData.finishId]
+  snow.visible=enabled[snow.userData.finishId]
+  powdered.value=Number(snow.visible)
   if(!syrup.visible&&!snow.visible)return
-  const table=surface(group,plate)
+  const receivers=food.filter(m=>m.visible)
+  const key=receivers.map(m=>m.id).join('|')+':'+syrup.visible+':'+snow.visible
+  if(key===previous)return
+  const table=surface(receivers,plate)
   if(syrup.visible){
-   replace(syrup,drizzle(table))
+   replace(syrup,drizzle(table,slice))
    if(snow.visible)table.stamp([syrup])
    syrup.geometry.applyMatrix4(lift)
    syrup.geometry.attributes.pourAxis.applyMatrix3(new T.Matrix3().setFromMatrix4(lift))
   }
-  if(snow.visible){
-   replace(snow,sift(table,lift))
-  }
+  if(snow.visible)replace(snow,sift(table,lift,slice))
+  previous=key
  }
 }

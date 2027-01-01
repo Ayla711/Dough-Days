@@ -1,4 +1,4 @@
-import {recipes,choices,title,finishes,defaults} from './menu.cjs'
+import {recipes,choices,title,finishes,finishId,defaults} from './menu.cjs'
 
 // Export the visible serving. Keep the original GLB buffers byte-for-byte,
 // selecting only the requested children of the toast and the active stage.
@@ -66,7 +66,8 @@ export function servingModel(buffer,chosen,decorations=[],batch=null){
   const material=json.materials.push({name,alphaMode:liquid?'BLEND':'OPAQUE',pbrMetallicRoughness:{
     baseColorFactor:[...mat.color.toArray(),liquid?.48:1],metallicFactor:0,roughnessFactor:liquid?.12:.88}})-1
   const mesh=json.meshes.push({name,primitives:[{attributes,material,indices}]})-1
-  if(userData.finish)scene.nodes.push(json.nodes.push({mesh,name,extras:{finish:name}})-1)
+  if(userData.finish)scene.nodes.push(json.nodes.push({mesh,name:userData.finishId,
+    extras:{finish:name,slice:userData.slice}})-1)
   else{
    const sheet=json.nodes.find(n=>n.name==='Sheet')
    sheet.children.push(json.nodes.push({mesh,name,translation:sheet.translation.map(v=>-v),extras:{filling:name}})-1)
@@ -92,7 +93,7 @@ export function toppings(group,redraw){
  const custom=new Option('自选搭配','custom')
  custom.disabled=true;recipe.add(custom)
  let selected,active
- const ids=Object.keys(finishes)
+ const ids=[1,2].flatMap(slice=>Object.keys(finishes).map(name=>finishId(name,slice)))
  const enabled=()=>Object.fromEntries(ids.map(id=>[id,$(id).checked]))
  const presetHas=(key,id)=>defaults[key]?.includes(id)??false
  function resetFinishes(key,params){
@@ -137,8 +138,8 @@ export function toppings(group,redraw){
   get label(){return title(selected)},
   get info(){
    const garnish=selected.garnish==='none'?'':'，盘边配'+choices.garnish[selected.garnish]
-   const extra=($('maple').checked?'，淋枫糖浆':'')+($('powder').checked?'，撒糖粉':'')
-   return '两片手切欧包，第一片配'+title(selected)+extra+(selected.herb==='mint'?'，点缀薄荷':'')+'，第二片配'+choices.second[selected.second]+garnish+'。'
+   const extra=slice=>($(finishId('maple',slice)).checked?'，淋枫糖浆':'')+($(finishId('powder',slice)).checked?'，撒糖粉':'')
+   return '两片手切欧包，第一片配'+title(selected)+extra(1)+(selected.herb==='mint'?'，点缀薄荷':'')+'，第二片配'+choices.second[selected.second]+extra(2)+garnish+'。'
   },
   get hash(){
    const query=new URLSearchParams()

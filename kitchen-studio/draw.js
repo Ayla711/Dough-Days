@@ -1,6 +1,7 @@
 import {atmosphere,softenTwilight} from './daylight.js'
 import {miseShader} from './mise.js'
 import {strawberryPaint,sculptSkin} from './berry.js'
+import {finishId} from './menu.cjs'
 import {finishing} from './finishing.js'
 import {freshCuts} from './food.js'
 import {breakfast,decorate} from './breakfast.js'
@@ -19,8 +20,11 @@ const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
  const u={twilight:{value:new T.Vector3()},ddTime:{value:new T.Vector4(-1,0,1,0)},flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
- const lift=new T.Matrix4().set(...meta.parts.Tartine.lift.flat())
- const flat=lift.clone().invert(),companion=new T.Matrix4().set(...meta.parts.Tartine.companion.flat()).invert(),identity=new T.Matrix4()
+ const frames=['lift','companion'].map((key,i)=>{
+  const lift=new T.Matrix4().set(...meta.parts.Tartine[key].flat())
+  return {slice:i+1,lift,flat:lift.clone().invert(),powdered:{value:0}}
+ })
+ const identity=new T.Matrix4()
  gltf.scene.updateMatrixWorld(true)
  for(const id of Object.keys(meta.parts)){
   const key=id==='PinServe'?'Pin':id
@@ -71,9 +75,15 @@ export function paint(gltf,meta,scene,renderer){
    // Blender puts extras on the parent of a multi-material GLB mesh.
    // Keep each side of an overlap separate even for two identical crusts.
    const band=o.userData.cutId||o.parent.userData.cutId||0
-   const tilted=o.userData.onToast||o.parent.userData.onToast||false
-   const bucket=[batchId,topping,band,tilted].join('|')
-   if(!by.has(bucket))by.set(bucket,{src:mat,items:[],joint,topping,slot:batchId,band,tilted})
+   // The second heel is an untagged multi-material mesh. Its fruit
+   // carries a recipe id, but the bread itself stays visible in every recipe.
+   let frame
+   if(key==='Tartine'){
+    if(topping?.startsWith('second:')||[o,o.parent].some(n=>/^End[ _]slice$/.test(n.userData.name||n.name)))frame=frames[1]
+    else if(o.userData.onToast||o.parent.userData.onToast)frame=frames[0]
+   }
+   const bucket=[batchId,topping,band,frame?.slice].join('|')
+   if(!by.has(bucket))by.set(bucket,{src:mat,items:[],joint,topping,slot:batchId,band,frame})
    const batch=by.get(bucket)
    if(slot===mat.name)batch.src=mat
    batch.items.push(g)
@@ -84,11 +94,11 @@ export function paint(gltf,meta,scene,renderer){
    }
   }
   if(key==='Tartine'){
-   for(const [slot,color] of [['maple',0xc46a13],['powder',0xfff9ed]]){
-    by.set(slot,{src:{name:slot,color:new T.Color(color),map:null,userData:{}},slot,finish:slot})
+   for(const frame of frames)for(const [slot,color] of [['maple',0xc46a13],['powder',0xfff9ed]]){
+    by.set(finishId(slot,frame.slice),{src:{name:slot,color:new T.Color(color),map:null,userData:{}},slot,finish:slot,frame})
    }
   }
-  for(const {src,items,joint,topping,slot,finish,band,tilted,prep} of by.values()){
+  for(const {src,items,joint,topping,slot,finish,band,frame,prep} of by.values()){
    const geo=finish||prep?new T.BufferGeometry():mergeGeometries(items),name=src.name,glass=name==='glass'
    // Blend only the near wall of the syrup. Double-sided translucency
    // paints the same liquid twice and darkens the thin hanging threads.
@@ -103,7 +113,7 @@ export function paint(gltf,meta,scene,renderer){
    const defs=mat.defines={...mat.defines}
    if(slot==='scatter'){defs.SCATTER=1;mat.vertexColors=true}
    if(key==='Sheet'&&slot==='tex_dough')defs.SHEET_SKIN=1
-   const original=tilted?flat:topping?.startsWith('second:')?companion:identity
+   const original=frame?.flat||identity
    const area=areas(key,slot)
    if(band)defs.CUT_ID=band
    if(name==='steel'&&(key==='KnifeServe'||key==='KnifeSlice'))defs.USED_BLADE=1
@@ -113,8 +123,7 @@ export function paint(gltf,meta,scene,renderer){
    if(painted)defs.WHOLE_BERRY=1
    if(fullBerry&&/^calyx/.test(name))defs.SEPAL=1
    const flake=['crumbRusk','crumbFlake','crumbSoft'].includes(name)
-   if(tilted&&!flake&&(name==='tex_crumbFront'||name==='tex_country'||
-      /^(fruit|spread):/.test(topping)))defs.DUSTABLE=1
+   if(frame&&!finish&&!flake&&!topping?.startsWith('herb:'))defs.DUSTABLE=1
    if(joint)defs.JOINERY=1
    if(['sage','recess','stone','bead','baseboard','trim','8d937b'].includes(name)){
     defs.CUPBOARD=1
@@ -164,6 +173,7 @@ export function paint(gltf,meta,scene,renderer){
    const profile=defs.CAST?null:structure(key,slot)
    mat.customProgramCacheKey=()=>'ink-kitchen-152-window-'+(profile||'plain')
    mat.onBeforeCompile=s=>{
+    if(defs.DUSTABLE)s.uniforms.powdered=frame.powdered
     Object.assign(s.uniforms,u,painted,{toObject:{value:toObject.clone().multiply(original)},inkArea:{value:new T.Vector4(...area)},weight:{value:weight},kind:{value:name==='dish'?0:name==='pat'?1:2},halfBlock:{value:src.userData.half||V()},foot:{value:key==='Salt'?new T.Vector3(.835,-.132,.0516):new T.Vector3(.695,-.176,.066)},glaze:{value:/^(milk|enamel|dish|clay|brass|steel|948241)$/.test(name)?1:0}})
     s.vertexShader=`varying vec3 pos;
     #ifdef SCATTER
@@ -585,27 +595,26 @@ export function paint(gltf,meta,scene,renderer){
    const mesh=new T.Mesh(geo,mat)
    mesh.userData.surface=slot
    if(prep){mesh.visible=false;mat.shadowSide=T.DoubleSide}
-   if(tilted){
+   if(frame)mesh.userData.slice=frame.slice
+   if(frame&&!finish){
     // Use the recipe frame for drizzle and individual sugar grains.
-    mesh.userData.flatPosition=geo.attributes.position.clone().applyMatrix4(flat)
+    mesh.userData.flatPosition=geo.attributes.position.clone().applyMatrix4(frame.flat)
    }
    if(topping){
     mesh.userData.topping=topping
     mesh.userData.contact=topping.startsWith('second:')?(defs.SPREAD?'spread:':'fruit:'):topping
    }
    if(flake)mesh.userData.flake=true
-   if(finish){mesh.userData.finish=finish;mesh.visible=false}
+   if(finish){mesh.userData.finish=finish;mesh.userData.finishId=finishId(finish,frame.slice);mesh.visible=false}
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
    mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!clear&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
  }
- const regenerate=finishing(groups.Tartine,bounds.Plate,lift)
- u.powdered={value:0}
+ const generators=frames.map(frame=>finishing(groups.Tartine,bounds.Plate,frame))
  function dress(options){
-  u.powdered.value=Number(options.powder)
-  regenerate(options)
+  for(const generate of generators)generate(options)
  }
  u.pressShade={value:null}
  const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)

@@ -334,7 +334,7 @@ async function checkServingGap(bytes){
  assert.equal(await p.inputValue('#fruit'),'fig')
  await p.selectOption('#second','berry')
  await p.waitForSelector('canvas[data-recipe="C"]')
- // Exercise all four finish states and check that the downloaded file
+ // Exercise independent finishes and check that the downloaded file
  // contains real surfaces, not just the base ingredients.
  const finishes=ids=>p.waitForSelector('canvas[data-ready="C-serve"][data-finishes="'+ids+'"]')
  await finishes('')
@@ -342,6 +342,9 @@ async function checkServingGap(bytes){
  assert(p.url().endsWith('view=C&maple=1'))
  await p.check('#powder');await finishes('maple,powder')
  assert(p.url().endsWith('view=C&maple=1&powder=1'))
+ await p.check('#maple2');await finishes('maple,powder,maple2')
+ await p.check('#powder2');await finishes('maple,powder,maple2,powder2')
+ assert(p.url().endsWith('view=C&maple=1&powder=1&maple2=1&powder2=1'))
  const [file]=await Promise.all([p.waitForEvent('download'),p.click('#glb')])
  const out=fs.readFileSync(await file.path()),end=20+out.readUInt32LE(12)
  assert.equal(out.readUInt32LE(8),out.length)
@@ -349,7 +352,13 @@ async function checkServingGap(bytes){
  const doc=JSON.parse(out.subarray(20,end))
  assert.equal(doc.buffers[0].byteLength+end+8,out.length)
  const extras=doc.scenes[doc.scene||0].nodes.map(i=>doc.nodes[i]).filter(n=>n.extras?.finish)
- assert.deepEqual(extras.map(n=>n.extras.finish),['maple','powder'])
+ assert.deepEqual(extras.map(n=>[n.extras.finish,n.extras.slice]),[['maple',1],['powder',1],['maple',2],['powder',2]])
+ const positions=extras.map(n=>doc.accessors[doc.meshes[n.mesh].primitives[0].attributes.POSITION])
+ for(const i of [0,1]){
+   const a=positions[i],b=positions[i+2]
+   const distance=Math.hypot(...[0,2].map(k=>(a.min[k]+a.max[k]-b.min[k]-b.max[k])/2))
+   assert(distance>.065&&distance<.14,'Two finishes must land on separate slices')
+ }
  for(const n of extras){
    const prim=doc.meshes[n.mesh].primitives[0]
    const pos=doc.accessors[prim.attributes.POSITION]
@@ -363,7 +372,14 @@ async function checkServingGap(bytes){
      assert(alpha>0 && alpha<1)
    }else assert.equal(alpha,1)
  }
- await p.uncheck('#maple');await finishes('powder')
+ await p.uncheck('#maple');await finishes('powder,maple2,powder2')
+ await p.uncheck('#powder2');await finishes('powder,maple2')
+ await p.selectOption('#second','cocoa')
+ await p.waitForFunction(()=>location.hash.includes('second=cocoa'))
+ await finishes('powder,maple2')
+ await p.uncheck('#powder');await finishes('maple2')
+ await p.check('#powder2');await finishes('maple2,powder2')
+ await p.uncheck('#maple2');await finishes('powder2')
  await p.selectOption('#recipe','Cheese')
  await finishes('')
  console.log('Finish controls, URL, recipe reset and GLB export checked')
@@ -650,7 +666,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.47, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.48, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

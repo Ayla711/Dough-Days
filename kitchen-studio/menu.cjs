@@ -21,6 +21,7 @@ const recipes={
  Preserve:plate('preserve','strawberry','mint')
 }
 const finishes={maple:'枫糖浆',powder:'糖粉'}
+const finishId=(name,slice)=>slice===2?name+'2':name
 const defaults={Peanut:['maple'],Lemon:['powder']}
 const title=recipe=>choices.spread[recipe.spread]+' · '+choices.fruit[recipe.fruit]
 const captions=Object.fromEntries(Object.entries(recipes).map(([key,recipe])=>[key,[title(recipe),...(defaults[key]||[]).map(id=>finishes[id])].join(' · ')]))
@@ -29,4 +30,4 @@ const fillings={
  'B-fill':['抹茶面团 · 奶油奶酪与双果','#stage=fill&view=B&flavour=matcha&paste=cheese&bits=cranberries,pistachios'],
  'Tomato-fill':['番茄罗勒酱 · 黑橄榄','#stage=fill&view=A&paste=tomato&bits=olives&toss=7']
 }
-module.exports={fillings,choices,recipes,title,captions,finishes,defaults}
+module.exports={fillings,choices,recipes,title,captions,finishes,finishId,defaults}
