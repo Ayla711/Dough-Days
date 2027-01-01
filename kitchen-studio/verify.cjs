@@ -99,7 +99,8 @@ async function checkServingGap(bytes){
  const {flours,pastes,bits,section,readBake,encodeBake,initial}=require('./batch.cjs')
  const {solar}=require('./solar.cjs')
  const at=(month,hour)=>solar(new Date(2026,month,21,hour),'fallback')
- assert(at(5,12).altitude>69&&at(11,12).altitude<28)
+ const noon=m=>Math.max(...[11,12,13,14].map(h=>at(m,h).altitude))
+ assert(noon(5)>72&&noon(11)<28)
  assert(at(5,0).altitude<0&&at(5,0).lamp===1)
  assert(at(2,9).sun[0]<at(2,14).sun[0])
  for(let month=0;month<12;month++)for(let h=0;h<24;h++){
