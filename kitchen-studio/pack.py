@@ -1,5 +1,5 @@
 """Create a self-contained, checksum-verifiable studio archive."""
-import csv, hashlib, json, struct, zipfile
+import csv, hashlib, json, struct, subprocess, zipfile
 from pathlib import Path
 from save import embedded_model
 from stage_files import exports
@@ -161,13 +161,29 @@ for shot in shots:
     img=studio/name
     assert img.stat().st_size>16384 and img.stat().st_mtime >= (studio/'stages.glb').stat().st_mtime, name
     entries[name]=img
-for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md','AGENTS.md','reference/*.jpg'):
+for pattern in ('.gitignore','*.py','*.js','*.cjs','*.css','*.html','package*.json','views.txt','make.sh','README.md','AGENTS.md','reference/*.jpg','art/*.png'):
     for f in src.glob(pattern):
         entries['source/'+f.relative_to(src).as_posix()]=f
+# Blender writes many independent zstd frames for fast interactive saves.
+# Repack the backup as one stream so we can keep lossless art masters and
+# the complete history of comparison views in the same GitHub download.
+def compact_blend(data):
+    if not data.startswith(bytes.fromhex('28b52ffd')):
+        return data
+    def zstd(payload, *args):
+        return subprocess.check_output(['zstd','-q','-c',*args], input=payload)
+    raw = zstd(data, '-d')
+    packed = zstd(raw, '-19', '--single-thread')
+    if zstd(packed, '-d') != raw:
+        raise ValueError('Blender data changed during compression')
+    return min(data, packed, key=len)
+
 digest=[]
 with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name,path in sorted(entries.items()):
         data=path.read_bytes()
+        if name == "Dough-Days.blend":
+            data = compact_blend(data)
         z.writestr(name,data)
         digest.append(sha(data)+'  '+name+'\n')
     z.writestr('SHA256SUMS',''.join(digest))
