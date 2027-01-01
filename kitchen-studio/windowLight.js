@@ -78,6 +78,10 @@ export const windowFilter = `
    float contact=centre.y/max(.0001,centre.x);
    gap=mix(gap,min(gap,contact),centre.x*(1.-smoothstep(.005,.045,contact)));
    float radius=density*(.00028+.036*gap/(1.+2.*gap));
+   // At high magnification, give the local filter a physical footprint
+   // so an edge nearly parallel to the texel grid stays continuous.
+   float detail=smoothstep(1350.,1950.,density);
+   radius=mix(radius,sqrt(radius*radius+pow(.00132*density,2.)),detail);
    float coverage=centre.x;
    if(radius>1.5 && blockers.x<15.999){
      float total=0.;

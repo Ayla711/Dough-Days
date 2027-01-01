@@ -642,8 +642,11 @@ export function paint(gltf,meta,scene,renderer){
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
  scene.add(sun,sun.target,new T.AmbientLight(0xfff5ee,2))
  sun.castShadow=true
- const shadow=sun.shadow;shadow.mapSize.set(2048,2048);shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
- function relight(p,r){
+ const shadow=sun.shadow;shadow.bias=-.000035;shadow.normalBias=.00072;shadow.radius=1.52;shadow.autoUpdate=false
+ function relight(p,r,servingClose){
+  // Spend the larger depth buffer only on the plated hero shot.
+  const resolution=servingClose?3072:2048
+  shadow.mapSize.setScalar(Math.min(renderer.capabilities.maxTextureSize,resolution))
   if(groups.Tartine.visible)contact.update()
   u.coveredPot.value=groups.PotLid.visible?1:0
   sun.position.copy(p).addScaledVector(sunRay,6);sun.target.position.copy(p)

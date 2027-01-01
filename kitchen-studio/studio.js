@@ -71,7 +71,7 @@ async function start(){
  function refreshShadows(){
   shadowRadius=part||view==='table'?Math.max(.86,wide*.95):
    view==='C'?servingRadius():['B','A'].includes(view)?1.15:2.7
-  relight(ctrl.target,shadowRadius)
+  relight(ctrl.target,shadowRadius,view==='C')
  }
  function redrawBake(){
   applyBake()
