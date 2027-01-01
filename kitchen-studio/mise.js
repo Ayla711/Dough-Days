@@ -200,7 +200,7 @@ export function fillSheet(group,pressShade,sun){
   if(pieces.visible&&combo!==signature){
    replace(pieces,scatter(top,state));combo=signature
   }
-  const footprint=pieces.visible?combo:''
+  const footprint=pieces.visible?combo+sun.toArray().join():''
   if(contact!==footprint){seat(pieces);contact=footprint}
  }
  lay.top=top

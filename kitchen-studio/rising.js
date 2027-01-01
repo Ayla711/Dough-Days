@@ -86,21 +86,25 @@ function interior(c,skin,frame,state){
  for(const p of frame.pieces)if(p.b>.05)piece(c,p)
  c.restore()
 }
-function makeSection(scene){
+function makeSection(scene,lightTime){
  const canvas=document.createElement('canvas')
  canvas.width=1152;canvas.height=672
  const tex=new T.CanvasTexture(canvas)
  tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false
  const mat=new T.ShaderMaterial({
-  uniforms:{cap:{value:tex}},side:T.DoubleSide,
+  uniforms:{cap:{value:tex},ddTime:lightTime},side:T.DoubleSide,
   vertexShader:`varying vec2 p;
    void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 p;uniform sampler2D cap;
+  fragmentShader:`varying vec2 p;uniform sampler2D cap;uniform vec4 ddTime;
    layout(location=1) out highp vec4 geom;
    layout(location=2) out highp vec4 vessel;
    layout(location=3) out highp vec4 shape;
    void main(){
     vec4 c=texture2D(cap,p);if(c.a<.42)discard;
+    if(ddTime.x>=0.){
+     c.rgb*=mix(vec3(.14,.21,.42)+ddTime.w*vec3(.78,.47,.23),vec3(1.),ddTime.x);
+     c.rgb*=mix(vec3(1.),vec3(1.19,.76,.54),ddTime.y);
+    }
     gl_FragColor=vec4(c.rgb,1.);
     geom=vec4(.5,.5,.65,.24);vessel=vec4(0.,0.,0.,1.);shape=vec4(0.);
    }`
@@ -147,7 +151,7 @@ function chooseDepth(run,id){
  return d
 }
 
-export function riseStudy(scene,groups,renderer,selected,refocus,redraw){
+export function riseStudy(scene,groups,renderer,lightTime,selected,refocus,redraw){
  // Clip both the camera and the sun in world coordinates. The dough
  // scales about the bowl floor while the ceramic keeps its dimensions.
  const clip=new T.Plane(new T.Vector3(0,0,-1),2)
@@ -157,7 +161,7 @@ export function riseStudy(scene,groups,renderer,selected,refocus,redraw){
   material.clipShadows=true
  }
  const body=groups.Rise,geometry=body.children.find(m=>m.userData.surface==='tex_dough').geometry
- const cap=makeSection(scene)
+ const cap=makeSection(scene,lightTime)
  const play=$('playProof'),inside=$('inside'),time=$('proof'),depth=$('depth')
  let t=1,d,open=false,active=false,frame,run,state,request,last,skin,planeDepth
  function label(){

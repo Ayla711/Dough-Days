@@ -58,3 +58,13 @@ body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}
 .proofRow input{flex:1;min-width:0;accent-color:var(--sage);cursor:pointer;margin:8px 0;height:18px}
 #progress{width:38px;text-align:right}
 #probe .proofRow:last-child{color:var(--sage);font-size:12px;margin-top:3px}
+#clock{background:#f6f0e3;border:1px solid var(--rule);padding:9px 12px;border-radius:13px;font-size:13px;color:var(--sage)}
+#clock summary{cursor:pointer;display:flex;align-items:center;gap:9px;list-style:none}
+#clock summary::-webkit-details-marker{display:none}
+#clock summary:after{content:'⌄'}
+#clock[open] summary:after{transform:rotate(180deg)}
+#clockLabel{margin-left:auto;white-space:pre;font-variant-numeric:tabular-nums}
+#clockTime{cursor:pointer;width:100%;margin:12px 0 0}
+.times{display:flex;justify-content:space-between;font-size:11px;color:#765d43}
+#clockNote{font-size:12px;margin:9px 0}
+#clockAuto{width:100%;font-size:12px;padding:5px}

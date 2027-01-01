@@ -14,6 +14,7 @@ export function bouquetOcclusion(groups,bounds,sun){
  const low=new Float32Array(w*h).fill(1),high=new Float32Array(w*h)
  raster(1,0,0,low,high)
  for(const {geometry:g} of groups.Camomile.children){
+  if(g.hasAttribute('canopy'))continue
   const p=g.attributes.position,ao=new Uint8Array(p.count)
   for(let i=0;i<p.count;i++){
    const x=Math.round((p.getX(i)-left)/pitch),y=Math.round((p.getZ(i)-back)/pitch),z=p.getY(i)-y0
@@ -111,7 +112,7 @@ export function servingOcclusion(toast,plate,sun){
  let previous=''
  function update(){
   const visible=toast.children.filter(m=>m.visible&&m.userData.topping)
-  const key=visible.map(m=>m.userData.topping).join('|')
+  const key=visible.map(m=>m.userData.topping).join('|')+sun.toArray().join()
   if(previous===key)return
   previous=key
   pixels.fill(0)

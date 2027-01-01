@@ -1,3 +1,4 @@
+import {atmosphere} from './daylight.js'
 import {miseShader} from './mise.js'
 import {strawberryPaint,sculptSkin} from './berry.js'
 import {finishing} from './finishing.js'
@@ -17,7 +18,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
+ const u={ddTime:{value:new T.Vector4(-1,0,1,0)},flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  const lift=new T.Matrix4().set(...meta.parts.Tartine.lift.flat())
  const flat=lift.clone().invert(),companion=new T.Matrix4().set(...meta.parts.Tartine.companion.flat()).invert(),identity=new T.Matrix4()
  gltf.scene.updateMatrixWorld(true)
@@ -270,6 +271,7 @@ export function paint(gltf,meta,scene,renderer){
       ${surfaceTools}
       ${timberMotion}
       ${pen}
+      uniform vec4 ddTime;
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind,bran,flavoured;
       uniform float tableHeight;uniform vec4 area;uniform sampler2D flowerShade;
@@ -571,6 +573,7 @@ export function paint(gltf,meta,scene,renderer){
        ${groundSeat}
        geom=vec4(0.);
      #endif
+     ${atmosphere}
      #include <opaque_fragment>`)
    }
    const mesh=new T.Mesh(geo,mat)
@@ -601,6 +604,23 @@ export function paint(gltf,meta,scene,renderer){
  u.pressShade={value:null}
  const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)
  u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
+ function setLight(q){
+  const before=sunRay.clone()
+  if(q){
+   // Below the sill and behind the wall a soft indoor key takes over.
+   sunRay.set(.36,.74,-.56).lerp(V(-.36,.91,.24),q.lamp).normalize()
+   sunRay.lerp(V(...q.sun),q.direct).normalize()
+   u.ddTime.value.set(q.day,q.gold,q.direct,q.lamp)
+  }else{
+   sunRay.set(meta.sun[0],meta.sun[2],-meta.sun[1])
+   u.ddTime.value.set(-1,0,1,0)
+  }
+  if(before.distanceToSquared(sunRay)>1e-10){
+   const next=bouquetOcclusion(groups,bounds,sunRay)
+   u.flowerShade.value.dispose()
+   u.flowerShade.value=next.tex;u.area.value=next.area
+  }
+ }
  const ao=bouquetOcclusion(groups,bounds,sunRay)
  u.tableHeight.value=ao.y0;u.area.value=ao.area;u.flowerShade.value=ao.tex
  const sun=new T.DirectionalLight(0xffe5b8,2.76)
@@ -615,5 +635,5 @@ export function paint(gltf,meta,scene,renderer){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,dress,relight,sunRay,pressShade:u.pressShade,bran:u.bran,flavoured:u.flavoured,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,setLight,lightTime:u.ddTime,pressShade:u.pressShade,bran:u.bran,flavoured:u.flavoured,focus:u.focus,pixelSize:u.pixelSize}
 }

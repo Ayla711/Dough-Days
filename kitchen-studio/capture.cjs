@@ -14,7 +14,7 @@ fs.mkdirSync(out,{recursive:true})
 const {recipes,fillings}=require('./menu.cjs')
 const route=name=>{if(fillings[name])return fillings[name][1];let [k,s='rise']=name.split('-');if(k!=='C'&&recipes[k])return '#stage=serve&view=C&recipe='+k;return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}
 if(!process.env.URL)await p.route('http://127.0.0.1:31415/Kitchen.html',r=>r.fulfill({path:'studio/Kitchen.html'}))
-await p.goto((process.env.URL||'http://127.0.0.1:31415/Kitchen.html')+route(shots[0]))
+await p.goto((process.env.URL||'http://127.0.0.1:31415/Kitchen.html')+(process.env.URL?'':'?light=studio')+route(shots[0]))
 await p.waitForSelector('canvas[data-ready]',{timeout:150000})
 for(const [i,name] of shots.entries()){
  if(i)await p.evaluate(hash=>{location.hash=hash},route(name))

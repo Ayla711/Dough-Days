@@ -1,3 +1,4 @@
+import {daylight} from './daylight.js'
 import {riseStudy} from './rising.js'
 import {follow} from './trace.js'
 import {bakeMenu} from './bakeMenu.js'
@@ -52,9 +53,9 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1543').then(r=>r.json()),data||fetch('stages.glb?v=1543').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1544').then(r=>r.json()),data||fetch('stages.glb?v=1544').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
- const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,setLight,lightTime,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point))
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const order=states.map(k=>k.toLowerCase())
  order.splice(order.indexOf('fold'),0,'fill')
@@ -95,7 +96,7 @@ async function start(){
   relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   writeRoute();draw()
  })
- const rising=riseStudy(scene,groups,renderer,()=>showTrace.selected(),()=>go('rise','B'),(save=true)=>{
+ const rising=riseStudy(scene,groups,renderer,lightTime,()=>showTrace.selected(),()=>go('rise','B'),(save=true)=>{
   relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
   if(save)writeRoute()
   draw()
@@ -320,6 +321,16 @@ async function start(){
    if(hit?.object.userData.topping===layer)return describe(id)
   }
   if(hit){const k=hit.object.userData.key;if(k!=='Vista')describe(k==='PotLid'?'Pot':k)}
+ })
+ meta.parts.Window.desc='窗户朝东南偏南，日光随当地日期和时间变化。'
+ daylight(q=>{
+  setLight(q)
+  arrows.children.forEach((arrow,i)=>{
+   arrow.position.copy(V((i-1)*.18,.9,.102)).addScaledVector(sunRay,1.79)
+   arrow.setDirection(sunRay.clone().negate())
+   arrow.setColor(new T.Color(!q||q.direct>.5?0xf0aa42:q.lamp>.5?0xffdca9:0x84aedb))
+  })
+  if(cam)redrawBake()
  })
  read();new ResizeObserver(resize).observe(display)
 }

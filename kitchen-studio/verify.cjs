@@ -97,6 +97,16 @@ async function checkServingGap(bytes){
 }
 ;(async()=>{
  const {flours,pastes,bits,section,readBake,encodeBake,initial}=require('./batch.cjs')
+ const {solar}=require('./solar.cjs')
+ const at=(month,hour)=>solar(new Date(2026,month,21,hour),'fallback')
+ assert(at(5,12).altitude>69&&at(11,12).altitude<28)
+ assert(at(5,0).altitude<0&&at(5,0).lamp===1)
+ assert(at(2,9).sun[0]<at(2,14).sun[0])
+ for(let month=0;month<12;month++)for(let h=0;h<24;h++){
+  const q=at(month,h)
+  assert(Math.abs(Math.hypot(...q.sun)-1)<1e-8)
+  if(q.altitude<=0)assert.equal(q.direct,0)
+ }
  const kinds=Object.keys(bits)
  assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,10,7])
  const pairs=[[],...kinds.map(id=>[id]),...kinds.flatMap((a,i)=>kinds.slice(i+1).map(b=>[a,b]))]
@@ -254,7 +264,7 @@ async function checkServingGap(bytes){
    await p.waitForSelector('canvas[data-ready="'+view+'-'+step+'"][data-part="'+part+'"]')
    console.log('OK',view,step,part)
  }
- await p.goto(local('Kitchen.html')+'#stage=rise&view=B')
+ await p.goto(local('Kitchen.html')+'?light=studio#stage=rise&view=B')
  await frame('B')
  // Compare the two lighting paths on exactly the same body of geometry.
  // Sample the middle of the bowl shot, away from UI and animated steam.
@@ -504,7 +514,7 @@ async function checkServingGap(bytes){
  await p.click('[data-step=slice]');await frame('B','slice');await confirmBake()
  assert(!p.url().includes('inside=')&&await p.isHidden('#riseControls'))
  console.log('Filling tools, proof playback, section, export and independent serving checked')
- await p.goto(local('Kitchen.html')+'?shadows=classic#stage=rise&view=B')
+ await p.goto(local('Kitchen.html')+'?shadows=classic&light=studio#stage=rise&view=B')
  await frame('B')
  const classic=await swatch()
  for(const image of [classic,daylight]){
@@ -514,6 +524,16 @@ async function checkServingGap(bytes){
  const mean=delta.reduce((a,b)=>a+b,0)/delta.length
  assert(mean>.25&&mean<32,'Window light comparison out of range: '+mean)
  console.log('Window and classic sun rendered, mean channel difference',mean.toFixed(2))
+ await p.click('#clock summary')
+ await p.locator('#clockTime').fill('0')
+ await p.waitForFunction(()=>document.querySelector('#clockLabel').textContent.includes('00:00'))
+ assert(new URL(p.url()).searchParams.get('time')==='00:00')
+ await p.locator('#clockTime').fill('720')
+ await p.waitForFunction(()=>document.querySelector('#clockLabel').textContent.includes('12:00'))
+ await p.click('#clockAuto')
+ assert.equal(await p.getAttribute('#clockAuto','aria-pressed'),'true')
+ assert(!new URL(p.url()).searchParams.has('time'))
+ console.log('Manual time and return to device clock OK')
  await p.setViewportSize({width:390,height:844})
  gallery=true
  await p.goto(local('ink.html')+'#Camomile')
@@ -615,7 +635,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.43, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.44, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
