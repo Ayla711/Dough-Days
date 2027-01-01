@@ -53,7 +53,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1549').then(r=>r.json()),data||fetch('stages.glb?v=1549').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1550').then(r=>r.json()),data||fetch('stages.glb?v=1550').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
  const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,setLight,lightTime,twilight,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point),lightTime)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
@@ -62,10 +62,21 @@ async function start(){
  order.forEach((id,i)=>dough.add(new Option(String(i+1).padStart(2,'0')+'  '+(id==='fill'?'铺馅':meta.parts[stageKey[id]].title),id)))
  const fill=fillSheet(groups.Sheet,pressShade,sunRay),crumb=crumbPainter(groups)
  const bake=bakeMenu(redrawBake)
+ // Keep the same light-space resolution when the recipe, time or lid changes.
+ // C frames a single place setting. Expand its footprint when orbiting out.
+ function servingRadius(){
+  return Math.min(2.7,Math.max(.76,cam.position.distanceTo(ctrl.target)*1.15))
+ }
+ let shadowRadius
+ function refreshShadows(){
+  shadowRadius=part||view==='table'?Math.max(.86,wide*.95):
+   view==='C'?servingRadius():['B','A'].includes(view)?1.15:2.7
+  relight(ctrl.target,shadowRadius)
+ }
  function redrawBake(){
   applyBake()
   describe(part||stageKey[step])
-  relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  refreshShadows()
   writeRoute();draw()
  }
  function applyBake(layer){
@@ -93,11 +104,11 @@ async function start(){
   if(berries.has(part)&&!hasFruit(part))return go('serve','C')
   updatePlate()
   describe(berries.has(part)?part:'Tartine')
-  relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  refreshShadows()
   writeRoute();draw()
  })
  const rising=riseStudy(scene,groups,renderer,lightTime,twilight,()=>showTrace.selected(),()=>go('rise','B'),(save=true)=>{
-  relight(ctrl.target,part||view==='table'?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  refreshShadows()
   if(save)writeRoute()
   draw()
  })
@@ -270,7 +281,13 @@ async function start(){
   cam.lookAt(aim);ctrl=new OrbitControls(cam,canvas);ctrl.target.copy(aim)
   ctrl.minZoom=.38;ctrl.maxZoom=15;ctrl.minDistance=.18;ctrl.maxDistance=9;ctrl.update()
   ctrl.addEventListener('change',draw)
-  relight(aim,close?Math.max(.86,wide*.95):['B','A'].includes(view)?1.15:2.7)
+  ctrl.addEventListener('end',()=>{
+   if(view==='C'&&(servingRadius()!==shadowRadius||!aim.equals(ctrl.target))){
+    aim.copy(ctrl.target)
+    refreshShadows();draw()
+   }
+  })
+  refreshShadows()
   for(const q of $$('[data-view]'))q.setAttribute('aria-pressed',!part&&q.dataset.view===view)
   for(const q of $$('[data-step]'))q.setAttribute('aria-pressed',q.dataset.step===family(step))
   const index=order.indexOf(step)
@@ -306,7 +323,7 @@ async function start(){
  $('#inspect').onclick=()=>go(step,'all',select.value)
  $('#reset').onclick=canvas.ondblclick=()=>go(step,view,part)
  $('#together').onclick=()=>go('serve','table')
- $('#lid').onclick=()=>{open=!open;groups.PotLid.visible=!open;$('#lid').textContent=open?'盖上锅盖':'揭开锅盖';relight(ctrl.target,part ? .96 : 1.5);draw()}
+ $('#lid').onclick=()=>{open=!open;groups.PotLid.visible=!open;$('#lid').textContent=open?'盖上锅盖':'揭开锅盖';refreshShadows();draw()}
  select.onchange=()=>describe(select.value)
  $('#labels').onchange=draw
  const ray=new T.Raycaster()

@@ -27,6 +27,25 @@ export const windowFilter = `
    return vec2(dot(weights,vec4(1.)),dot(weights,gaps));
  }
 
+ // Compact quadratic falloff across four texels per axis. The outer
+ // samples enter at zero weight and zero slope as the footprint moves.
+ vec4 ddWeights(float f){
+   vec4 d=(vec4(-1.,0.,1.,2.)-f)*.5;
+   vec4 w=1.-d*d;
+   w*=w;
+   return w/dot(w,vec4(1.));
+ }
+ vec2 ddContact(sampler2D depths,vec2 p,vec3 q,vec2 slope,float size){
+   vec2 base=floor(p)-1.;
+   vec4 wx=ddWeights(fract(p.x)),wy=ddWeights(fract(p.y));
+   vec2 sum=vec2(0.);
+   for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+     float gap=ddGapAt(depths,base+vec2(x,y),q,slope,size);
+     sum+=wx[x]*wy[y]*step(.00001,gap)*vec2(1.,gap);
+   }
+   return sum;
+ }
+
  vec2 ddWindow(sampler2D depths,vec3 q){
    vec3 dx=dFdx(q),dy=dFdy(q);
    float det=dx.x*dy.y-dy.x*dx.y;
@@ -38,7 +57,7 @@ export const windowFilter = `
    float size=float(textureSize(depths,0).x);
    float density=size/shadowSpan.x;
    vec2 p=q.xy*size-.5;
-   vec2 centre=ddFootprint(depths,p,q,slope,size);
+   vec2 centre=ddContact(depths,p,q,slope,size);
    vec2 blockers=centre*4.;
    // A fixed spiral in the light's plane avoids camera-relative noise.
    const mat2 turn=mat2(-.737369,.675490,-.675490,-.737369);
@@ -60,7 +79,7 @@ export const windowFilter = `
    gap=mix(gap,min(gap,contact),centre.x*(1.-smoothstep(.005,.045,contact)));
    float radius=density*(.00028+.036*gap/(1.+2.*gap));
    float coverage=centre.x;
-   if(radius>.45 && blockers.x<15.999){
+   if(radius>1.5 && blockers.x<15.999){
      float total=0.;
      for(int i=0;i<16;i++){
        float t=(float(i)+.5)/16.;
@@ -68,7 +87,7 @@ export const windowFilter = `
        total+=ddFootprint(depths,p+offset,q,slope,size).x;
        axis=turn*axis;
      }
-     coverage=mix(coverage,total/16.,smoothstep(.45,1.25,radius));
+     coverage=mix(coverage,total/16.,smoothstep(1.5,2.6,radius));
    }
    // Keep a graphic core and a narrow, softer transition at its far end.
    float farEdge=smoothstep(.018,.68,gap);
