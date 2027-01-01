@@ -18,7 +18,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bouquetOcclusion,servingOcclusion} from './occlusion.js'
 const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
-export function paint(gltf,meta,scene,renderer){
+export function paint(gltf,meta,scene,renderer,street){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
  const u={twilight:{value:new T.Vector3()},ddTime:{value:new T.Vector4(-1,0,1,0)},flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  const frames=['lift','companion'].map((key,i)=>{
@@ -26,7 +26,7 @@ export function paint(gltf,meta,scene,renderer){
   return {slice:i+1,lift,flat:lift.clone().invert(),powdered:{value:0}}
  })
  const identity=new T.Matrix4()
- const exterior=neighbourhood(u)
+ const exterior=neighbourhood(u,street)
  gltf.scene.updateMatrixWorld(true)
  for(const id of Object.keys(meta.parts)){
   if(id==='Vista'){

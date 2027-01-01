@@ -51,7 +51,7 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 </style>
 </head>
 <body>
-<header><h1>Dough Days</h1><span>厨房细节 · 15.53</span><a id="overview" href="#dough">面团一览</a><a id="breakfasts" href="#breakfast">摆盘一览</a><a id="model" class="dl">在 3D 中查看 ↗</a></header>
+<header><h1>Dough Days</h1><span>厨房细节 · 15.54</span><a id="overview" href="#dough">面团一览</a><a id="breakfasts" href="#breakfast">摆盘一览</a><a id="model" class="dl">在 3D 中查看 ↗</a></header>
 <main>
 <div id="studies" hidden>
 <h2>面团与铺馅</h2>
@@ -63,9 +63,9 @@ figure{margin:0}figcaption{display:flex;align-items:center;gap:15px;padding-bott
 <div id="frame"><a id="full" target="_blank" rel="noopener" aria-label="查看原尺寸图片"><img id="hero" width="1200" height="800" alt=""></a>
 <div id="overlay" hidden>
 <img id="old" alt="15.5 版同机位" width="1200" height="800">
-<label for="split" id="previous">对照 · 15.5</label><label for="split">新版 · 15.53</label>
+<label for="split" id="previous">对照 · 15.5</label><label for="split">新版 · 15.54</label>
 <div id="handle" aria-hidden="true"></div>
-<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较画面，左侧是 15.5，右侧是 15.53">
+<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较画面，左侧是 15.5，右侧是 15.54">
 </div></div>
 </figure>
 <nav id="roll" aria-label="厨房机位与细节"></nav>
@@ -77,7 +77,7 @@ const shots=/*shots*/[]
 const names={Fresh:'光滑生面团',Knead:'翻揉收褶',Press:'掌根压开',Rolling:'擀到一半',Sheet:'擀薄铺开',Fold:'三折叠面',Roll:'卷起收口',Rise:'碗中发酵',Round:'整形成圆包',Oval:'整形成长包',C:'成品 · 无花果欧包与咖啡',B:'斜俯视',A:'正俯视',sun:'窗光的方向',plan:'空间平面',all:'厨房全景',table:'餐盘与面包板',Camomile:'纸包洋甘菊',Butter:'黄油切面与瓷碟',Salt:'白砂糖罐与肉桂粉罐',Rim:'肉桂粉罐 · 瓶口特写',Sugar:'肉桂粉罐与软木塞',Tea:'铁红釉咖啡杯',Towel:'墙面挂杆与厨具',Hob:'燃气灶与锅架',Oven:'烤箱与旋钮',Sink:'水槽与双开柜',Worktop:'下柜与侧拉手',Pin:'擀面杖',Spreader:'抹刀与黄油',RestServe:'木板上的欧包',Tartine:'无花果开心果欧包',Bread:'手切欧包与面包屑',KnifeSlice:'切片用锯齿刀',Pot:'白珐琅铸铁锅',Remainder:'剩余的欧包',BreadKnife:'面包刀',KnifeServe:'刀刃与木柄',RestRise:'胡桃木面包板',Bowl:'发酵碗'}
 const phases={knead:'揉面',rise:'发酵',slice:'切片',serve:'摆盘'}
 const $=id=>document.getElementById(id)
-const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=1553')
+const viewURL=id=>'views/'+id+'.jpg'+(location.protocol==='file:'?'':'?v=1554')
 let current=0,comparing=new URLSearchParams(location.search).get('compare')==='1'
 const comparison147=new Set('B A B-knead A-knead B-slice A-slice B-serve A-serve table-serve Bowl Bread-slice Remainder-serve Pin Butter Spreader BreadKnife KnifeSlice-slice KnifeServe-serve Tea RestServe-serve RestRise Tartine-serve Pot'.split(' '))
 const comparison148=new Set('B-knead B B-slice B-serve table-serve Camomile KnifeSlice-slice KnifeServe-serve BreadKnife RestRise RestServe-serve Spreader Pot all all-serve sun plan'.split(' '))
@@ -125,7 +125,7 @@ function compare(shot){
   $('old').src='source/reference/'+version+'-'+shot+'.jpg'
   $('old').alt=label+' 版对照图'
   $('previous').textContent='对照 · '+label
-  $('split').setAttribute('aria-label','拖动比较画面，左侧是 '+label+'，右侧是 15.53')
+  $('split').setAttribute('aria-label','拖动比较画面，左侧是 '+label+'，右侧是 15.54')
  }
 }
 $('compare').onclick=()=>{comparing=!comparing;compare(shots[current])}
@@ -171,13 +171,13 @@ function show(){
  $('breakfasts').textContent=isFood?'单张查看':'摆盘一览'
  if(overview){
   overviewGrid(isFood)
-  $('model').href=(location.protocol==='file:'?'Kitchen.html':'./?v=1553')+(isFood?'#stage=serve&view=C':'#stage=fresh&view=A')
+  $('model').href=(location.protocol==='file:'?'Kitchen.html':'./?v=1554')+(isFood?'#stage=serve&view=C':'#stage=fresh&view=A')
   scrollTo(0,0)
   return
  }
  current=Math.max(0,shots.indexOf(location.hash.slice(1)))
  const shot=shots[current], [id,stage='rise']=shot.split('-')
- const path=(location.protocol==='file:'?'Kitchen.html':'./?v=1553')+'#stage='+stage+'&'
+ const path=(location.protocol==='file:'?'Kitchen.html':'./?v=1554')+'#stage='+stage+'&'
  $('model').href=path+(['B','A','C','all','plan','table','sun'].includes(id)?'view=':'part=')+id
  if(fillings[shot])$('model').href=path.split('#')[0]+fillings[shot][1]
  if(breakfast[id]&&id!=='C')$('model').href=path+'view=C&recipe='+id

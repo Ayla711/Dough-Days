@@ -10,7 +10,7 @@ p.on('pageerror',e=>{console.log(e);errs.push(e)})
 p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'){console.log(m.text().slice(0,1100));if(m.type()==='error')errs.push(m.text())}})
 const ready=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))))
 const shots=seasons?['spring','summer','autumn','winter','dusk','night']:process.argv.length>2?process.argv.slice(2):fs.readFileSync('views.txt','utf8').trim().split(/\s+/)
-const out=process.env.OUT||(seasons?'preview/seasons-1553/':'studio/views/')
+const out=process.env.OUT||(seasons?'preview/seasons-1554/':'studio/views/')
 fs.mkdirSync(out,{recursive:true})
 const {recipes,fillings}=require('./menu.cjs')
 const route=name=>{if(seasons)return '#stage=rise&part=Window';if(fillings[name])return fillings[name][1];let [k,s='rise']=name.split('-');if(k!=='C'&&recipes[k])return '#stage=serve&view=C&recipe='+k;return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}

@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>窗外四季 · Dough Days</title>
+<title>街角四季 · Dough Days</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f8f3eb;color:#3a2d23;font:15px system-ui,sans-serif}
@@ -23,12 +23,12 @@ a:focus-visible,button:focus-visible{outline:3px solid #bd643a;outline-offset:2p
 @media(max-width:750px){section,section:has(> a:last-child:nth-child(3)){grid-template-columns:1fr}main{width:94%}nav{width:100%}h1{font-size:26px}span{font-size:13px}}
 </style></head>
 <body><main>
-<header><h1>Dough Days<small>窗外四季</small></h1><nav><div><button aria-pressed="true">四季</button><button aria-pressed="false">冬日光线</button></div><a href="../kitchen-3d/?v=1553#stage=rise&part=Window">实时窗景 ↗</a></nav></header>
+<header><h1>Dough Days<small>街角四季</small></h1><nav><div><button aria-pressed="true">四季</button><button aria-pressed="false">冬日光线</button></div><a href="../kitchen-3d/?v=1554#stage=rise&part=Window">实时窗景 ↗</a></nav></header>
 <section aria-label="厨房窗景"></section>
 </main>
 <script>
 const sets=[
- [['spring','春 · 樱花'],['summer','夏 · 浓荫'],['autumn','秋 · 红叶'],['winter','冬 · 初雪']],
+ [['spring','春 · 花开'],['summer','夏 · 浓荫'],['autumn','秋 · 红叶'],['winter','冬 · 初雪']],
  [['winter','正午'],['dusk','暮色','16:32'],['night','夜晚','21:30']]
 ]
 function show(n){
@@ -40,7 +40,7 @@ function show(n){
   image.alt=title+'，进入 3D 窗景'
   label.textContent=title
   a.append(image,label)
-  a.href='../kitchen-3d/?v=1553&season='+(n?'winter':id)+'&time='+time+'#stage=rise&part=Window'
+  a.href='../kitchen-3d/?v=1554&season='+(n?'winter':id)+'&time='+time+'#stage=rise&part=Window'
   return a
  }))
 }
