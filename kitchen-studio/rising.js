@@ -102,7 +102,7 @@ function makeSection(scene,lightTime){
    void main(){
     vec4 c=texture2D(cap,p);if(c.a<.42)discard;
     if(ddTime.x>=0.){
-     c.rgb*=mix(vec3(.14,.21,.42)+ddTime.w*vec3(.78,.47,.23),vec3(1.),ddTime.x);
+     c.rgb*=mix(vec3(.093,.142,.31)+ddTime.w*vec3(.49,.27,.13),vec3(1.),ddTime.x);
      c.rgb*=mix(vec3(1.),vec3(1.19,.76,.54),ddTime.y);
     }
     gl_FragColor=vec4(c.rgb,1.);

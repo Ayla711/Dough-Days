@@ -287,6 +287,11 @@ export function paint(gltf,meta,scene,renderer){
      float ndl=dot(N,ray),facing=max(0.,dot(N,V));
      float k=clamp(reflectedLight.directDiffuse.r/max(.001,diffuseColor.r)*1.13826,0.,1.);
      ${windowExposure}
+     if(ddTime.x>=0.){
+       float keyStrength=.18+.82*max(ddTime.z,ddTime.w);
+       ddLight*=keyStrength;
+       k*=keyStrength;
+     }
      float top=smoothstep(-.09,.92,N.y),light=smoothstep(.045,.13,ddPlane);
      float soft=.036+min(.06,fwidth(ndl))*.44;
      float mid=smoothstep(.36-soft,.36+soft,ddPlane),high=smoothstep(.78-soft,.78+soft,ddPlane);
@@ -608,8 +613,8 @@ export function paint(gltf,meta,scene,renderer){
   const before=sunRay.clone()
   if(q){
    // Below the sill and behind the wall a soft indoor key takes over.
-   sunRay.set(.36,.74,-.56).lerp(V(-.36,.91,.24),q.lamp).normalize()
-   sunRay.lerp(V(...q.sun),q.direct).normalize()
+   sunRay.set(.18,.96,.12).lerp(V(-.36,.91,.24),q.lamp).normalize()
+   sunRay.lerp(V(...q.sun),Math.min(1,q.direct*3)).normalize()
    u.ddTime.value.set(q.day,q.gold,q.direct,q.lamp)
   }else{
    sunRay.set(meta.sun[0],meta.sun[2],-meta.sun[1])
