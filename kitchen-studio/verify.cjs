@@ -103,11 +103,17 @@ async function checkServingGap(bytes){
  assert(noon(5)>72&&noon(11)<28)
  assert(at(5,0).altitude<0&&at(5,0).lamp===1)
  assert(at(2,9).sun[0]<at(2,14).sun[0])
+ assert.equal(at(11,12).skyFill,0)
+ for(const month of [2,8]){
+  assert(at(month,12).skyFill>.5)
+  assert(at(month,12).skyFill<at(5,12).skyFill)
+ }
  for(let month=0;month<12;month++)for(let h=0;h<24;h++){
   const q=at(month,h)
   assert(Math.abs(Math.hypot(...q.sun)-1)<1e-8)
   if(q.altitude<=0)assert.equal(q.direct,0)
-  for(const t of [q.west,q.violet,q.gold,q.lamp,q.day,q.direct])assert(t>=0&&t<=1)
+  if(q.altitude<=-3)assert.equal(q.skyFill,0)
+  for(const t of [q.skyFill,q.west,q.violet,q.gold,q.lamp,q.day,q.direct])assert(t>=0&&t<=1)
   if(q.altitude < -16 || q.altitude > 11)assert.equal(q.violet,0)
   if(q.altitude > -6 && q.altitude < -3)assert(q.violet>.95)
  }
@@ -534,7 +540,12 @@ async function checkServingGap(bytes){
  assert(new URL(p.url()).searchParams.get('time')==='00:00')
  await p.locator('#clockTime').fill('720')
  await p.waitForFunction(()=>document.querySelector('#clockLabel').textContent.includes('12:00'))
+ await p.selectOption('#season','summer')
+ assert.equal(new URL(p.url()).searchParams.get('season'),'summer')
+ assert.equal(await p.inputValue('#clockTime'),'720')
  await p.click('#clockAuto')
+ assert.equal(await p.inputValue('#season'),'')
+ assert(!new URL(p.url()).searchParams.has('season'))
  assert.equal(await p.getAttribute('#clockAuto','aria-pressed'),'true')
  assert(!new URL(p.url()).searchParams.has('time'))
  console.log('Manual time and return to device clock OK')
@@ -639,7 +650,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.46, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.47, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

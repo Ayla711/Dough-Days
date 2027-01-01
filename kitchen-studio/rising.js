@@ -96,7 +96,7 @@ function makeSection(scene,lightTime,twilight){
   uniforms:{cap:{value:tex},ddTime:lightTime,twilight},side:T.DoubleSide,
   vertexShader:`varying vec2 p;
    void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 p;uniform sampler2D cap;uniform vec4 ddTime;uniform vec2 twilight;
+  fragmentShader:`varying vec2 p;uniform sampler2D cap;uniform vec4 ddTime;uniform vec3 twilight;
    ${softenTwilight}
    layout(location=1) out highp vec4 geom;
    layout(location=2) out highp vec4 vessel;
@@ -107,7 +107,7 @@ function makeSection(scene,lightTime,twilight){
      vec3 base=mix(vec3(.07,.09,.32)+ddTime.w*vec3(.44,.21,.045),vec3(.93,.97,1.12),ddTime.x);
      base=mix(base,vec3(.45,.25,.72),.65*twilight.x);
      vec3 lit=c.rgb*mix(base,vec3(1.18,.65,.52),ddTime.y*(.34+.32*p.y));
-     c.rgb=softenTwilight(lit,c.rgb,max(ddTime.y,twilight.x));
+     c.rgb=skyBounce(softenTwilight(lit,c.rgb,max(ddTime.y,twilight.x)),twilight.z);
     }
     gl_FragColor=vec4(c.rgb,1.);
     geom=vec4(.5,.5,.65,.24);vessel=vec4(0.,0.,0.,1.);shape=vec4(0.);

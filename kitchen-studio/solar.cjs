@@ -16,6 +16,14 @@ function smooth(lo,hi,v){
  const x=max(0,min(1,(v-lo)/(hi-lo)))
  return x*x*(3-2*x)
 }
+// Northern seasonal sky fill. Interpolate at local midnights to avoid
+// monthly jumps and DST discontinuities. Keep winter at reference exposure.
+function seasonalFill(date){
+ const y=date.getFullYear(), t=Date.UTC(y,date.getMonth(),date.getDate())
+ const ramp=(a,b,c,d)=>smooth(Date.UTC(y,a-1,b),Date.UTC(y,c-1,d),t)
+ return .62*ramp(2,21,3,21)+.38*ramp(3,21,6,21)
+       -(.42*ramp(7,21,9,21)+.58*ramp(10,21,12,1))
+}
 // NOAA fractional-year approximation. East longitude and UTC offsets positive.
 function solar(date,zone){
  const y=date.getFullYear(),m=date.getMonth(),d=date.getDate()
@@ -39,7 +47,8 @@ function solar(date,zone){
  const west=smooth(-.68,.68,sin(h))
  const direct=smooth(5,14,altitude)*smooth(0,.24,front)
  const lamp=1-smooth(-9,2,altitude)
- return {city,latitude,longitude,altitude,azimuth,minutes,day,gold,direct,lamp,violet,west,
+ const skyFill=seasonalFill(date)*smooth(-3,14,altitude)
+ return {skyFill,city,latitude,longitude,altitude,azimuth,minutes,day,gold,direct,lamp,violet,west,
    sun:[x,up,-front],morning:sin(h)<0}
 }
 module.exports={solar}

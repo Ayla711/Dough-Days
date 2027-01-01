@@ -64,6 +64,7 @@ body:has(#breakfast:not([hidden])) aside{overflow:auto;gap:10px}
 #clock summary:after{content:'⌄'}
 #clock[open] summary:after{transform:rotate(180deg)}
 #clockLabel{margin-left:auto;white-space:pre;font-variant-numeric:tabular-nums}
+#clock .select-row{margin-top:10px}
 #clockTime{cursor:pointer;width:100%;margin:12px 0 0}
 .times{display:flex;justify-content:space-between;font-size:11px;color:#765d43}
 #clockNote{font-size:12px;margin:9px 0}

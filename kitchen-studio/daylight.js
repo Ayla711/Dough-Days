@@ -5,14 +5,18 @@ const clock=m=>fmt(Math.floor(m/60))+':'+fmt(m%60)
 export function daylight(change){
  const input=$('clockTime'),auto=$('clockAuto'),label=$('clockLabel'),note=$('clockNote')
  const params=new URLSearchParams(location.search)
+ const season=$('season'),months={spring:2,summer:5,autumn:8,winter:11}
+ const requested=params.get('season')
+ season.value=Object.hasOwn(months,requested)?requested:''
  const manual=params.get('time')
  let fixed=params.get('light')==='studio',minute=null,last=''
  if(/^([01]\d|2[0-3]):[0-5]\d$/.test(manual||''))minute=Number(manual.slice(0,2))*60+Number(manual.slice(3))
  function sync(){
   const now=new Date()
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
+  if(season.value)now.setMonth(months[season.value],21)
   if(minute!==null)now.setHours(Math.floor(minute/60),minute%60,0,0)
-  const key=zone+Math.floor(now.getTime()/60000)+':'+fixed+':'+minute
+  const key=zone+Math.floor(now.getTime()/60000)+':'+fixed+':'+minute+':'+season.value
   if(key===last)return
   last=key
   const q=solar(now,zone)
@@ -20,7 +24,7 @@ export function daylight(change){
   label.textContent=fixed?'图集光线':phase+'  '+clock(q.minutes)
   input.value=q.minutes
   input.setAttribute('aria-valuetext',clock(q.minutes))
-  auto.setAttribute('aria-pressed',String(!fixed&&minute===null))
+  auto.setAttribute('aria-pressed',String(!fixed&&!season.value&&minute===null))
   note.textContent=fixed?'固定参考光 · 高度 50°':q.city+'估算 · 高度 '+Math.round(q.altitude)+'° · 方位 '+Math.round(q.azimuth)%360+'°'
   change(fixed?null:q)
  }
@@ -28,6 +32,8 @@ export function daylight(change){
   if(location.protocol==='file:')return
   const u=new URL(location.href)
   u.searchParams.delete('light')
+  if(season.value)u.searchParams.set('season',season.value)
+  else u.searchParams.delete('season')
   if(minute===null)u.searchParams.delete('time')
   else u.searchParams.set('time',clock(minute))
   history.replaceState(null,'',u)
@@ -38,8 +44,9 @@ export function daylight(change){
   label.textContent=clock(minute)
   if(!pending)pending=requestAnimationFrame(()=>{pending=0;sync()})
  }
- input.onchange=()=>{cancelAnimationFrame(pending);pending=0;sync();save()}
- auto.onclick=()=>{cancelAnimationFrame(pending);pending=0;fixed=false;minute=null;sync();save()}
+ function apply(){cancelAnimationFrame(pending);pending=0;fixed=false;sync();save()}
+ input.onchange=season.onchange=apply
+ auto.onclick=()=>{season.value='';minute=null;apply()}
  const refresh=()=>{if(!document.hidden&&minute===null&&!fixed)sync()}
  setInterval(refresh,15000)
  document.addEventListener('visibilitychange',refresh)
@@ -50,6 +57,12 @@ export function daylight(change){
 // Restore a share of the original pigment under neutral light at the
 // same luminance. The two twilight lobes overlap, so do this only once.
 export const softenTwilight=`
+ // Add sky bounce before the pen pass. Roll off each channel near white
+ // so flour, glazed ceramics and the dough keep their painted highlights.
+ vec3 skyBounce(vec3 lit,float amount){
+   vec3 gain=amount*vec3(1.05,1.18,1.24);
+   return lit*(1.+gain)/(1.+gain*clamp(lit,0.,1.));
+ }
  vec3 softenTwilight(vec3 lit,vec3 base,float weight){
    const vec3 luma=vec3(.2126,.7152,.0722);
    float value=dot(lit,luma);
@@ -75,6 +88,7 @@ export const atmosphere=`
     outgoingLight=mix(mix(night,noon,day),dusk,gold);
     outgoingLight=mix(outgoingLight,mix(vec3(.8,.19,.31),lilac*.43,skyH),violet*.74);
     outgoingLight=softenTwilight(outgoingLight,vec3(1.),.65*max(gold,violet));
+    outgoingLight=skyBounce(outgoingLight,twilight.z);
    #else
     // Two gradients in the kitchen's coordinates. Low sun rakes across
     // the sill from east to west, and faces turned away catch the sky.
@@ -112,6 +126,8 @@ export const atmosphere=`
     // Keep the material's value breaks and reserve cream for bright glints.
     colour+=smoothstep(.67,1.,lum)*gold*vec3(.12,.095,.064);
     outgoingLight=softenTwilight(colour,pigment,max(gold,violet));
+    float diffuseFill=twilight.z*(.89+.46*bounce-.33*key);
+    outgoingLight=skyBounce(outgoingLight,diffuseFill);
    #endif
  }
 `
