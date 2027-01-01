@@ -92,7 +92,7 @@ async function start(){
   const label=select.querySelector('option[value="Sheet"]')
   if(label)label.textContent=meta.parts.Sheet.title
  }
- const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[6,5,1.87,1.39],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[68,56,.383,.271],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
+ const detail={Fresh:[19,27,.405,.27],Knead:[19,32,.465,.31],Press:[16,42,.49,.325],Rolling:[16,39,.535,.355],Sheet:[14,48,.606,.404],Fold:[22,28,.447,.298],Roll:[60,24,.419,.279],Rise:[20,23,.438,.294],Round:[18,27,.44,.293],Oval:[17,29,.49,.326],Towel:[10,6,1.075,.58],Sink:[5,9,1.54,1.74],Worktop:[19,6,2.12,1.1],Side:[21,8,1.20,1.07],Oven:[12,10,1.32,1.26],Hob:[19,40,1.37,1.03],Rim:[21,48,.17,.113],Pot:[20,31,.61,.405],Butter:[6,52,.355,.236],Spreader:[-25,55,.403,.28],Sugar:[-9,17,.377,.251],Salt:[23,31,.391,.26],Camomile:[26,53,.66,.49],Tea:[-7,31,.302,.229],Window:[5,5,1.56,1.216],Pin:[15,48,.61,.42],PinServe:[-12,54,.61,.42],table:[-11,44,1.885,.97],Bread:[24,38,.488,.32],Tartine:[68,56,.383,.271],Bowl:[20,23,.428,.30],Board:[18,46,.87,.59],Remainder:[-9,35,.668,.463]}
  let step,view,part,cam,ctrl,w,h,wide,tall,queued=false,open=false
  const berries=new Map([
   ['Berry',{layer:'garnish:strawberry',title:'带蒂草莓 · 特写',camera:[52,42,.094,.063]}],
@@ -143,12 +143,15 @@ async function start(){
   renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2560000/(w*h))))
   renderer.setSize(w,h)
   let ar=w/h,H=Math.max(tall,wide/ar)
-  Object.assign(O,{top:H*.5,bottom:-H*.5,left:-H*ar*.5,right:H*ar*.5})
+  // This cutaway ends at the right jamb. Let wider shots include the
+  // shelves on the left while keeping the open edge outside the frame.
+  const right=part==='Window'?Math.min(H*ar*.5,.606):H*ar*.5
+  Object.assign(O,{top:H*.5,bottom:-H*.5,left:right-H*ar,right})
   P.aspect=ar;P.fov=2*Math.atan(Math.tan(14.9*Math.PI/180)*Math.max(1,(view==='C'?1.5:1.28)/ar))*180/Math.PI
   cam.updateProjectionMatrix();draw()
  }
  const dish=world(meta.parts.Plate.point),cup=world(meta.parts.Tea.point)
- const targetOverrides={Window:[.603,1.574,-.329],Bread:[0,.954,.102],Tea:[cup.x,cup.y+.073,cup.z],Tartine:[dish.x,dish.y+.03,dish.z],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.31,.95,.063]}
+ const targetOverrides={Window:[.603,1.492,-.329],Bread:[0,.954,.102],Tea:[cup.x,cup.y+.073,cup.z],Tartine:[dish.x,dish.y+.03,dish.z],Towel:[-.64,1.283,-.32],Sink:[-.939,.807,.064],Worktop:[.319,.477,.105],Side:[.94,.475,.1],Oven:[-1.652,.555,.056],Hob:[-1.652,.935,0],Rim:[.695,1.046,-.176],Camomile:[-.377945,.968465,-.14488],Butter:[1.041,.945,-.175],Sugar:[.757,.977,-.153],Salt:[.763,.978,-.151],table:[.31,.95,.063]}
  // Keep the model and the inspection shots on the same transforms.
  for(const [id,{layer,camera}] of berries){
   const box=new T.Box3()

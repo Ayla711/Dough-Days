@@ -123,7 +123,9 @@ function paint([sky,town,garden],season){
   rect(x-9,y-9,w+18,268,'#764b39')
   rect(x-6,y-6,w+10,257,ink)
   for(const left of [x,x+w/2+3]){
-   rect(left,y,w/2-4,239,wash(y,y+232,'#465664','#88a7aa','#edd2a3'))
+   // Leave the glazing clear. Curtains, laundry, rail and shrubs drawn
+   // over this aperture will also occlude the neighbour's evening light.
+   c.clearRect(left,y,Math.floor(w/2)-4,239)
    path(`M${left} ${y+141} l${w*.5-4} -91 v28 l${4-w*.5} 91Z`,'#fff8d42e')
    rect(left,y+125,w*.5,6,'#4c403c')
    rect(left+2,y,3,236,'#dbc2a0')
@@ -199,10 +201,10 @@ function paint([sky,town,garden],season){
  path('M-177 1297 L-41 705 L65 489 L184 405 L122 475 L102 460 L87 534 L31 721 L-161 1589Z M193 427 L299 343 L280 373 L224 411Z','#493236')
  pen('M-7 632 L53 503 L50 475 M107 453 L195 398 M273 354 L345 300 L376 207 M373 298 L507 229','#bb8059',6)
  path('M275 387 L439 362 L498 308 L614 302 L505 319 L451 376 L390 388 L359 384 L264 407Z M213 293 L170 201 L183 97 L180 195 L228 271Z',bark,dark,3)
- const twigs=['M395 182 L518 143 L552 81 M503 148 L551 163','M537 216 L659 188 L695 163 M644 189 L676 199','M574 181 L592 118 L561 60 M591 121 L626 63','M166 215 L123 140 L141 8','M403 380 L483 416 L559 409 M529 411 L550 442','M303 125 L321 38 L310 -25 M322 81 L368 53','M614 303 L686 261 M639 287 L678 303']
+ const twigs=['M396 181 L518 143 L552 81 M503 148 L551 163','M534 215 L659 188 L695 163 M644 189 L676 199','M572 186 L592 118 L561 60 M591 121 L626 63','M181 219 L123 140 L141 8','M403 373 L471 406 L559 398 M511 402 L528 414','M302 132 L321 38 L310 -25 M322 81 L368 53','M614 303 L686 261 M639 287 L678 303']
  for(const d of twigs)pen(d,dark,4)
  if(snow){
-  for(const d of ['M22 536 L57 463 L185 383','M238 364 L333 283 L376 201','M381 275 L520 205 L580 156','M306 378 L431 355 L482 313','M126 140 L157 209','M399 176 L498 145']){
+  for(const d of ['M22 536 L57 463 L185 383','M238 364 L333 283 L376 201','M381 277 L528 211 L580 162','M306 378 L437 358 L482 319','M124 141 L166 197','M399 176 L498 145']){
    pen(d,'#97aec7',14);pen(d,'#fffcef',9)
   }
   for(let j=0;j<95;j++){
@@ -272,16 +274,19 @@ const fragmentShader=`
   vec3 tone=mix(vec3(.24,.30,.46),vec3(1.),day);
   tone=mix(tone,vec3(.97,.68,.54),gold*.85);
   tone=mix(tone,vec3(.52,.45,.68),violet*.73);
-  vec3 local=home.rgb*tone;
-  // Turn on the light behind the curtains, retaining the frame and clothesline.
+  // Illuminate only the opening in the wall. The street and foliage
+  // textures carry premultiplied ink for clean silhouettes at small scales.
   vec2 pane=abs(house-vec2(865.,994.5));
-  float inside=1.-smoothstep(-1.,1.,max(pane.x-139.,pane.y-119.));
-  float glass=smoothstep(.26,.43,home.g)*smoothstep(-.15,.01,home.b-home.r);
-  float warm=inside*lamp*glass*smoothstep(4.,7.,pane.x);
-  local=mix(local,vec3(1.,.72,.40)*(.85+.18*home.r),warm);
-  local+=vec3(.18,.093,.025)*lamp*exp(-dot(pane,pane)*.000048);
-  vec3 col=mix(back,local,home.a);
-  col=mix(col,leaves.rgb*tone,leaves.a);
+  float inside=1.-step(1.,max(pane.x/165.,pane.y/150.));
+  float h=clamp((house.y-875.)/232.,0.,1.);
+  vec3 glass=mix(vec3(.27,.34,.39),vec3(.53,.65,.67),min(1.,2.*h));
+  glass=mix(glass,vec3(.93,.82,.64),max(0.,2.*h-1.));
+  float glow=exp(-dot(pane,pane)*.000048);
+  vec3 room=mix(glass*tone,vec3(1.,.72,.40)*(.8+.2*glow),lamp);
+  vec3 local=home.rgb*tone;
+  local+=vec3(.13,.07,.021)*lamp*glow*home.a;
+  vec3 col=local+mix(back,room,inside)*(1.-home.a);
+  col=leaves.rgb*tone+col*(1.-leaves.a);
   col+=vec3(.019,.009,.0)*day;
   geom=vec4(.5,.5,.9,0.);vessel=vec4(0.,0.,0.,1.);shape=vec4(0.);
   gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
@@ -293,6 +298,7 @@ export function neighbourhood(light){
   canvas.width=canvas.height=2048
   const t=new T.CanvasTexture(canvas)
   t.flipY=false
+  t.premultiplyAlpha=true
   return t
  })
  const mat=new T.ShaderMaterial({
