@@ -30,7 +30,7 @@ def glass_wall(key,base,R,H):
         assert face.normal.z>.9999
         face.material_index=1
 
-for key,title,x,y,R,H,angle in [('Sugar','肉桂粉罐',695,176,66,165,.042),('Salt','白砂糖罐',835,132,51.6,117.5,.158)]:
+for key,title,x,y,R,H,angle in [('Sugar','肉桂粉罐',695,176,66,165,.274),('Salt','白砂糖罐',835,132,51.6,117.5,-.071)]:
     group(key,title,(x,y,900))
     base=(x,y,900);k=key.lower()
     def jar(label,pr,ma,loop=False):
@@ -46,24 +46,30 @@ for key,title,x,y,R,H,angle in [('Sugar','肉桂粉罐',695,176,66,165,.042),('S
     # Stable jar keys keep saved views and the original fill materials intact.
     # Clip only the paper, keeping the artwork undistorted across its curved UVs.
     cinnamon=key=='Sugar'
-    width=(1.59 if cinnamon else 1.54)
-    height=R*width*.6
-    mid=H*(.325 if cinnamon else .354)
+    width=1.59 if cinnamon else 1.48
+    height=R*width*(.6 if cinnamon else .71)
+    mid=H*(.383 if cinnamon else .353)
+    tilt=rad(1.2 if cinnamon else -3.7)
     uv=[];rows=[]
     for j in range(6):
         t=j/5;row=[]
         for i in range(101):
-            xpaper=i*6
-            d=min(xpaper,600-xpaper)
             if cinnamon:
-                inset=sqrt(max(0,46**2-d**2))
+                u0=i/100
+                inset=sqrt(max(0,46**2-(min(i,100-i)*6)**2))/360
+                v=inset+t*(1-2*inset)
             else:
-                inset=60-sqrt(60**2-max(0,60-d)**2)
-            v=(inset+t*(360-2*inset))/360
-            a=(i/100-.5)*width+angle
-            z=mid+height*(v-.5)+.51*sin(a*5+2*t)+.28*cos(a*8)+.10*sin(a*37+t)
+                # Sample by arc angle, leaving a hair of width at the poles
+                # so the end quads still have well-defined normals.
+                phi=(i/100-.5)*(pi-.012)
+                u0=.5+.5*sin(phi)
+                v=.5+(t-.5)*cos(phi)
+            # Rotate the flat sheet in millimetres, then roll it onto the glass.
+            dx,dz=(u0-.5)*width*R,(v-.5)*height
+            a=angle+(dx*cos(tilt)-dz*sin(tilt))/R
+            z=mid+dx*sin(tilt)+dz*cos(tilt)+.51*sin(a*5+2*v)+.28*cos(a*8)+.10*sin(a*37+v)
             row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+z))
-            uv.append((i/100,v))
+            uv.append((u0,v))
         rows.append(row)
     sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
 include('coffee.py')

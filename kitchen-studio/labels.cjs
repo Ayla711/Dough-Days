@@ -61,13 +61,13 @@ function printTag(big){
   })
  }
  const rim=big?'#a14b32':'#58757b'
- c.fillStyle=big?'#fff4d9':'#fff9e8';c.fillRect(0,0,600,360)
+ c.fillStyle=big?'#ffebcd':'#e7f4f1';c.fillRect(0,0,600,360)
  // Fine, broken fibres and a hand-ruled keyline inside the cut corners.
  for(let i=0;i<960;i++)dot(rand()*600,rand()*360,rand()*1.35,'#93613226')
  mark(big?'M15 61 Q57 56 61 15 Q308 12 540 15 Q544 56 585 60 L584 299 Q545 303 540 345 Q323 347 60 344 Q54 304 15 300 Q11 186 15 61Z':
-  'M17 60 Q16 15 63 16 Q269 13 537 16 Q586 16 584 62 L583 301 Q582 346 536 344 Q284 347 59 343 Q14 341 16 300Z',null,rim,3.1)
+  'M16 180 C16 87 148 14 299 15 C458 17 584 87 585 180 C585 272 455 345 301 345 C144 346 15 271 16 180Z',null,rim,3.1)
  mark(big?'M26 70 Q65 63 70 25 L159 24 M575 267 L575 291 Q539 295 531 335 L450 335':
- 'M26 119 L26 60 Q26 25 64 26 L127 26 M575 249 L574 298 Q575 333 537 334 L486 335',null,rim,1.8)
+ 'M37 137 Q59 88 142 54 M564 224 Q533 285 425 318',null,rim,1.8)
  if(big){
   word('ground',300,98,.87,-.046)
   word('cinnamon',296,190,1.10,-.04)
@@ -86,6 +86,8 @@ function printTag(big){
   leaf(343,272,.9,1.21,sage);leaf(354,271,.27,1.18,'#9ba055')
   stick(178,227,.265,.91);stick(183,280,-.276,1)
  }else{
+  // Keep the lettering and spoon clear of the oval's lower sweep.
+  c.save();c.translate(27,35);c.scale(.91,.80)
   word('white',290,110,.98,-.055)
   word('sugar',307,185,1.21,-.074)
   star(134,130,-.15,1.17);star(460,83,.14,.94);star(496,201,-.16,.74)
@@ -115,8 +117,9 @@ function printTag(big){
    dot(x,y,4,'#705240');dot(x,y-1,2.4,bone)
   }
   star(125,228,.09,.76)
+  c.restore()
  }
- for(const [x,y] of [[91,147],[104,155],[129,75],[455,257],[468,248],[478,260],[122,301],[495,105],[510,113],[501,126]]){
+ for(const [x,y] of [[91,147],[104,155],[129,75],[455,257],[468,248],[478,260],[142,284],[495,105],[510,113],[501,126]]){
   dot(x,y,1.4+rand()*1.7,sepia)
  }
  const px=c.getImageData(0,0,600,360)

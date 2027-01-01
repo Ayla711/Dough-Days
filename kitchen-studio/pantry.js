@@ -91,7 +91,9 @@ export const pantryMaterial = `
    vec2 paper=min(vMapUv,1.-vMapUv);
    float side=nib(paper.x-.003,1.18*width);
    float topEdge=nib(paper.y-.004,width*(1.08+.71*step(vMapUv.y,.5)));
-   col=etch(col,umber,small*max(.83*side,topEdge*(.63+.23*step(vMapUv.y,.5))));
+   float ticket=max(.83*side,topEdge*(.63+.23*step(vMapUv.y,.5)));
+   float oval=nib(length(vMapUv-.5)-.497,width*(1.02+.52*step(vMapUv.y,.5)));
+   col=etch(col,umber,small*mix(ticket,oval*.74,salt));
  #endif
 #endif
 `
