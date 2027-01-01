@@ -118,33 +118,9 @@ for(const [name,color,gr] of [['dough','#ffdfa1',7],['crust','#dc772a',17],['cru
   }}
  save(name,gr)
 }
-// Hand-lettered capitals on a warm, thin paper band. The jar UVs bend the letters.
-const cap={
- S:'M79 13 C54 -8 12 1 13 25 C12 49 80 48 77 77 C73 103 37 107 8 88',
- U:'M9 3 Q5 45 11 79 C17 107 75 111 77 72 L78 0',
- G:'M78 14 C45 -17 8 11 8 54 C8 93 45 112 78 88 L77 53 L52 53',
- A:'M3 98 Q24 43 42 1 Q48 0 84 100 M21 62 L67 61',
- R:'M11 100 L10 3 C95 -5 98 48 13 49 M34 50 L80 97',
- L:'M13 1 L11 98 Q55 101 78 96',
- T:'M2 4 L83 1 M44 4 Q42 50 46 100'
-}
-const {Path2D}=require('@napi-rs/canvas')
-for(let text of ['SUGAR','SALT']){
- begin(840,272,'#f8e9c5')
- c.strokeStyle='#7f5a40';c.lineWidth=3;c.strokeRect(.5,.5,W-1,H-1)
- c.strokeStyle='#402d23';c.lineJoin='round';c.lineCap='round'
- const n=text.length,fw=text==='SALT'?1.78:1.48
- for(let j=0;j<n;j++){
-  c.save()
-  c.translate(31+(W-62)/n*(j+.5),139+[3,-4,2,-2,1][j])
-  c.rotate([-.058,.026,.022,-.057,.054][j]);c.scale(fw,1.60)
-  c.translate(-43,-50)
-  c.lineWidth=14.4+(j%3)*.64
-  c.stroke(new Path2D(cap[text[j]]))
-  c.restore()
- }
- save('tag_'+text.toLowerCase(),7)
-}
+require('./labels.cjs')
+// Preserve the old twill seed independently of the paper artwork.
+state=486608683
 // Plain flour-sack twill, with a faded double stripe near the two selvages.
 begin(1110,768,'#f4e5cb')
 for(const flip of [false,true]){

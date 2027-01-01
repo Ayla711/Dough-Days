@@ -30,7 +30,7 @@ def glass_wall(key,base,R,H):
         assert face.normal.z>.9999
         face.material_index=1
 
-for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.134),('Salt','玻璃盐罐',835,132,51.6,117.5,.158)]:
+for key,title,x,y,R,H,angle in [('Sugar','肉桂粉罐',695,176,66,165,.042),('Salt','白砂糖罐',835,132,51.6,117.5,.158)]:
     group(key,title,(x,y,900))
     base=(x,y,900);k=key.lower()
     def jar(label,pr,ma,loop=False):
@@ -43,14 +43,27 @@ for key,title,x,y,R,H,angle in [('Sugar','玻璃糖罐',695,176,66,165,-.134),('
     jar('Cork '+key,[(.616,.805),(.653,.814),(.661,.891),(.673,.915),(.698,.921),
         (.699,.99),(.688,.998),(.662,1)],'tex_cork')
     ring('Stopper lip',(x,y,900+H*.917),.68*R,.56,'80451f')
-    bottom,top=(.218,.416) if key=='Sugar' else (.21,.465)
+    # Stable jar keys keep saved views and the original fill materials intact.
+    # Clip only the paper, keeping the artwork undistorted across its curved UVs.
+    cinnamon=key=='Sugar'
+    width=(1.59 if cinnamon else 1.54)
+    height=R*width*.6
+    mid=H*(.325 if cinnamon else .354)
     uv=[];rows=[]
     for j in range(6):
         t=j/5;row=[]
-        for i in range(65):
-            a=(i/64-.5)*(1.486 if key=='Sugar' else 1.454)+angle
-            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+H*(bottom+(top-bottom)*t)+.58*sin(a*5+2*t)+.32*cos(a*8)+.13*sin(a*37+t)))
-            uv.append((i/64,t))
+        for i in range(101):
+            xpaper=i*6
+            d=min(xpaper,600-xpaper)
+            if cinnamon:
+                inset=sqrt(max(0,46**2-d**2))
+            else:
+                inset=60-sqrt(60**2-max(0,60-d)**2)
+            v=(inset+t*(360-2*inset))/360
+            a=(i/100-.5)*width+angle
+            z=mid+height*(v-.5)+.51*sin(a*5+2*t)+.28*cos(a*8)+.10*sin(a*37+t)
+            row.append((x+(R+.39)*sin(a),y-(R+.39)*cos(a),900+z))
+            uv.append((i/100,v))
         rows.append(row)
     sheet('Paper tag '+key,rows,'tex_tag_'+k,0,uv)
 include('coffee.py')

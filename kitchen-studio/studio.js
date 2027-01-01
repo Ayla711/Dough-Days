@@ -53,7 +53,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [meta,source]=await Promise.all([fetch('scene.json?v=1550').then(r=>r.json()),data||fetch('stages.glb?v=1550').then(r=>r.arrayBuffer())])
+ const [meta,source]=await Promise.all([fetch('scene.json?v=1551').then(r=>r.json()),data||fetch('stages.glb?v=1551').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
  const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,setLight,lightTime,twilight,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point),lightTime)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
@@ -176,7 +176,7 @@ async function start(){
    return
   }
   if(k==='Rim'){
-   strong.textContent='糖罐 · 瓶口特写'
+   strong.textContent='肉桂粉罐 · 瓶口特写'
    $('#detail').append(strong,'拖动旋转，查看瓶口顶面与下方透明卷边。')
    return
   }
@@ -241,7 +241,7 @@ async function start(){
     }
    }
    if(show&&k==='Bread')select.add(new Option('面包片 · 反向特写','BreadReverse'))
-   if(k==='Sugar')select.add(new Option('糖罐 · 瓶口特写','Rim'))
+   if(k==='Sugar')select.add(new Option('肉桂粉罐 · 瓶口特写','Rim'))
   }
   arrows.visible=view==='sun'
   ctrl?.dispose()
