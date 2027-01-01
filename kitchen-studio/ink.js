@@ -3,7 +3,7 @@ import {brush} from './brush.js'
 import {focusFalloff} from './joinery.js'
 import {penFit,objectStroke,sliceStrokes} from './outlines.js'
 import * as T from 'three'
-export function makeInk(renderer,focus,pixel,tea){
+export function makeInk(renderer,focus,pixel,tea,lightTime){
  const rt=new T.WebGLRenderTarget(1,1,{count:4,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  // Two independent coverages survive alpha blending and 4x MSAA. The
  // opaque depth texture alone cannot locate the shoulder of an empty jar.
@@ -17,9 +17,28 @@ export function makeInk(renderer,focus,pixel,tea){
  shapes.minFilter=shapes.magFilter=T.LinearFilter
  const u={shapes:{value:shapes},vessels:{value:vessels},paper:{value:rt.textures[0]},form:{value:rt.textures[1]},zbuf:{value:rt.depthTexture},d:{value:new T.Vector2()},pixel,focus,aperture:{value:1},persp:{value:0},ray:{value:new T.Vector3()},inv:{value:new T.Matrix4()}}
  const vertexShader='varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}'
+ // Extract the bright paint before drawing ink. Use a separate half-size
+ // pyramid so depth, silhouettes and the fixed reference stay unfiltered.
+ const halo=new T.WebGLRenderTarget(1,1,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ u.ddTime=lightTime
+ u.halo={value:halo.texture}
+ const lights=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  vertexShader,depthTest:false,depthWrite:false,uniforms:{paper:u.paper,d:u.d},
+  fragmentShader:`
+   varying vec2 p;uniform sampler2D paper;uniform vec2 d;
+   vec3 bright(vec2 uv){
+    vec4 c=texture2D(paper,uv);
+    return c.rgb*smoothstep(.39,.87,dot(c.rgb,vec3(.38,.54,.08)))*c.a;
+   }
+   void main(){
+    vec2 a=d*.5,b=vec2(a.x,-a.y);
+    gl_FragColor=vec4(.25*(bright(p+a)+bright(p-a)+bright(p+b)+bright(p-b)),1.);
+   }`
+ }))
+ lights.frustumCulled=false
  const fragmentShader=`
  varying vec2 p;uniform sampler2D paper,form,zbuf,vessels;uniform vec2 d;uniform float focus,persp,pixel,aperture;
- uniform vec3 ray;uniform mat4 inv;
+ uniform vec3 ray;uniform mat4 inv;uniform sampler2D halo;uniform vec4 ddTime;
  float dep(vec2 v){float s=texture2D(zbuf,v).r;return mix(.01+39.99*s,.4/(40.-39.99*s),persp);}
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+33.33);return fract((p.x+p.y)*p.z);}
  vec2 ids(vec2 q){return texture2D(vessels,q).rg;}
@@ -73,6 +92,12 @@ export function makeInk(renderer,focus,pixel,tea){
     sum+=qcol.rgb*wt;count+=qcol.a*wt;
    }
    col=sum/count;
+  }
+  if(ddTime.x>=0.){
+    float level=max(0.,log2(.006/d.y));
+    vec3 glow=.54*textureLod(halo,p,level).rgb+.46*textureLod(halo,p,level+2.).rgb;
+    vec3 warmth=mix(vec3(1.,.88,.72),vec3(1.,.56,.36),ddTime.y);
+    col+=(1.-clamp(col,0.,1.))*glow*warmth*(.22+.47*ddTime.y+.24*ddTime.w);
   }
   // Do not superimpose the older depth contour on the fitted silhouette.
   float scale=clamp(1./(800.*d.y),.74,1.75);
@@ -153,6 +178,10 @@ export function makeInk(renderer,focus,pixel,tea){
   u.inv.value.copy(cam.matrixWorld)
   u.pixel.value=(cam.isPerspectiveCamera?2*f*Math.tan(cam.fov*Math.PI/360):cam.top-cam.bottom)/h/cam.zoom
   rt.setSize(w,h);renderer.setRenderTarget(rt);renderer.render(scene,cam)
+  if(lightTime.value.x>=0){
+   halo.setSize(Math.ceil(w/2),Math.ceil(h/2))
+   renderer.setRenderTarget(halo);renderer.render(lights,flat)
+  }
   renderer.setRenderTarget(null);renderer.render(screen,flat)
   steam(cam,u.pixel.value)
  }

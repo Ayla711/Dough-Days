@@ -33,10 +33,13 @@ function solar(date,zone){
  const altitude=asin(max(-1,min(1,up)))/rad,azimuth=(atan2(east,-south)/rad+360)%360
  // The window faces 145 degrees clockwise from geographic north.
  const yaw=35*rad,x=south*sin(yaw)-east*cos(yaw),front=south*cos(yaw)+east*sin(yaw)
- const day=smooth(-7,11,altitude),gold=smooth(-8,3,altitude)*(1-smooth(5,32,altitude))
+ // Overlapping lobes keep the coloured afterglow after direct light ends.
+ const day=smooth(-6,16,altitude),gold=smooth(-8,2,altitude)*(1-smooth(3,27,altitude))
+ const violet=smooth(-16,-5,altitude)*(1-smooth(-4,11,altitude))
+ const west=smooth(-.68,.68,sin(h))
  const direct=smooth(5,14,altitude)*smooth(0,.24,front)
- const lamp=1-smooth(-6,4,altitude)
- return {city,latitude,longitude,altitude,azimuth,minutes,day,gold,direct,lamp,
+ const lamp=1-smooth(-9,2,altitude)
+ return {city,latitude,longitude,altitude,azimuth,minutes,day,gold,direct,lamp,violet,west,
    sun:[x,up,-front],morning:sin(h)<0}
 }
 module.exports={solar}

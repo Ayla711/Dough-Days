@@ -107,6 +107,9 @@ async function checkServingGap(bytes){
   const q=at(month,h)
   assert(Math.abs(Math.hypot(...q.sun)-1)<1e-8)
   if(q.altitude<=0)assert.equal(q.direct,0)
+  for(const t of [q.west,q.violet,q.gold,q.lamp,q.day,q.direct])assert(t>=0&&t<=1)
+  if(q.altitude < -16 || q.altitude > 11)assert.equal(q.violet,0)
+  if(q.altitude > -6 && q.altitude < -3)assert(q.violet>.95)
  }
  const kinds=Object.keys(bits)
  assert.deepEqual([Object.keys(flours).length,Object.keys(pastes).length,kinds.length],[6,10,7])
@@ -636,7 +639,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.44, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.45, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')
