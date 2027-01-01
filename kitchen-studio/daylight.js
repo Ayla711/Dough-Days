@@ -53,8 +53,8 @@ export const atmosphere=`
  if(ddTime.x>=0.){
    float day=ddTime.x,gold=ddTime.y,beam=ddTime.z,lamp=ddTime.w;
    float violet=twilight.x, west=twilight.y;
-   vec3 apricot=mix(vec3(1.52,.82,.36),vec3(1.63,.48,.18),west);
-   vec3 lilac=mix(vec3(.33,.36,1.06),vec3(.51,.19,.91),west);
+   vec3 apricot=mix(vec3(1.64,1.03,.42),vec3(1.92,.74,.185),west);
+   vec3 lilac=mix(vec3(.33,.36,1.06),vec3(.42,.24,1.17),west);
    #ifdef SKY
     float skyH=smoothstep(.95,3.28,pos.y);
     vec3 night=mix(vec3(.084,.102,.36),vec3(.012,.016,.096),skyH);
@@ -69,7 +69,11 @@ export const atmosphere=`
     vec2 delta=pos.xz-vec2(mix(-.16,.66,west),-.38);
     float reach=exp(-1.48*delta.y*delta.y-.76*delta.x*delta.x);
     float facingGlass=clamp(.51+.42*N.y-.46*N.z+.28*N.x*(2.*west-1.),0.,1.);
-    float bounce=reach*facingGlass;
+    // Broad oblique falloff from the open sky above the sill. Keep this
+    // diffuse even when the solar disc itself is hidden behind the wall.
+    float sweep=pos.z+(.5-west)*pos.x*1.58-.72*(pos.y-.9);
+    float wash=1.-smoothstep(-.26,.28,sweep);
+    float bounce=sqrt(reach)*facingGlass*(.28+.72*wash);
     float key=ddLight*smoothstep(-.035,.39,ndl);
     float cool=(1.-key)*(.37+.63*smoothstep(-.28,.39,pos.z+.15*delta.x));
     vec2 localLamp=pos.xz-vec2(.13,.12);
@@ -81,16 +85,17 @@ export const atmosphere=`
     vec3 skyInk=lum*vec3(.13,.09,.47);
     vec3 daylightTint=mix(vec3(.77,.84,1.16),vec3(1.13,1.04,.94),key);
     vec3 lit=pigment*daylightTint+skyInk*cool*.49;
-    vec3 night=pigment*vec3(.064,.081,.27)+skyInk*(.19+.42*bounce);
-    night+=pool*lamp*(.14+.86*key)*pigment*vec3(.73,.39,.092);
+    vec3 night=pigment*vec3(.055,.074,.18)+skyInk*(.15+.55*bounce);
+    night+=pool*lamp*(.14+.86*key)*pigment*vec3(.69,.46,.095);
     vec3 colour=mix(night,lit,day);
-    vec3 blueHour=pigment*(lilac*.52)+lum*lilac*(.22+.23*cool);
-    blueHour+=pigment*apricot*(.11*bounce+.29*lamp*pool*key);
+    vec3 blueHour=pigment*(lilac*.35)+lum*lilac*(.17+.24*cool);
+    blueHour+=pigment*apricot*(.18*bounce+.36*lamp*pool*key);
     colour=mix(colour,blueHour,violet*.88);
-    float warmth=clamp(.12+.7*bounce+.51*beam*key-.27*cool,0.,1.);
-    vec3 violetShade=pigment*vec3(.44,.32,.71)+lum*lilac*.55;
+    float warmth=smoothstep(.06,.68,bounce+.53*beam*key-.06*cool);
+    vec3 violetShade=pigment*vec3(.265,.31,.59)+lum*lilac*.63;
     vec3 sunset=mix(violetShade,pigment*apricot,warmth);
-    sunset+=lum*vec3(.32,.075,.045)*bounce*(1.-warmth);
+    // Peach light between the two hues avoids a muddy midpoint.
+    sunset+=lum*vec3(.57,.122,.02)*(4.*warmth*(1.-warmth));
     colour=mix(colour,sunset,gold*(.83+.17*day));
     // Keep the material's value breaks and reserve cream for bright glints.
     colour+=smoothstep(.67,1.,lum)*gold*vec3(.12,.095,.064);
