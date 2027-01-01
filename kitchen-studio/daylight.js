@@ -47,6 +47,17 @@ export function daylight(change){
  sync()
 }
 
+// Restore a share of the original pigment under neutral light at the
+// same luminance. The two twilight lobes overlap, so do this only once.
+export const softenTwilight=`
+ vec3 softenTwilight(vec3 lit,vec3 base,float weight){
+   const vec3 luma=vec3(.2126,.7152,.0722);
+   float value=dot(lit,luma);
+   vec3 neutral=base*(value/max(.00001,dot(base,luma)));
+   return mix(lit,mix(neutral,vec3(value),.32),.26*weight);
+ }
+`
+
 // The direct sun, indirect skylight and indoor light have separate colour
 // responses. Work on linear pigment, before the common contour pass.
 export const atmosphere=`
@@ -63,6 +74,7 @@ export const atmosphere=`
     dusk=mix(dusk,lilac,smoothstep(.32,1.,skyH));
     outgoingLight=mix(mix(night,noon,day),dusk,gold);
     outgoingLight=mix(outgoingLight,mix(vec3(.8,.19,.31),lilac*.43,skyH),violet*.74);
+    outgoingLight=softenTwilight(outgoingLight,vec3(1.),.65*max(gold,violet));
    #else
     // Two gradients in the kitchen's coordinates. Low sun rakes across
     // the sill from east to west, and faces turned away catch the sky.
@@ -99,7 +111,7 @@ export const atmosphere=`
     colour=mix(colour,sunset,gold*(.83+.17*day));
     // Keep the material's value breaks and reserve cream for bright glints.
     colour+=smoothstep(.67,1.,lum)*gold*vec3(.12,.095,.064);
-    outgoingLight=colour;
+    outgoingLight=softenTwilight(colour,pigment,max(gold,violet));
    #endif
  }
 `

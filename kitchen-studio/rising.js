@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {softenTwilight} from './daylight.js'
 import {proof,crossSection,noise} from './lamination.cjs'
 import {flours} from './batch.cjs'
 import {ribbon,piece} from './cutFill.js'
@@ -96,6 +97,7 @@ function makeSection(scene,lightTime,twilight){
   vertexShader:`varying vec2 p;
    void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec2 p;uniform sampler2D cap;uniform vec4 ddTime;uniform vec2 twilight;
+   ${softenTwilight}
    layout(location=1) out highp vec4 geom;
    layout(location=2) out highp vec4 vessel;
    layout(location=3) out highp vec4 shape;
@@ -104,7 +106,8 @@ function makeSection(scene,lightTime,twilight){
     if(ddTime.x>=0.){
      vec3 base=mix(vec3(.07,.09,.32)+ddTime.w*vec3(.44,.21,.045),vec3(.93,.97,1.12),ddTime.x);
      base=mix(base,vec3(.45,.25,.72),.65*twilight.x);
-     c.rgb*=mix(base,vec3(1.18,.65,.52),ddTime.y*(.34+.32*p.y));
+     vec3 lit=c.rgb*mix(base,vec3(1.18,.65,.52),ddTime.y*(.34+.32*p.y));
+     c.rgb=softenTwilight(lit,c.rgb,max(ddTime.y,twilight.x));
     }
     gl_FragColor=vec4(c.rgb,1.);
     geom=vec4(.5,.5,.65,.24);vessel=vec4(0.,0.,0.,1.);shape=vec4(0.);

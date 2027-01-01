@@ -1,4 +1,4 @@
-import {atmosphere} from './daylight.js'
+import {atmosphere,softenTwilight} from './daylight.js'
 import {miseShader} from './mise.js'
 import {strawberryPaint,sculptSkin} from './berry.js'
 import {finishing} from './finishing.js'
@@ -271,6 +271,7 @@ export function paint(gltf,meta,scene,renderer){
       ${surfaceTools}
       ${timberMotion}
       ${pen}
+      ${softenTwilight}
       uniform vec4 ddTime;uniform vec2 twilight;
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind,bran,flavoured;
