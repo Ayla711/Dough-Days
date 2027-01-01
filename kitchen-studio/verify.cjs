@@ -565,6 +565,21 @@ async function checkServingGap(bytes){
  assert.equal(await p.getAttribute('#clockAuto','aria-pressed'),'true')
  assert(!new URL(p.url()).searchParams.has('time'))
  console.log('Manual time and return to device clock OK')
+ await p.click('[data-part="Window"]')
+ await frame('all','rise','Window')
+ await p.locator('#clockTime').fill('720')
+ const viewsBySeason=[]
+ for(const season of ['spring','summer','autumn','winter']){
+   await p.selectOption('#season',season)
+   await p.waitForSelector('canvas[data-season="'+season+'"]')
+   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+   const shot=await swatch()
+   for(const other of viewsBySeason){
+     assert(shot.filter((v,i)=>i%4!==3&&Math.abs(v-other[i])>15).length>400,'Window failed to change for '+season)
+   }
+   viewsBySeason.push(shot)
+ }
+ console.log('Four distinct window views rendered')
  await p.setViewportSize({width:390,height:844})
  gallery=true
  await p.goto(local('ink.html')+'#Camomile')
@@ -666,7 +681,7 @@ async function checkServingGap(bytes){
  }
  assert(await p.locator('#overlay').isHidden())
  assert(await p.locator('#full').evaluate(el=>!el.inert))
- console.log('14.6 to 15.28 comparisons with 15.52, keyboard and mobile OK')
+ console.log('14.6 to 15.28 comparisons with 15.53, keyboard and mobile OK')
  const photos=await p.evaluate(async()=>Promise.all(Array.from(document.querySelectorAll('#roll img'),async img=>{img.loading='eager';await img.decode();return img.naturalWidth+'×'+img.naturalHeight})))
  assert(photos.every(s=>s==='1200×800'))
  await p.click('#overview')

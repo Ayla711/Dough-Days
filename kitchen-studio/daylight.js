@@ -26,7 +26,8 @@ export function daylight(change){
   input.setAttribute('aria-valuetext',clock(q.minutes))
   auto.setAttribute('aria-pressed',String(!fixed&&!season.value&&minute===null))
   note.textContent=fixed?'固定参考光 · 高度 50°':q.city+'估算 · 高度 '+Math.round(q.altitude)+'° · 方位 '+Math.round(q.azimuth)%360+'°'
-  change(fixed?null:q)
+  const byMonth=['winter','spring','summer','autumn'][Math.floor((now.getMonth()+1)%12/3)]
+  change(fixed?null:q,season.value||(fixed?'spring':byMonth))
  }
  function save(){
   if(location.protocol==='file:')return
@@ -79,17 +80,6 @@ export const atmosphere=`
    float violet=twilight.x, west=twilight.y;
    vec3 apricot=mix(vec3(1.64,1.03,.42),vec3(1.92,.74,.185),west);
    vec3 lilac=mix(vec3(.33,.36,1.06),vec3(.42,.24,1.17),west);
-   #ifdef SKY
-    float skyH=smoothstep(.95,3.28,pos.y);
-    vec3 night=mix(vec3(.084,.102,.36),vec3(.012,.016,.096),skyH);
-    vec3 noon=mix(vec3(1.18,1.08,.89),vec3(.33,.69,1.18),skyH);
-    vec3 dusk=mix(apricot,vec3(.89,.29,.49),smoothstep(.03,.45,skyH));
-    dusk=mix(dusk,lilac,smoothstep(.32,1.,skyH));
-    outgoingLight=mix(mix(night,noon,day),dusk,gold);
-    outgoingLight=mix(outgoingLight,mix(vec3(.8,.19,.31),lilac*.43,skyH),violet*.74);
-    outgoingLight=softenTwilight(outgoingLight,vec3(1.),.65*max(gold,violet));
-    outgoingLight=skyBounce(outgoingLight,twilight.z);
-   #else
     // Two gradients in the kitchen's coordinates. Low sun rakes across
     // the sill from east to west, and faces turned away catch the sky.
     vec2 delta=pos.xz-vec2(mix(-.16,.66,west),-.38);
@@ -128,6 +118,5 @@ export const atmosphere=`
     outgoingLight=softenTwilight(colour,pigment,max(gold,violet));
     float diffuseFill=twilight.z*(.89+.46*bounce-.33*key);
     outgoingLight=skyBounce(outgoingLight,diffuseFill);
-   #endif
  }
 `

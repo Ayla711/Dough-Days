@@ -2,7 +2,7 @@
 // stay attached to the counter when the viewer moves or refocuses.
 // In classic mode Three binds a comparison sampler and handles PCF itself.
 export const windowFilter = `
-#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_BASIC) && !defined(SKY) && !defined(CLEAR_WALL)
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_BASIC) && !defined(CLEAR_WALL)
  #define DD_WINDOW_LIGHT
  uniform vec2 shadowSpan; // width and depth of the sun frustum in metres
 

@@ -1,3 +1,4 @@
+import {neighbourhood} from './neighbourhood.js'
 import {atmosphere,softenTwilight} from './daylight.js'
 import {miseShader} from './mise.js'
 import {strawberryPaint,sculptSkin} from './berry.js'
@@ -25,8 +26,15 @@ export function paint(gltf,meta,scene,renderer){
   return {slice:i+1,lift,flat:lift.clone().invert(),powdered:{value:0}}
  })
  const identity=new T.Matrix4()
+ const exterior=neighbourhood(u)
  gltf.scene.updateMatrixWorld(true)
  for(const id of Object.keys(meta.parts)){
+  if(id==='Vista'){
+   groups[id]=exterior.pane
+   scene.add(exterior.pane)
+   bounds[id]=new T.Box3().setFromObject(exterior.pane)
+   continue
+  }
   const key=id==='PinServe'?'Pin':id
   const source=gltf.scene.getObjectByName(id)
   // Batches store world-space vertices. Recover the object's local space
@@ -145,7 +153,6 @@ export function paint(gltf,meta,scene,renderer){
    if(key==='Linen'||name==='tex_kneading')defs.GROUND=1
    if(name==='tex_kneading'||name==='tex_maple')defs.COUNTER=1
    if(name==='tex_maple')defs.SIDE=1
-   if(key==='Vista')defs.SKY=1
    if(glass)defs.CLEAR_WALL=1
    if(key==='Sugar'||key==='Salt')defs.PANTRY=1
    if(/^tex_tag/.test(name))defs.TAG=1
@@ -478,9 +485,6 @@ export function paint(gltf,meta,scene,renderer){
        col+=glint*amber*(.22+.78*flake)*(.37+.63*light);
        edge=.79;
      #endif
-     #ifdef SKY
-       col=vec3(1.1,.96,.78);
-     #endif
      ${rawDough}
      ${miseShader}
      ${casserole}
@@ -607,7 +611,7 @@ export function paint(gltf,meta,scene,renderer){
    if(flake)mesh.userData.flake=true
    if(finish){mesh.userData.finish=finish;mesh.userData.finishId=finishId(finish,frame.slice);mesh.visible=false}
    if(defs.PANTRY||defs.BUTTER||defs.CAST_LID||profile||joint)mesh.onBeforeRender=()=>{u.sheetScale.value=renderer.domElement.height/800}
-   mesh.castShadow=key!=='Vista'&&!defs.TRANSFER&&!clear&&!name.startsWith('tex_tag_')
+   mesh.castShadow=!defs.TRANSFER&&!clear&&!name.startsWith('tex_tag_')
    mesh.receiveShadow=true;mesh.userData.key=id;group.add(mesh)
   }
   scene.add(group);groups[id]=group;bounds[id]=new T.Box3().setFromObject(group)
@@ -619,7 +623,8 @@ export function paint(gltf,meta,scene,renderer){
  u.pressShade={value:null}
  const contact=servingOcclusion(groups.Tartine,bounds.Plate,sunRay)
  u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
- function setLight(q){
+ function setLight(q,season){
+  exterior.setSeason(season)
   const before=sunRay.clone()
   if(q){
    // Below the sill and behind the wall a soft indoor key takes over.
