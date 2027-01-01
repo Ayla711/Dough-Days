@@ -69,9 +69,8 @@ export const decorate = `
     vec3 glaze=mix(teal,vec3(.011,.077,.081),.5+.5*crest)*(.66+.5*light);
     col=mix(col,glaze,clamp(pigment*max(transfer,lip),0.,.97));
     col=mix(col,ironGold,.82*max(berry*stroke,stripe(b-149.3,.51,pixelMm)*smoothstep(20.,22.,h)));
-    vec2 under=mat2(.9934,.11475,-.11475,.9934)*q;
-    float contact=max(-48.-under.y,(length((under-vec2(-5.,-42.))*vec2(.89,1.))-99.));
-    col*=1.-.14*stripe(r-120.,2.,2.)-.42*(1.-smoothstep(-.35,6.,contact));
+    // The glaze follows the rim only. The visible food casts its own shadows.
+    col*=1.-.14*stripe(r-120.,2.,2.);
     col+=vec3(1.,.89,.65)*(.5*glimmer+.19*gleam)*smoothstep(118.,146.,r);
     col=etch(col,vec3(.08,.035,.02),nib(h-18.,.81)*smoothstep(149.,151.,b)*.76);
   #endif
