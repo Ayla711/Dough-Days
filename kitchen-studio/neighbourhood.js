@@ -128,13 +128,16 @@ const fragmentShader=`
   diffuse*=mix(vec3(.81,.90,1.),vec3(.43,.63,.61),ddWeather.y);
   diffuse+=ddWeather.z*vec3(.065,.064,.056);
   diffuse=mix(diffuse,mist,(.06+.28*haze)*(.64+.36*max(ddWeather.y,ddWeather.z)));
+  // Let the warmer pigments of petals and autumn leaves show through rain.
+  diffuse+=ddWeather.y*max(0.,a.r-a.g)*vec3(.26,.03,.037);
   lit=mix(lit,diffuse,ddWeather.x);
   midnight=mix(midnight,midnight*.84+mist*(.025+haze*.099),ddWeather.x);
   vec3 col=mix(midnight,lit,daylight);
   col=mix(col,sunset,gold*.91);
   col=mix(col,blueHour,violet*.65);
   float shop=cafe(p);
-  float pane=shop*(1.-smoothstep(.34,.85,a.g-a.b));
+  float screenLeaves=smoothstep(.018,.105,a.g-a.r)+smoothstep(.035,.20,a.r-a.g);
+  float pane=shop*(1.-clamp(screenLeaves,0.,1.)*(1.-smoothstep(515.,571.,p.y)));
   float warm=max(night,.37*ddWeather.y+.15*ddWeather.z);
   float glassValue=clamp(lum*1.72+.14,.0,1.);
   vec3 lamp=vec3(1.,.70,.36)*glassValue;
@@ -148,8 +151,9 @@ const fragmentShader=`
    // trunks, awning posts and the roof of the car.
    float puddle=.52+.18*sin(p.y*1.34+.07*p.x)+.2*sin(p.y*.51+.055*p.x);
    float wobble=6.*sin(p.y*1.18)+3.*cos(.73*p.y);
-   float reflection=band(61.,202.,p.x+wobble)*(1.-smoothstep(4.,74.,p.y-start));
-   col+=pavement*puddle*(vec3(.17,.23,.22)*(.34+.66*daylight)
+   float reflection=smoothstep(50.,92.,p.x+wobble)*(1.-smoothstep(160.,238.,p.x+wobble));
+   reflection*=1.-smoothstep(4.,74.,p.y-start);
+   col+=pavement*puddle*(vec3(.132,.18,.171)*(.34+.66*daylight)
                          +reflection*vec3(.46,.285,.094)*warm);
   }
   // A small grazing reflection connects the glass to the warm kitchen.

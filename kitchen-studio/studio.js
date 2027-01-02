@@ -344,7 +344,7 @@ async function start(){
   }
   if(hit){const k=hit.object.userData.key;if(k!=='Vista')describe(k==='PotLid'?'Pot':k)}
  })
- meta.parts.Window.desc='从树冠下望向街口。可切换季节和天气，入夜后街边的店铺会亮灯。'
+ meta.parts.Window.info='从树冠下望向街口。可切换季节和天气，入夜后街边的店铺会亮灯。'
  daylight((q,season,weather)=>{
   setLight(q,season,weather)
   canvas.dataset.weather=weather

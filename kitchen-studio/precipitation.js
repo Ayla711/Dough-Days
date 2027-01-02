@@ -29,15 +29,15 @@ export function precipitation(depth,ddWeather,lightTime,time){
     float y=.5-fract(age);
     float x=fract(seed.x+floor(age)*.618034)-.5;
     x+=snow*.042*sin(time*.96+seed.x*22.)+.028*y;
-    float radius=.00092+.00165*nearLayer;
-    float lengthY=.013+nearLayer*.078+.026*seed.w;
+    float radius=.00128+.00198*nearLayer;
+    float lengthY=.019+nearLayer*.095+.034*seed.w;
     // Short beads alternate with long, thin, brush-tapered rain.
-    if(seed.w<.29)lengthY*=.26;
-    vec2 size=mix(vec2(radius,lengthY),vec2(radius*2.85),snow);
-    local=vec2(x*1.27,y*1.39)+position.xy*size;
+    if(seed.w<.29){lengthY*=.17;radius*=1.44;}
+    vec2 size=mix(vec2(radius,lengthY),vec2(radius*2.47),snow);
+    local=vec2(x*1.27,y*1.5)+position.xy*size;
     local.x+=position.y*size.y*.024*(1.-snow);
     mark=position.xy;
-    strength=(.36+.56*nearLayer)*(.76+.24*seed.w);
+    strength=(.44+.54*nearLayer)*(.76+.24*seed.w);
     vec3 world=vec3(.6045+local.x,1.691+local.y,-.401+nearLayer*.018);
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
    }`,
@@ -52,7 +52,8 @@ export function precipitation(depth,ddWeather,lightTime,time){
     if(abs(local.x)>.599||abs(local.y)>.585)discard;
     if(gl_FragCoord.z>=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r)discard;
     float t=mark.y*.5+.5;
-    float stroke=abs(mark.x)-mix(.79,.17,t);
+    float nib=mix(.82,.24,t)*sqrt(smoothstep(0.,.14,t));
+    float stroke=abs(mark.x)-nib;
     float aa=clamp(fwidth(stroke)*.52,.06,.74);
     float rain=(1.-smoothstep(-aa,aa,stroke))*smoothstep(.0,.055,t)*(1.-smoothstep(.49,1.,t));
     float snow=1.-smoothstep(.36,1.,length(mark));
