@@ -54,7 +54,7 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [street,meta,source]=await Promise.all([loadStreet(),fetch('scene.json?v=1555').then(r=>r.json()),data||fetch('stages.glb?v=1555').then(r=>r.arrayBuffer())])
+ const [street,meta,source]=await Promise.all([loadStreet(),fetch('scene.json?v=1556').then(r=>r.json()),data||fetch('stages.glb?v=1556').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
  const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,setLight,ddWeather,lightTime,twilight,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer,street),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point),lightTime,ddWeather)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)

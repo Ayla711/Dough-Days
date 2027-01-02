@@ -15,7 +15,7 @@ const studies={
  dusk:['winter','clear',992],night:['winter','clear',1290],nightRain:['summer','rain',1290]
 }
 const shots=seasons?Object.keys(studies):process.argv.length>2?process.argv.slice(2):fs.readFileSync('views.txt','utf8').trim().split(/\s+/)
-const out=process.env.OUT||(seasons?'preview/seasons-1555/':'studio/views/')
+const out=process.env.OUT||(seasons?'preview/seasons-1556/':'studio/views/')
 fs.mkdirSync(out,{recursive:true})
 const {recipes,fillings}=require('./menu.cjs')
 const route=name=>{if(seasons)return '#stage=rise&part=Window';if(fillings[name])return fillings[name][1];let [k,s='rise']=name.split('-');if(k!=='C'&&recipes[k])return '#stage=serve&view=C&recipe='+k;return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}

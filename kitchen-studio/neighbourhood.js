@@ -67,7 +67,7 @@ const fragmentShader=`
  uniform vec2 tile;
  uniform vec4 ddTime;
  uniform vec3 twilight,ddWeather;
- varying float distanceOut;
+ varying float distanceOut,focusGap;
  uniform vec3 ray;
  varying vec2 paper;
  varying vec3 relief;
@@ -75,24 +75,41 @@ const fragmentShader=`
 
  // Filter within a single season even at the smallest overview zoom.
  vec3 pigment(vec2 p,float level){
-  float pad=2.+exp2(level);
+  float pad=2.+exp2(ceil(level));
   return textureLod(art,(tile+clamp(p,vec2(pad),vec2(627.-pad)))/1254.,level).rgb;
+ }
+ // One continuous footprint in art pixels. The mip covers the gaps
+ // between taps. Filter only the exterior, never the frame or kitchen.
+ vec3 defocused(vec2 p,float level,float radius){
+  vec2 x=vec2(radius,0.), y=vec2(0.,radius);
+  vec3 nearRing=pigment(p+x,level)+pigment(p-x,level)
+               +pigment(p+y,level)+pigment(p-y,level);
+  vec3 corners=pigment(p+x+y,level)+pigment(p-x+y,level)
+              +pigment(p+x-y,level)+pigment(p-x-y,level);
+  vec3 farRing=pigment(p+2.*x,level)+pigment(p-2.*x,level)
+              +pigment(p+2.*y,level)+pigment(p-2.*y,level);
+  return .16*pigment(p,level)+.115*nearRing+.07*corners+.025*farRing;
  }
  float lightness(vec3 c){return dot(c,vec3(.26,.63,.11));}
  // Perspective-aligned shop panes. The leadings belong in front of the
  // light, and only the street below the sill can catch a wet reflection.
- float band(float a,float b,float v){
-  return smoothstep(a-1.,a+1.,v)*(1.-smoothstep(b-1.,b+1.,v));
+ float band(float a,float b,float v,float feather){
+  return smoothstep(a-feather,a+feather,v)*(1.-smoothstep(b-feather,b+feather,v));
  }
- float cafe(vec2 p){
-  float pane=band(17.,51.,p.x)+band(71.,94.,p.x)+band(107.,138.,p.x)
-            +band(154.,169.,p.x)+band(180.,195.,p.x);
-  return pane*band(502.-.13*p.x,619.-.29*p.x,p.y);
+ float cafe(vec2 p,float feather){
+  float pane=band(17.,51.,p.x,feather)+band(71.,94.,p.x,feather)+band(107.,138.,p.x,feather)
+            +band(154.,169.,p.x,feather)+band(180.,195.,p.x,feather);
+  return pane*band(502.-.13*p.x,619.-.29*p.x,p.y,feather);
  }
  void main(){
   vec2 p=paper;
-  float level=clamp(log2(max(1.,max(length(dFdx(p)),length(dFdy(p))))),0.,5.);
-  vec3 a=pigment(p,level);
+  // Keep a little softness even in the window study. The further
+  // sidewalk recedes behind the tree when focus moves to the bread.
+  float haze=smoothstep(.022,.071,distanceOut);
+  float radius=mix(2.65,5.65,focusGap)*(1.+.46*haze);
+  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float level=min(log2(max(footprint,1.22*radius)),5.);
+  vec3 a=defocused(p,level,radius);
   vec3 soft=pigment(p,min(level+1.55,5.));
   float lum=lightness(a);
   // Fine, broken dark strokes on the shadow side of changes in material.
@@ -103,7 +120,7 @@ const fragmentShader=`
   float sky=smoothstep(.05,.23,a.b-a.r)*(1.-smoothstep(72.,160.,p.y));
   float shadow=smoothstep(.29,.91,lum);
   vec3 ink=vec3(.115,.084,.093);
-  a=mix(a,ink,edge*.31*(1.-sky));
+  a=mix(a,ink,edge*.13*(1.-sky));
   vec3 lit=a*mix(vec3(.95,.98,1.04),vec3(1.03,1.,.93),shadow);
   // Use the same direction as the indoor key on the projecting edges.
   float rake=dot(normalize(relief)-vec3(0.,0.,1.),ray);
@@ -120,7 +137,6 @@ const fragmentShader=`
   midnight+=vec3(.04,.077,.19)*sky;
   // Overcast skies turn off the hard dappled key first. Keep a readable
   // silhouette in front of a muted green field of rain, or blue snow haze.
-  float haze=smoothstep(.022,.071,distanceOut);
   vec3 mist=mix(vec3(.61,.68,.75),vec3(.39,.54,.51),ddWeather.y);
   mist=mix(mist,vec3(.79,.83,.89),ddWeather.z);
   vec3 diffuse=mix(a,soft,.20+.23*haze);
@@ -135,7 +151,7 @@ const fragmentShader=`
   vec3 col=mix(midnight,lit,daylight);
   col=mix(col,sunset,gold*.91);
   col=mix(col,blueHour,violet*.65);
-  float shop=cafe(p);
+  float shop=cafe(p,1.6*radius);
   float screenLeaves=smoothstep(.018,.105,a.g-a.r)+smoothstep(.035,.20,a.r-a.g);
   float pane=shop*(1.-clamp(screenLeaves,0.,1.)*(1.-smoothstep(515.,571.,p.y)));
   float warm=max(night,.37*ddWeather.y+.15*ddWeather.z);
@@ -146,11 +162,11 @@ const fragmentShader=`
   col+=warm*vec3(.19,.094,.027)*exp(-dot(delta,delta));
   if(ddWeather.y>.5){
    float start=max(522.-.105*p.x,622.-.29*p.x);
-   float pavement=smoothstep(start-1.,start+2.,p.y)*smoothstep(.028,.042,distanceOut);
+   float pavement=smoothstep(start-radius,start+radius,p.y)*smoothstep(.028,.042,distanceOut);
    // Broken streaks of sky and shop light on asphalt. Stop at the tree
    // trunks, awning posts and the roof of the car.
-   float puddle=.52+.18*sin(p.y*1.34+.07*p.x)+.2*sin(p.y*.51+.055*p.x);
-   float wobble=6.*sin(p.y*1.18)+3.*cos(.73*p.y);
+   float puddle=.52+.10*sin(p.y*.29+.05*p.x)*exp(-.042*radius*radius);
+   float wobble=4.*sin(p.y*.21)+2.*cos(.13*p.y);
    float reflection=smoothstep(50.,92.,p.x+wobble)*(1.-smoothstep(160.,238.,p.x+wobble));
    reflection*=1.-smoothstep(4.,74.,p.y-start);
    col+=pavement*puddle*(vec3(.132,.18,.171)*(.34+.66*daylight)
@@ -174,16 +190,21 @@ export async function loadStreet(){
 export function neighbourhood(light,art){
  const tile=new T.Vector2()
  const mat=new T.ShaderMaterial({
-  uniforms:{art:{value:art},tile:{value:tile},ddTime:light.ddTime,twilight:light.twilight,ray:light.ray,ddWeather:light.ddWeather},
+  uniforms:{focus:light.focus,art:{value:art},tile:{value:tile},ddTime:light.ddTime,twilight:light.twilight,ray:light.ray,ddWeather:light.ddWeather},
   vertexShader:`
+   uniform float focus;
    varying vec2 paper;
    varying vec3 eye;
    varying vec3 relief;
-   varying float distanceOut;
+   varying float distanceOut,focusGap;
    void main(){
     paper=vec2(uv.x,1.-uv.y)*627.;
     relief=normal;
     distanceOut=-position.z;
+    // Positive view depth beyond the focal plane, in metres. Drive the
+    // whole pane from its centre so an oblique view has no sharp stripe.
+    float paneDepth=-modelViewMatrix[3].z;
+    focusGap=smoothstep(.12,.72,paneDepth-focus);
     vec4 world=modelMatrix*vec4(position,1.);
     eye=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):cameraPosition-world.xyz;
     gl_Position=projectionMatrix*viewMatrix*world;

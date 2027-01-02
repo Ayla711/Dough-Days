@@ -54,10 +54,10 @@ export function precipitation(depth,ddWeather,lightTime,time){
     float t=mark.y*.5+.5;
     float nib=mix(.82,.24,t)*sqrt(smoothstep(0.,.14,t));
     float stroke=abs(mark.x)-nib;
-    float aa=clamp(fwidth(stroke)*.52,.06,.74);
+    float aa=clamp(fwidth(stroke)*.66,.35,.84);
     float rain=(1.-smoothstep(-aa,aa,stroke))*smoothstep(.0,.055,t)*(1.-smoothstep(.49,1.,t));
-    float snow=1.-smoothstep(.36,1.,length(mark));
-    float alpha=strength*mix(rain,snow,ddWeather.z);
+    float snow=1.-smoothstep(.10,1.,length(mark));
+    float alpha=.78*strength*mix(rain,snow,ddWeather.z);
     vec3 glint=mix(vec3(.87,.96,.85),vec3(.995,.99,1.),ddWeather.z);
     gl_FragColor=vec4(glint,alpha*(.72+.28*lightTime.x));
    }`
