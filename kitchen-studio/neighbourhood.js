@@ -106,7 +106,7 @@ const fragmentShader=`
   // Keep a little softness even in the window study. The further
   // sidewalk recedes behind the tree when focus moves to the bread.
   float haze=smoothstep(.022,.071,distanceOut);
-  float radius=mix(2.65,5.65,focusGap)*(1.+.46*haze);
+  float radius=mix(2.15,5.65,focusGap)*(1.+.46*haze);
   float footprint=max(length(dFdx(p)),length(dFdy(p)));
   float level=min(log2(max(footprint,1.22*radius)),5.);
   vec3 a=defocused(p,level,radius);
@@ -175,7 +175,9 @@ const fragmentShader=`
   // A small grazing reflection connects the glass to the warm kitchen.
   float fresnel=pow(1.-max(0.,normalize(eye).z),3.);
   col+=vec3(.041,.032,.023)*fresnel;
-  geom=vec4(.5,.5,.9,0.);vessel=vec4(0.,0.,0.,1.);shape=vec4(0.);
+  // (1,1) lies outside the packed normal disk. The ink pass uses it to
+  // leave the already filtered street alone.
+  geom=vec4(1.,1.,.9,0.);vessel=vec4(0.,0.,0.,1.);shape=vec4(0.);
   gl_FragColor=sRGBTransferEOTF(vec4(clamp(col,0.,1.),1.));
  }
 `

@@ -83,6 +83,10 @@ export function makeInk(renderer,focus,pixel,tea,lightTime,ddWeather){
     vec2 a=slope*inversesqrt(1.+slope*slope);
     occ+=clamp(a.x+a.y-.04,0.,1.)*(1.-smoothstep(.04,.16,max(abs(delta.x),abs(delta.y))));
   }
+  // The street material owns its focus and ink. Its relief is for
+  // parallax only: tracing its depth would draw sharp seams through
+  // blurred foliage. Keep the usual light bloom and foreground strokes.
+  if(c.x>.99 && c.y>.99){ink=0.;occ=0.;blur=0.;}
   col*=1.-vec3(.47,.61,.68)*occ*.102;
   if(blur>.02){
    vec3 sum=col;float count=1.;
