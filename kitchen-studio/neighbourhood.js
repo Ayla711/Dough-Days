@@ -203,10 +203,11 @@ export function neighbourhood(light,art){
     paper=vec2(uv.x,1.-uv.y)*627.;
     relief=normal;
     distanceOut=-position.z;
-    // Positive view depth beyond the focal plane, in metres. Drive the
-    // whole pane from its centre so an oblique view has no sharp stripe.
-    float paneDepth=-modelViewMatrix[3].z;
-    focusGap=smoothstep(.12,.72,paneDepth-focus);
+    // The high window can be closer to an angled camera than the loaf.
+    // Measure from pane centre to the actual orbit target in view space
+    // so the focus stays on the subject when circling the counter.
+    vec3 target=vec3(0.,0.,-focus);
+    focusGap=smoothstep(.20,.95,distance(modelViewMatrix[3].xyz,target));
     vec4 world=modelMatrix*vec4(position,1.);
     eye=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):cameraPosition-world.xyz;
     gl_Position=projectionMatrix*viewMatrix*world;
