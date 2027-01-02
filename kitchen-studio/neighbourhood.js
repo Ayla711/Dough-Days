@@ -66,7 +66,7 @@ const fragmentShader=`
  uniform sampler2D art;
  uniform vec2 tile;
  uniform vec4 ddTime;
- uniform vec3 twilight,cloud;
+ uniform vec3 twilight,ddWeather;
  varying float distanceOut;
  uniform vec3 ray;
  varying vec2 paper;
@@ -121,27 +121,27 @@ const fragmentShader=`
   // Overcast skies turn off the hard dappled key first. Keep a readable
   // silhouette in front of a muted green field of rain, or blue snow haze.
   float haze=smoothstep(.022,.071,distanceOut);
-  vec3 mist=mix(vec3(.61,.68,.75),vec3(.39,.54,.51),cloud.y);
-  mist=mix(mist,vec3(.79,.83,.89),cloud.z);
+  vec3 mist=mix(vec3(.61,.68,.75),vec3(.39,.54,.51),ddWeather.y);
+  mist=mix(mist,vec3(.79,.83,.89),ddWeather.z);
   vec3 diffuse=mix(a,soft,.20+.23*haze);
-  diffuse=mix(diffuse,vec3(lightness(diffuse)),.21+.24*cloud.y);
-  diffuse*=mix(vec3(.81,.90,1.),vec3(.43,.63,.61),cloud.y);
-  diffuse+=cloud.z*vec3(.065,.064,.056);
-  diffuse=mix(diffuse,mist,(.06+.28*haze)*(.64+.36*max(cloud.y,cloud.z)));
-  lit=mix(lit,diffuse,cloud.x);
-  midnight=mix(midnight,midnight*.84+mist*(.025+haze*.099),cloud.x);
+  diffuse=mix(diffuse,vec3(lightness(diffuse)),.21+.24*ddWeather.y);
+  diffuse*=mix(vec3(.81,.90,1.),vec3(.43,.63,.61),ddWeather.y);
+  diffuse+=ddWeather.z*vec3(.065,.064,.056);
+  diffuse=mix(diffuse,mist,(.06+.28*haze)*(.64+.36*max(ddWeather.y,ddWeather.z)));
+  lit=mix(lit,diffuse,ddWeather.x);
+  midnight=mix(midnight,midnight*.84+mist*(.025+haze*.099),ddWeather.x);
   vec3 col=mix(midnight,lit,daylight);
   col=mix(col,sunset,gold*.91);
   col=mix(col,blueHour,violet*.65);
   float shop=cafe(p);
   float pane=shop*(1.-smoothstep(.34,.85,a.g-a.b));
-  float warm=max(night,.37*cloud.y+.15*cloud.z);
+  float warm=max(night,.37*ddWeather.y+.15*ddWeather.z);
   float glassValue=clamp(lum*1.72+.14,.0,1.);
   vec3 lamp=vec3(1.,.70,.36)*glassValue;
   col=mix(col,lamp,warm*pane*.98);
   vec2 delta=(p-vec2(134.,532.))/vec2(97.,73.);
   col+=warm*vec3(.19,.094,.027)*exp(-dot(delta,delta));
-  if(cloud.y>.5){
+  if(ddWeather.y>.5){
    float start=max(522.-.105*p.x,622.-.29*p.x);
    float pavement=smoothstep(start-1.,start+2.,p.y)*smoothstep(.028,.042,distanceOut);
    // Broken streaks of sky and shop light on asphalt. Stop at the tree
@@ -170,7 +170,7 @@ export async function loadStreet(){
 export function neighbourhood(light,art){
  const tile=new T.Vector2()
  const mat=new T.ShaderMaterial({
-  uniforms:{art:{value:art},tile:{value:tile},ddTime:light.ddTime,twilight:light.twilight,ray:light.ray,cloud:light.cloud},
+  uniforms:{art:{value:art},tile:{value:tile},ddTime:light.ddTime,twilight:light.twilight,ray:light.ray,ddWeather:light.ddWeather},
   vertexShader:`
    varying vec2 paper;
    varying vec3 eye;

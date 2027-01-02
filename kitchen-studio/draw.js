@@ -20,7 +20,7 @@ const V=(...v)=>new T.Vector3(...v)
 const groupIds={Butter:.93,Board:.44,Pin:.91,Bread:.91,Tartine:.84,Remainder:.91,Window:.52,Tea:.64,Sugar:.7,Salt:.7}
 export function paint(gltf,meta,scene,renderer,street){
  const sunRay=V(meta.sun[0],meta.sun[2],-meta.sun[1]),groups={},bounds={}
- const u={cloud:{value:new T.Vector3()},twilight:{value:new T.Vector3()},ddTime:{value:new T.Vector4(-1,0,1,0)},flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
+ const u={ddWeather:{value:new T.Vector3()},twilight:{value:new T.Vector3()},ddTime:{value:new T.Vector4(-1,0,1,0)},flavoured:{value:0},bran:{value:0},shadowSpan:{value:new T.Vector2()},coveredPot:{value:1},focus:{value:1},pixelSize:{value:1},sheetScale:{value:1},ray:{value:sunRay},tableHeight:{value:0},flowerShade:{value:null},area:{value:null}}
  const frames=['lift','companion'].map((key,i)=>{
   const lift=new T.Matrix4().set(...meta.parts.Tartine[key].flat())
   return {slice:i+1,lift,flat:lift.clone().invert(),powdered:{value:0}}
@@ -289,7 +289,7 @@ export function paint(gltf,meta,scene,renderer,street){
       ${timberMotion}
       ${pen}
       ${softenTwilight}
-      uniform vec4 ddTime;uniform vec3 twilight,cloud;
+      uniform vec4 ddTime;uniform vec3 twilight,ddWeather;
       uniform vec3 ray,halfBlock,foot;
       uniform float weight,glaze,kind,bran,flavoured;
       uniform float tableHeight;uniform vec4 area;uniform sampler2D flowerShade;
@@ -625,7 +625,7 @@ export function paint(gltf,meta,scene,renderer,street){
  u.tabletop={value:contact.tex};u.plateArea={value:contact.rect}
  function setLight(q,season,weather){
   const cover={clear:0,cloudy:.62,rain:.97,snow:.82}[weather]
-  u.cloud.value.set(cover,Number(weather==='rain'),Number(weather==='snow'))
+  u.ddWeather.value.set(cover,Number(weather==='rain'),Number(weather==='snow'))
   exterior.setSeason(season)
   const before=sunRay.clone()
   if(q){
@@ -661,5 +661,5 @@ export function paint(gltf,meta,scene,renderer,street){
   u.shadowSpan.value.set(shadow.camera.right-shadow.camera.left,shadow.camera.far-shadow.camera.near)
   shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true
  }
- return {groups,bounds,dress,relight,sunRay,setLight,cloud:u.cloud,lightTime:u.ddTime,twilight:u.twilight,pressShade:u.pressShade,bran:u.bran,flavoured:u.flavoured,focus:u.focus,pixelSize:u.pixelSize}
+ return {groups,bounds,dress,relight,sunRay,setLight,ddWeather:u.ddWeather,lightTime:u.ddTime,twilight:u.twilight,pressShade:u.pressShade,bran:u.bran,flavoured:u.flavoured,focus:u.focus,pixelSize:u.pixelSize}
 }

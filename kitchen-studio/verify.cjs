@@ -580,6 +580,26 @@ async function checkServingGap(bytes){
    viewsBySeason.push(shot)
  }
  console.log('Four distinct window views rendered')
+ const weatherFrame=async mode=>{
+  await p.selectOption('#weather',mode)
+  await p.waitForSelector('canvas[data-weather="'+mode+'"]')
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+  return swatch()
+ }
+ const rain=await weatherFrame('rain')
+ assert.equal(new URL(p.url()).searchParams.get('weather'),'rain')
+ const differs=(a,b)=>a.filter((v,i)=>i%4!==3&&Math.abs(v-b[i])>10).length
+ assert(differs(rain,viewsBySeason[3])>400,'Missing rain light')
+ await p.waitForTimeout(320)
+ assert(differs(rain,await swatch())>5,'No moving rain')
+ await weatherFrame('snow')
+ assert.equal(await p.inputValue('#season'),'winter')
+ await p.selectOption('#season','summer')
+ await p.waitForSelector('canvas[data-weather="cloudy"][data-season="summer"]')
+ assert.equal(new URL(p.url()).searchParams.get('weather'),'cloudy')
+ await weatherFrame('clear')
+ assert(!new URL(p.url()).searchParams.has('weather'))
+ console.log('Rain motion, weather light and seasonal snow controls OK')
  await p.setViewportSize({width:390,height:844})
  gallery=true
  await p.goto(local('ink.html')+'#Camomile')

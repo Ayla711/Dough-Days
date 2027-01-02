@@ -134,8 +134,8 @@ export const atmosphere=`
     outgoingLight=skyBounce(outgoingLight,diffuseFill);
     // A rain sky cools the fill and softens highlights, while snow reflects
     // more diffuse light through the same opening. Leave the lamp warm.
-    vec3 indirect=mix(vec3(.90,.97,1.06),vec3(.64,.82,.89),cloud.y);
-    indirect+=cloud.z*vec3(.22,.22,.20);
-    outgoingLight*=mix(vec3(1.),indirect,cloud.x*day);
+    vec3 indirect=mix(vec3(.90,.97,1.06),vec3(.64,.82,.89),ddWeather.y);
+    indirect+=ddWeather.z*vec3(.22,.22,.20);
+    outgoingLight*=mix(vec3(1.),indirect,ddWeather.x*day);
  }
 `

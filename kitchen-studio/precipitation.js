@@ -3,7 +3,7 @@ import * as T from 'three'
 // A sparse field of ink strokes immediately beyond the sash. Particles are
 // world-space quads, so the camera foreshortens them and the depth of the
 // kitchen hides them behind the frame, sill and utensils.
-export function precipitation(depth,cloud,lightTime,time){
+export function precipitation(depth,ddWeather,lightTime,time){
  const geometry=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2,2))
  const seeds=[]
  let seed=173
@@ -12,17 +12,17 @@ export function precipitation(depth,cloud,lightTime,time){
  geometry.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(seeds),4))
  geometry.instanceCount=seeds.length/4
  const material=new T.ShaderMaterial({
-  uniforms:{depth:{value:depth},cloud,lightTime,time},
+  uniforms:{depth:{value:depth},ddWeather,lightTime,time},
   transparent:true,depthTest:false,depthWrite:false,
   vertexShader:`
    attribute vec4 seed;
    uniform float time;
-   uniform vec3 cloud;
+   uniform vec3 ddWeather;
    varying vec2 mark;
    varying vec2 local;
    varying float strength;
    void main(){
-    float snow=cloud.z;
+    float snow=ddWeather.z;
     float nearLayer=seed.z*seed.z;
     float speed=mix(.95+nearLayer*.92,.066+nearLayer*.105,snow)*(.78+.28*seed.w);
     float age=seed.y+speed*time;
@@ -43,7 +43,7 @@ export function precipitation(depth,cloud,lightTime,time){
    }`,
   fragmentShader:`
    uniform highp sampler2D depth;
-   uniform vec3 cloud;
+   uniform vec3 ddWeather;
    uniform vec4 lightTime;
    varying vec2 mark;
    varying vec2 local;
@@ -56,8 +56,8 @@ export function precipitation(depth,cloud,lightTime,time){
     float aa=clamp(fwidth(stroke)*.52,.06,.74);
     float rain=(1.-smoothstep(-aa,aa,stroke))*smoothstep(.0,.055,t)*(1.-smoothstep(.49,1.,t));
     float snow=1.-smoothstep(.36,1.,length(mark));
-    float alpha=strength*mix(rain,snow,cloud.z);
-    vec3 glint=mix(vec3(.87,.96,.85),vec3(.995,.99,1.),cloud.z);
+    float alpha=strength*mix(rain,snow,ddWeather.z);
+    vec3 glint=mix(vec3(.87,.96,.85),vec3(.995,.99,1.),ddWeather.z);
     gl_FragColor=vec4(glint,alpha*(.72+.28*lightTime.x));
    }`
  })

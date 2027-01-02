@@ -4,7 +4,7 @@ import * as T from 'three'
 // Render after the ink pass. The two rising, tapering veils never contribute
 // to normals, coverage or cast shadows. Use the original depth for occlusion.
 // Share one saved patch and animation loop with the window weather.
-export function coffeeSteam(renderer,depth,base,cloud,lightTime){
+export function coffeeSteam(renderer,depth,base,ddWeather,lightTime){
  const origin=base.clone().add(new T.Vector3(0,.0528,0))
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const scene=new T.Scene(),unit=new T.Vector2()
@@ -68,7 +68,7 @@ export function coffeeSteam(renderer,depth,base,cloud,lightTime){
  geo.setIndex(idx)
  const veils=new T.Mesh(geo,vapor)
  veils.frustumCulled=false;scene.add(veils)
- const drops=precipitation(depth,cloud,lightTime,u.time)
+ const drops=precipitation(depth,ddWeather,lightTime,u.time)
  scene.add(drops)
  const windowBox=new T.Box3(new T.Vector3(0,1.102,-.405),new T.Vector3(1.21,2.28,-.38))
  const viewport=new T.Box3(new T.Vector3(-1,-1,-1),new T.Vector3(1,1,1))
@@ -88,7 +88,7 @@ export function coffeeSteam(renderer,depth,base,cloud,lightTime){
    return true
   }
   veils.visible=strength>=.012&&include(new T.Box3(new T.Vector3(-.033,.052,-.029),new T.Vector3(.063,.192,.022)).translate(base))
-  drops.visible=(cloud.value.y+cloud.value.z>0)&&cam.position.z>-.38&&include(windowBox.clone())
+  drops.visible=(ddWeather.value.y+ddWeather.value.z>0)&&cam.position.z>-.38&&include(windowBox.clone())
   if(bounds.isEmpty())return
   const px=(v,size)=>Math.max(0,Math.min(size,Math.floor((1+v)*.5*size)))
   const x=px(bounds.min.x,w),y=px(bounds.min.y,h)
