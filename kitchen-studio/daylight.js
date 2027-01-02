@@ -8,15 +8,19 @@ export function daylight(change){
  const season=$('season'),months={spring:2,summer:5,autumn:8,winter:11}
  const requested=params.get('season')
  season.value=Object.hasOwn(months,requested)?requested:''
+ const weather=$('weather')
+ const mode=params.get('weather')
+ weather.value=['rain','cloudy','snow'].includes(mode)?mode:'clear'
+ if(weather.value==='snow')season.value='winter'
  const manual=params.get('time')
- let fixed=params.get('light')==='studio',minute=null,last=''
+ let fixed=params.get('light')==='studio'&&weather.value==='clear',minute=null,last=''
  if(/^([01]\d|2[0-3]):[0-5]\d$/.test(manual||''))minute=Number(manual.slice(0,2))*60+Number(manual.slice(3))
  function sync(){
   const now=new Date()
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
   if(season.value)now.setMonth(months[season.value],21)
   if(minute!==null)now.setHours(Math.floor(minute/60),minute%60,0,0)
-  const key=zone+Math.floor(now.getTime()/60000)+':'+fixed+':'+minute+':'+season.value
+  const key=zone+Math.floor(now.getTime()/60000)+':'+fixed+':'+minute+':'+season.value+':'+weather.value
   if(key===last)return
   last=key
   const q=solar(now,zone)
@@ -27,7 +31,7 @@ export function daylight(change){
   auto.setAttribute('aria-pressed',String(!fixed&&!season.value&&minute===null))
   note.textContent=fixed?'固定参考光 · 高度 50°':q.city+'估算 · 高度 '+Math.round(q.altitude)+'° · 方位 '+Math.round(q.azimuth)%360+'°'
   const byMonth=['winter','spring','summer','autumn'][Math.floor((now.getMonth()+1)%12/3)]
-  change(fixed?null:q,season.value||(fixed?'spring':byMonth))
+  change(fixed?null:q,season.value||(fixed?'spring':byMonth),weather.value)
  }
  function save(){
   if(location.protocol==='file:')return
@@ -35,6 +39,8 @@ export function daylight(change){
   u.searchParams.delete('light')
   if(season.value)u.searchParams.set('season',season.value)
   else u.searchParams.delete('season')
+  if(weather.value==='clear')u.searchParams.delete('weather')
+  else u.searchParams.set('weather',weather.value)
   if(minute===null)u.searchParams.delete('time')
   else u.searchParams.set('time',clock(minute))
   history.replaceState(null,'',u)
@@ -46,8 +52,16 @@ export function daylight(change){
   if(!pending)pending=requestAnimationFrame(()=>{pending=0;sync()})
  }
  function apply(){cancelAnimationFrame(pending);pending=0;fixed=false;sync();save()}
- input.onchange=season.onchange=apply
- auto.onclick=()=>{season.value='';minute=null;apply()}
+ input.onchange=apply
+ weather.onchange=()=>{
+  if(weather.value==='snow')season.value='winter'
+  apply()
+ }
+ season.onchange=()=>{
+  if(weather.value==='snow'&&season.value!=='winter')weather.value='cloudy'
+  apply()
+ }
+ auto.onclick=()=>{season.value='';minute=null;season.onchange()}
  const refresh=()=>{if(!document.hidden&&minute===null&&!fixed)sync()}
  setInterval(refresh,15000)
  document.addEventListener('visibilitychange',refresh)
@@ -118,5 +132,10 @@ export const atmosphere=`
     outgoingLight=softenTwilight(colour,pigment,max(gold,violet));
     float diffuseFill=twilight.z*(.89+.46*bounce-.33*key);
     outgoingLight=skyBounce(outgoingLight,diffuseFill);
+    // A rain sky cools the fill and softens highlights, while snow reflects
+    // more diffuse light through the same opening. Leave the lamp warm.
+    vec3 indirect=mix(vec3(.90,.97,1.06),vec3(.64,.82,.89),cloud.y);
+    indirect+=cloud.z*vec3(.22,.22,.20);
+    outgoingLight*=mix(vec3(1.),indirect,cloud.x*day);
  }
 `

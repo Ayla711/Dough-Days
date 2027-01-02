@@ -9,8 +9,13 @@ const errs=[]
 p.on('pageerror',e=>{console.log(e);errs.push(e)})
 p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'){console.log(m.text().slice(0,1100));if(m.type()==='error')errs.push(m.text())}})
 const ready=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))))
-const shots=seasons?['spring','summer','autumn','winter','dusk','night']:process.argv.length>2?process.argv.slice(2):fs.readFileSync('views.txt','utf8').trim().split(/\s+/)
-const out=process.env.OUT||(seasons?'preview/seasons-1554/':'studio/views/')
+const studies={
+ spring:['spring'],summer:['summer'],autumn:['autumn'],winter:['winter'],
+ snow:['winter','snow'],cloudy:['autumn','cloudy'],rain:['summer','rain'],shower:['spring','rain'],
+ dusk:['winter','clear',992],night:['winter','clear',1290],nightRain:['summer','rain',1290]
+}
+const shots=seasons?Object.keys(studies):process.argv.length>2?process.argv.slice(2):fs.readFileSync('views.txt','utf8').trim().split(/\s+/)
+const out=process.env.OUT||(seasons?'preview/seasons-1555/':'studio/views/')
 fs.mkdirSync(out,{recursive:true})
 const {recipes,fillings}=require('./menu.cjs')
 const route=name=>{if(seasons)return '#stage=rise&part=Window';if(fillings[name])return fillings[name][1];let [k,s='rise']=name.split('-');if(k!=='C'&&recipes[k])return '#stage=serve&view=C&recipe='+k;return '#stage='+s+'&'+(['all','plan','sun','B','A','C','table'].includes(k)?'view=':'part=')+k}
@@ -19,10 +24,11 @@ await p.goto((process.env.URL||'http://127.0.0.1:31415/Kitchen.html')+(process.e
 await p.waitForSelector('canvas[data-ready]',{timeout:150000})
 for(const [i,name] of shots.entries()){
  if(seasons){
-  const minutes={dusk:'992',night:'1290'}[name]
-  if(minutes)await p.locator('#clockTime').fill(minutes)
-  else await p.selectOption('#season',name)
-  await p.waitForSelector('canvas[data-season="'+(minutes?'winter':name)+'"]',{timeout:150000})
+  const [season,weather='clear',minutes=720]=studies[name]
+  if(await p.inputValue('#season')!==season)await p.selectOption('#season',season)
+  if(await p.inputValue('#weather')!==weather)await p.selectOption('#weather',weather)
+  if(await p.inputValue('#clockTime')!==String(minutes))await p.locator('#clockTime').fill(String(minutes))
+  await p.waitForSelector('canvas[data-season="'+season+'"][data-weather="'+weather+'"]',{timeout:150000})
  }else if(i)await p.evaluate(hash=>{location.hash=hash},route(name))
  const routeInfo=new URLSearchParams(route(name).slice(1))
  const marker='canvas[data-ready="'+(routeInfo.get('view')||'all')+'-'+routeInfo.get('stage')+'"][data-part="'+(routeInfo.get('part')||'')+'"]'

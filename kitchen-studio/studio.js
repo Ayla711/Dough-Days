@@ -54,9 +54,9 @@ async function start(){
   }
   return localModels.get(name)
  }
- const [street,meta,source]=await Promise.all([loadStreet(),fetch('scene.json?v=1554').then(r=>r.json()),data||fetch('stages.glb?v=1554').then(r=>r.arrayBuffer())])
+ const [street,meta,source]=await Promise.all([loadStreet(),fetch('scene.json?v=1555').then(r=>r.json()),data||fetch('stages.glb?v=1555').then(r=>r.arrayBuffer())])
  const gltf=await loader.parseAsync(source,'')
- const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,setLight,lightTime,twilight,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer,street),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point),lightTime)
+ const scene=new T.Scene(),{groups,bounds,dress,relight,sunRay,setLight,cloud,lightTime,twilight,focus,pixelSize,bran,flavoured,pressShade}=paint(gltf,meta,scene,renderer,street),ink=makeInk(renderer,focus,pixelSize,world(meta.parts.Tea.point),lightTime,cloud)
  const O=new T.OrthographicCamera(-1,1,1,-1,.01,40),P=new T.PerspectiveCamera(29,1,.01,40)
  const order=states.map(k=>k.toLowerCase())
  order.splice(order.indexOf('fold'),0,'fill')
@@ -344,9 +344,10 @@ async function start(){
   }
   if(hit){const k=hit.object.userData.key;if(k!=='Vista')describe(k==='PotLid'?'Pot':k)}
  })
- meta.parts.Window.desc='街角的树荫、落叶和积雪随四季更替。入夜后，对面的窗户会亮灯。'
- daylight((q,season)=>{
-  setLight(q,season)
+ meta.parts.Window.desc='从树冠下望向街口。可切换季节和天气，入夜后街边的店铺会亮灯。'
+ daylight((q,season,weather)=>{
+  setLight(q,season,weather)
+  canvas.dataset.weather=weather
   canvas.dataset.season=season
   arrows.children.forEach((arrow,i)=>{
    arrow.position.copy(V((i-1)*.18,.9,.102)).addScaledVector(sunRay,1.79)

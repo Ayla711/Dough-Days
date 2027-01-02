@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>街角四季 · Dough Days</title>
+<title>树下街景 · Dough Days</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f8f3eb;color:#3a2d23;font:15px system-ui,sans-serif}
@@ -23,24 +23,25 @@ a:focus-visible,button:focus-visible{outline:3px solid #bd643a;outline-offset:2p
 @media(max-width:750px){section,section:has(> a:last-child:nth-child(3)){grid-template-columns:1fr}main{width:94%}nav{width:100%}h1{font-size:26px}span{font-size:13px}}
 </style></head>
 <body><main>
-<header><h1>Dough Days<small>街角四季</small></h1><nav><div><button aria-pressed="true">四季</button><button aria-pressed="false">冬日光线</button></div><a href="../kitchen-3d/?v=1554#stage=rise&part=Window">实时窗景 ↗</a></nav></header>
+<header><h1>Dough Days<small>树下街景</small></h1><nav><div><button aria-pressed="true">四季</button><button aria-pressed="false">天气</button><button aria-pressed="false">暮色与夜晚</button></div><a href="../kitchen-3d/?v=1555#stage=rise&part=Window">实时窗景 ↗</a></nav></header>
 <section aria-label="厨房窗景"></section>
 </main>
 <script>
 const sets=[
- [['spring','春 · 花开'],['summer','夏 · 浓荫'],['autumn','秋 · 红叶'],['winter','冬 · 初雪']],
- [['winter','正午'],['dusk','暮色','16:32'],['night','夜晚','21:30']]
+ [['spring','春 · 花荫'],['summer','夏 · 浓荫'],['autumn','秋 · 红叶'],['winter','冬 · 初雪']],
+ [['shower','春雨','spring','rain'],['rain','夏雨','summer','rain'],['cloudy','秋 · 多云','autumn','cloudy'],['snow','冬雪','winter','snow']],
+ [['dusk','冬 · 暮色','winter','clear','16:32'],['night','冬 · 夜晚','winter','clear','21:30'],['nightRain','夏 · 夜雨','summer','rain','21:30']]
 ]
 function show(n){
  const section=document.querySelector('section')
  document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(n===i)))
- section.replaceChildren(...sets[n].map(([id,title,time='12:00'])=>{
+ section.replaceChildren(...sets[n].map(([id,title,season=id,weather='clear',time='12:00'])=>{
   const a=document.createElement('a'),image=new Image(1200,800),label=document.createElement('span')
   image.src=id+'.jpg'
   image.alt=title+'，进入 3D 窗景'
   label.textContent=title
   a.append(image,label)
-  a.href='../kitchen-3d/?v=1554&season='+(n?'winter':id)+'&time='+time+'#stage=rise&part=Window'
+  a.href='../kitchen-3d/?v=1555&season='+season+'&weather='+weather+'&time='+time+'#stage=rise&part=Window'
   return a
  }))
 }

@@ -1,9 +1,10 @@
+import {precipitation} from './precipitation.js'
 import * as T from 'three'
 
 // Render after the ink pass. The two rising, tapering veils never contribute
 // to normals, coverage or cast shadows. Use the original depth for occlusion.
-// Only redraw the patch above the coffee between camera movements.
-export function coffeeSteam(renderer,depth,base){
+// Share one saved patch and animation loop with the window weather.
+export function coffeeSteam(renderer,depth,base,cloud,lightTime){
  const origin=base.clone().add(new T.Vector3(0,.0528,0))
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const scene=new T.Scene(),unit=new T.Vector2()
@@ -67,6 +68,10 @@ export function coffeeSteam(renderer,depth,base){
  geo.setIndex(idx)
  const veils=new T.Mesh(geo,vapor)
  veils.frustumCulled=false;scene.add(veils)
+ const drops=precipitation(depth,cloud,lightTime,u.time)
+ scene.add(drops)
+ const windowBox=new T.Box3(new T.Vector3(0,1.102,-.405),new T.Vector3(1.21,2.28,-.38))
+ const viewport=new T.Box3(new T.Vector3(-1,-1,-1),new T.Vector3(1,1,1))
  let raf,shot
  return (cam,pixel)=>{
   cancelAnimationFrame(raf)
@@ -74,9 +79,17 @@ export function coffeeSteam(renderer,depth,base){
   const tilt=1.-Math.abs(cam.getWorldDirection(new T.Vector3()).y)
   const fade=T.MathUtils.smoothstep(tilt,.015,.23)
   const strength=fade*(1-T.MathUtils.smoothstep(pixel,.0012,.0032))
-  if(strength<.012)return
-  const bounds=new T.Box3(new T.Vector3(-.033,.052,-.029),new T.Vector3(.063,.192,.022)).translate(base)
-  bounds.applyMatrix4(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  const project=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const bounds=new T.Box3()
+  function include(box){
+   const region=box.applyMatrix4(project).intersect(viewport)
+   if(region.isEmpty())return false
+   bounds.union(region)
+   return true
+  }
+  veils.visible=strength>=.012&&include(new T.Box3(new T.Vector3(-.033,.052,-.029),new T.Vector3(.063,.192,.022)).translate(base))
+  drops.visible=(cloud.value.y+cloud.value.z>0)&&cam.position.z>-.38&&include(windowBox.clone())
+  if(bounds.isEmpty())return
   const px=(v,size)=>Math.max(0,Math.min(size,Math.floor((1+v)*.5*size)))
   const x=px(bounds.min.x,w),y=px(bounds.min.y,h)
   const width=px(bounds.max.x,w)-x,height=px(bounds.max.y,h)-y
@@ -90,7 +103,7 @@ export function coffeeSteam(renderer,depth,base){
   renderer.copyFramebufferToTexture(shot,u.inset.value.set(x,y))
   let last=-100
   const frame=now=>{
-   if(now-last>49){
+   if(now-last>(drops.visible?32:49)){
     last=now;u.time.value=reduced.matches?0:now*.001
     const ratio=renderer.getPixelRatio()
     renderer.autoClear=false
